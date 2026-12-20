@@ -97,6 +97,75 @@ pub async fn search(State(app): State<Arc<App>>, user: User, Query(q): Query<Sea
     Ok(Json(res))
 }
 
+#[derive(Deserialize)]
+pub struct CollectionQ {
+    /// "photos", "videos", "music", "documents", "archives" or "drawings"
+    kind: String,
+}
+
+/// Which files belong in a collection.
+fn in_collection(kind: &str, name: &str) -> bool {
+    let k = util::kind_of(name, false);
+    match kind {
+        "photos" => k == "image",
+        "videos" => k == "video",
+        "music" => k == "sound",
+        "archives" => k == "zip",
+        "drawings" => k == "drawing",
+        "documents" => k == "pdf" || matches!(util::ext(name).as_str(), "doc" | "docx" | "odt" | "rtf" | "txt" | "md" | "xls" | "xlsx" | "ods" | "csv" | "ppt" | "pptx" | "odp"),
+        _ => false,
+    }
+}
+
+/// Every file of one kind across the places you can see, newest first (like Photos or Music on a phone).
+pub async fn collection(State(app): State<Arc<App>>, user: User, Query(q): Query<CollectionQ>) -> ApiResult<Json<Value>> {
+    if !matches!(q.kind.as_str(), "photos" | "videos" | "music" | "documents" | "archives" | "drawings") {
+        return Err(ApiError::bad("That collection doesn't exist."));
+    }
+    let starts: Vec<crate::app::Resolved> =
+        app.cfg.roots.iter().filter(|r| app.level(&user, &r.id) >= Level::View).filter_map(|r| app.resolve(&r.id).ok()).collect();
+    let app2 = app.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        let started = Instant::now();
+        let mut found: Vec<(i64, Value)> = Vec::new();
+        let mut cut_short = false;
+        'outer: for start in &starts {
+            let base = start.full.clone();
+            // Hidden folders (like .storage) are left out, as in the folder view.
+            let walker = walkdir::WalkDir::new(&base).follow_links(false).into_iter().filter_entry(|e| e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'));
+            for e in walker.flatten() {
+                if started.elapsed() > Duration::from_secs(12) || found.len() >= 20_000 {
+                    cut_short = true;
+                    break 'outer;
+                }
+                if !e.file_type().is_file() {
+                    continue;
+                }
+                let name = e.file_name().to_string_lossy().to_string();
+                if !in_collection(&q.kind, &name) {
+                    continue;
+                }
+                let rel = e.path().strip_prefix(&base).unwrap().to_string_lossy().to_string();
+                let vpath = format!("{}/{}", start.vpath(), rel);
+                // Protected files never show up here, not even for admins: open them from their folder.
+                if app2.path_is_protected(&vpath) {
+                    continue;
+                }
+                let Ok(meta) = e.metadata() else { continue };
+                let m = util::mtime(&meta);
+                found.push((m, json!({"path": vpath, "name": name, "kind": util::kind_of(&name, false), "dir": false, "size": meta.len(), "modified": m, "where": parent_of(&vpath)})));
+            }
+        }
+        found.sort_by(|a, b| b.0.cmp(&a.0));
+        let total = found.len();
+        found.truncate(500);
+        json!({"items": found.into_iter().map(|(_, v)| v).collect::<Vec<_>>(), "total": total, "truncated": cut_short || total > 500})
+    })
+    .await
+    .map_err(|_| ApiError::internal("Looking stopped."))?;
+    Ok(Json(res))
+}
+
 pub fn parent_of(v: &str) -> String {
     v.rsplit_once('/').map(|(p, _)| p.to_string()).unwrap_or_default()
 }

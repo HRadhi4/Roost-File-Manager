@@ -13,9 +13,11 @@
 
 | | |
 |---|---|
-| **Browse** | Your Home Assistant folders (Config, Media, Share, Backups, App settings) as a list on phones and a grid on tablets, with picture previews, favourites, recent files and a storage bar. |
+| **Browse** | Your folders come first (Home Assistant, Media, Shared, Backups, Apps' files, Certificates), as a list on phones and a grid on tablets, with picture previews, favourites, recent files, a storage bar and how many folders and files each one holds. |
+| **By type** | Photos, Videos, Music, Documents, Archives and Drawings from all your folders in one place, newest first, with **Open its folder** to jump to where each one lives. |
 | **Upload in one tap** | Choose files, take a photo, or drop files onto the page. Big files go up in pieces and carry on after a dropped Wi-Fi connection. |
-| **Everyday file work** | New folder, rename, rename many at once (date + number, add or replace words), copy, cut, paste, move, download, details. Keyboard: Ctrl+C / X / V / A, Delete, F2. |
+| **Everyday file work** | One **New** button for a folder, an empty file or a server. Rename, rename many at once (date + number, add or replace words), copy, cut, paste, move, download, details, **hide** and show again. Choose all, **swap** what is chosen, or choose everything **between** two files. Keyboard: Ctrl+C / X / V / A, Delete, F2. |
+| **Lock with a password** | Put files in a locked 7z (AES-256) that only opens with the password, and send the originals to the bin if you like. |
 | **Recycle bin** | Deleting moves things to the bin for 30 days (you choose), with Undo right after and Restore later. |
 | **Archives** | Look inside ZIP, RAR, 7z, TAR, TAR.GZ, TAR.BZ2 and GZ without unpacking. Extract all or only the parts you tick. Make ZIP (with password), 7z (with password) or TAR.GZ. |
 | **Easy code editor** | Colours, line numbers, undo and redo, find and replace. Mistakes are found as you type, in plain words, with a one-tap **Fix it** ("servce" → "service"). Device suggestions from your home. Ready pieces (automation, trigger, condition, action, script). Typing helpers for tablets. Saving is checked first and a copy is kept before every save, with compare and take-back from older copies. |
@@ -23,7 +25,7 @@
 | **Search** | By name and by words inside files, with quick filters: pictures, drawings, documents, big files, this week. |
 | **Storage map** | What fills the drive by type of file on the Home screen, what fills each folder, the biggest files, and copies of the same file. |
 | **Two panes** | On tablets and computers: two folders side by side, or a folder and a server. Drag across to copy (hold Shift to move). |
-| **Network** | FTP, FTPS and SFTP servers. Copy from one server straight to another. Windows and NAS shares added in Home Assistant's own *Network storage* show up here too. |
+| **Network** | FTP, FTPS and SFTP servers. **Send to a server** from any file's menu, and copy from one server straight to another. Windows and NAS shares added in Home Assistant's own *Network storage* show up here too. |
 | **Share links** | Send one file to someone for 1 hour, 1 day or 7 days, with an optional 4-number PIN, and a notification when it is downloaded. Off until an admin switches it on. |
 | **Rules** | Keep folders tidy on their own (remove files older than a number of days, or keep only the newest), and send new files to a server every hour, day or week. |
 | **Automations** | A Home Assistant integration (in HACS) with actions to copy, move, delete, rename, zip, unzip and tidy; sensors for free space, folders and the recycle bin; and events when a new file arrives, an upload finishes or a share link is used. |

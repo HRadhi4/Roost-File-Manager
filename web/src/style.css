@@ -189,7 +189,7 @@ h2.sub { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
   border-radius: 20px; background: var(--on-bg); color: var(--on-fg); overflow-x: auto; scrollbar-width: none; }
 .selbar button { background: transparent; border: 0; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 500; min-width: 56px; height: 52px; justify-content: center; border-radius: 12px; }
 .selbar .count { font-weight: 600; font-size: 14px; padding: 0 8px; white-space: nowrap; }
-.tablet .selbar { left: 50%; right: auto; transform: translateX(-50%); bottom: 96px; }
+.tablet .selbar { left: 50%; right: auto; transform: translateX(-50%); bottom: 96px; max-width: calc(100% - 56px); }
 [dir="rtl"] .tablet .selbar { transform: translateX(50%); left: auto; right: 50%; }
 
 .progressbar { position: absolute; left: 12px; right: 12px; bottom: 90px; z-index: 7; display: flex; align-items: center; gap: 14px; padding: 12px 14px;
@@ -288,3 +288,10 @@ input.num { width: 96px; height: 40px; border-radius: 12px; border: 1px solid va
 .p-share { color: var(--k-folder); background: var(--k-folder-bg); } .p-backups { color: var(--k-zip); background: var(--k-zip-bg); }
 .p-apps { color: var(--k-video); background: var(--k-video-bg); } .p-ssl { color: var(--k-lock); background: var(--k-lock-bg); }
 @media (max-width: 420px) { .places { grid-template-columns: 1fr; } }
+
+/* Files home: collections by type. */
+.kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tablet .kinds { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.ktile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; font-size: 14px; font-weight: 600; text-align: center; min-width: 0; }
+.ktile span { overflow-wrap: anywhere; }
+.ktile:hover { border-color: var(--accent); }

@@ -85,6 +85,7 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/entities", get(editor::entities))
         .route("/api/search", get(search::search))
         .route("/api/storage", get(search::storage))
+        .route("/api/collection", get(search::collection))
         .route("/api/storage/kinds", get(search::storage_kinds))
         .route("/api/svc/info", get(svc::info))
         .route("/api/svc/sensors", get(svc::sensors))

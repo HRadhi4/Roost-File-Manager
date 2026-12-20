@@ -6,6 +6,14 @@
 - The App's logo is the folder icon, so it reads well in dark mode too. The integration has dark-mode logos.
 - The Discovered card says "Roost File Manager" instead of its code name.
 - A step-by-step install guide with pictures: docs/INSTALL.md.
+- The Files home starts with your folders as big tiles, each with a line saying what is in it; storage moves to the bottom.
+- Clearer names: Home Assistant, Shared, Apps' files and Certificates (were Config, Share, App settings and SSL), with icons drawn for each.
+- Windows stay open while you choose (View, Active links), and the page keeps your place instead of reloading.
+- Top buttons with words: View, New and Upload. Two panes moved into View as Side by side.
+- New: Photos, Videos, Music, Documents, Archives and Drawings from all your folders, newest first.
+- New: one New button for a folder, an empty file or a server connection.
+- New: Hide and show files, Lock with a password (7z, AES-256), Send to a server, and Open its folder.
+- New: Swap and Between when choosing files, and "16 folders, 924 files" under each folder.
 
 ## 0.4.0
 

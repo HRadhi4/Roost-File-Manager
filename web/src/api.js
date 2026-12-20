@@ -40,7 +40,7 @@ export async function api(path, { method = "GET", body, query, signal } = {}) {
   return data;
 }
 
-export const get = (p, query) => api(p, { query });
+export const get = (p, query, opts = {}) => api(p, { query, signal: opts.signal });
 export const post = (p, body) => api(p, { method: "POST", body });
 export const del = (p) => api(p, { method: "DELETE" });
 

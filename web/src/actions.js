@@ -342,6 +342,10 @@ export function moreSheet(e, dir) {
     e.kind === "zip" && [t("Look inside"), "file-zip", () => go(`view/${p}`)],
     e.editable && !e.dir && [t("Edit"), "file-code", () => go(`edit/${p}`)],
     canEdit(p) && [t("Share link"), "share", () => shareLink(p)],
+    S.me.user.admin && [t("Send to a server"), "network-drive", () => sendToServer([p])],
+    canUpload(parentOf(p)) && !e.protected && [t("Lock with a password"), "lock", () => lockWithPassword([p], parentOf(p))],
+    canEdit(p) && [isHidden(p) ? t("Show it again") : t("Hide"), isHidden(p) ? "eye" : "eye-off", () => hidePaths([p], !isHidden(p))],
+    parentOf(p) && parentOf(p) !== dir && [t("Open its folder"), "folder", () => go(`files/${parentOf(p)}`)],
     [isFav(p) ? t("Remove from favourites") : t("Add to favourites"), "star", () => toggleFav(p)],
     [t("Details"), "info", () => details(p)],
     canEdit(p) && [t("Delete"), "bin", () => deletePaths([p]), "danger"],
@@ -350,5 +354,100 @@ export function moreSheet(e, dir) {
     h("div", { class: "row-flex" }, tile(e.kind, 44), h("div", { class: "grow" }, h("div", { style: { fontWeight: 600, fontSize: "16px", overflowWrap: "anywhere" } }, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : `${bytes(e.size)} · ${when(e.modified)}`))),
     h("div", { style: { display: "flex", flexDirection: "column" } }, items.map(([label, ic, fn, cls]) =>
       h("button", { class: "frow", style: { paddingInline: "4px", color: cls === "danger" ? "var(--bad-fg)" : "" }, onclick: () => { close(); fn(); } }, icon(ic, 22), h("span", { style: { fontSize: "15px", fontWeight: 500 } }, label)))),
+  ]);
+}
+
+// ---------- the "New" menu ----------
+/** Everything you can make in a folder, in one place: upload, a folder, a file, or a server connection. */
+export function newMenu(dir, { withUpload = false } = {}) {
+  const items = [
+    withUpload && canUpload(dir) && [t("Upload files"), t("From this phone or computer"), "upload", () => import("./upload.js").then((m) => m.uploadSheet(dir))],
+    canUpload(dir) && [t("New folder"), t("An empty folder here"), "folder-add", () => newFolder(dir)],
+    canUpload(dir) && [t("New file"), t("An empty text or YAML file to write in"), "file", () => newFile(dir)],
+    S.me.user.admin && [t("Connect a server"), t("A NAS or computer, by FTP or SFTP"), "network-drive", () => go("network/new")],
+  ].filter(Boolean);
+  sheet((close) => [
+    sheetTitle(t("New")),
+    h("div", { style: { display: "flex", flexDirection: "column" } }, items.map(([label, sub, ic, fn]) =>
+      h("button", { class: "frow", style: { paddingInline: "4px" }, onclick: () => { close(); fn(); } }, tile("folder", 44, 22, ic),
+        h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("span", { style: { fontSize: "15px", fontWeight: 600 } }, label), h("span", { class: "muted", style: { fontSize: "13px" } }, sub))))),
+  ]);
+}
+
+// ---------- hide and show ----------
+/** Hide files the usual way: a dot at the start of the name. Showing them takes the dot away again. */
+export async function hidePaths(paths, hide = true) {
+  let done = 0;
+  for (const p of paths) {
+    const old = nameOf(p);
+    const name = hide ? "." + old : old.replace(/^\.+/, "");
+    if (!name || name === old) continue;
+    try { await guarded(() => post("rename", { path: p, name })); done++; } catch (e) { fail(e); }
+  }
+  S.selection.clear();
+  S.selecting = false;
+  changed();
+  if (!done) return;
+  toast(hide ? t("Hidden. Turn on Show hidden files in View to see it again.") : t("It shows again."), hide ? {
+    ms: 8000,
+    action: { label: t("Undo"), run: () => hidePaths(paths.map((p) => `${parentOf(p)}/.${nameOf(p)}`), false) },
+  } : {});
+}
+export const isHidden = (p) => nameOf(p).startsWith(".");
+
+// ---------- lock with a password ----------
+/** Put files in a locked 7z archive (AES-256). The originals can go to the bin once it is made. */
+export function lockWithPassword(paths, dest) {
+  const st = { binIt: false };
+  sheet((close) => {
+    const name = h("input", { value: paths.length === 1 ? nameOf(paths[0]).replace(/^\./, "").replace(/\.[^.]+$/, "") : t("Locked files"), "aria-label": t("Name") });
+    const pw = h("input", { type: "password", autocomplete: "new-password", "aria-label": t("Password") });
+    const pw2 = h("input", { type: "password", autocomplete: "new-password", "aria-label": t("Type it again") });
+    return [
+      sheetTitle(t("Lock with a password"), t("Only someone with the password can open it.")),
+      h("label", { class: "field" }, t("Name"), name),
+      h("label", { class: "field" }, t("Password"), pw),
+      h("label", { class: "field" }, t("Type it again"), pw2),
+      h("div", { class: "note warn" }, icon("warning", 18), t("Keep the password safe: nobody can open the file without it, not even an admin.")),
+      canEdit(paths[0]) ? h("div", { class: "setrow" }, h("div", { class: "grow t" }, t("Move the originals to the bin when it's done")), toggle(st.binIt, t("Move the originals to the bin when it's done"), (v) => (st.binIt = v))) : null,
+      btn(t("Lock it"), async () => {
+        if (pw.value.length < 6) return toast(t("Use at least 6 letters or numbers for the password."), { bad: true });
+        if (pw.value !== pw2.value) return toast(t("The two passwords are not the same."), { bad: true });
+        try {
+          const r = await guarded(() => post("archive/create", { paths, dest, name: name.value.trim() || "locked", format: "7z", password: pw.value }));
+          if (!r) return;
+          close();
+          S.selection.clear();
+          S.selecting = false;
+          track(r.job, { onDone: () => { if (st.binIt) post("delete", { paths }).then(changed).catch(fail); else changed(); } });
+        } catch (e) { fail(e); }
+      }, "primary big", "lock"),
+    ];
+  });
+}
+
+// ---------- send to a server ----------
+/** Copy files to a NAS or computer you've connected in Network. */
+export async function sendToServer(paths) {
+  let places;
+  try { places = (await get("net")).places; } catch (e) { return fail(e); }
+  if (!places.length) {
+    return toast(t("Connect a server first in Network."), { action: { label: t("Network"), run: () => go("network/new") } });
+  }
+  const send = (id) => import("./screens/network.js").then((m) => m.pickRemoteFolder(id, async (dest) => {
+    try {
+      const r = await post(`net/${id}/put`, { sources: paths, dest });
+      S.selection.clear();
+      S.selecting = false;
+      changed();
+      track(r.job);
+    } catch (e) { fail(e); }
+  }));
+  if (places.length === 1) return send(places[0].id);
+  sheet((close) => [
+    sheetTitle(t("Send to which server?"), t("{n} items", { n: paths.length })),
+    h("div", { style: { display: "flex", flexDirection: "column" } }, places.map((p) =>
+      h("button", { class: "frow", style: { paddingInline: "4px" }, onclick: () => { close(); send(p.id); } }, tile("nas"),
+        h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("span", { style: { fontWeight: 600 } }, p.name || p.host), h("span", { class: "muted", style: { fontSize: "13px" } }, `${p.kind.toUpperCase()} · ${p.host}`))))),
   ]);
 }

@@ -13,6 +13,7 @@ import { rulesScreen } from "./screens/rules.js";
 import { networkScreen } from "./screens/network.js";
 import { searchScreen } from "./screens/search.js";
 import { storageScreen } from "./screens/storage.js";
+import { collectionScreen } from "./screens/collection.js";
 import { startJobWatch } from "./jobs.js";
 
 const app = document.getElementById("app");
@@ -97,6 +98,7 @@ export function render() {
     case "rules": screen = rulesScreen(tail); break;
     case "search": screen = searchScreen(tail); break;
     case "storage": screen = storageScreen(tail); break;
+    case "collection": screen = collectionScreen(tail); break;
     case "edit": screen = lazy(() => import("./screens/editor.js").then((m) => m.editorScreen(tail))); break;
     case "view": screen = lazy(() => import("./screens/viewer.js").then((m) => m.viewerScreen(tail))); break;
     default: screen = homeScreen();

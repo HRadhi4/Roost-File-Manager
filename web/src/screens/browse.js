@@ -7,7 +7,7 @@ import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel } from "../
 import { go, tabbar, isTablet, toggleFullscreen, savePrefs } from "../main.js";
 import {
   openEntry, moreSheet, deletePaths, copyPaths, paste, makeArchive, renameMany, renameOne, shareLink, download,
-  newFolder, prettyPath, fail, details,
+  newFolder, prettyPath, fail, details, newMenu, hidePaths, lockWithPassword, sendToServer,
 } from "../actions.js";
 import { uploadSheet, dropTarget } from "../upload.js";
 import { archivePanel } from "./archive.js";
@@ -182,6 +182,14 @@ export function browseScreen(path) {
     draw();
   }
 
+  /** "16 folders, 924 files" for what is in this folder. */
+  function counts() {
+    const shown = st.entries.filter((e) => S.prefs.show_hidden || !e.name.startsWith("."));
+    const dirs = shown.filter((e) => e.dir).length;
+    const files = shown.length - dirs;
+    return t("{folders}, {files}", { folders: dirs === 1 ? t("1 folder") : t("{n} folders", { n: dirs }), files: files === 1 ? t("1 file") : t("{n} files", { n: files }) });
+  }
+
   function header() {
     const chev = "chevron-right";
     const parts = path.split("/");
@@ -203,10 +211,10 @@ export function browseScreen(path) {
           searchBox,
           // Words next to the icons, so nobody has to guess what a button does.
           btn(t("View"), viewSheet, "", "sort"),
-          canUpload(path) ? btn(t("New folder"), () => newFolder(path), "", "folder-add") : null,
+          canUpload(path) || S.me.user.admin ? btn(t("New"), () => newMenu(path), "", "plus") : null,
           canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null,
           ibtn(t("Full screen"), "expand", toggleFullscreen)),
-        h("div", { class: "row-flex", style: { gap: "8px" } }, h("div", { class: "chips grow" }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${rootLabel(parts[0])} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)));
+        h("div", { class: "row-flex", style: { gap: "8px" } }, h("div", { class: "chips grow" }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${counts()} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)));
     }
     return h("div", { class: "pad" },
       h("div", { class: "row-flex", style: { gap: "8px" } }, h("h1", { class: "title grow" }, t("Files")),
@@ -215,6 +223,7 @@ export function browseScreen(path) {
       searchBox, places,
       h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
         h("div", { class: "row-flex", style: { gap: "6px" } }, h("div", { class: "grow" }, crumbs), h("span", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, t("{free} free", { free: bytes(st.free) }))),
+        st.loading ? null : h("div", { class: "muted", style: { fontSize: "13px" } }, counts()),
         h("div", { class: "bar" }, h("div", { style: { width: used + "%" } }))));
   }
 
@@ -223,16 +232,30 @@ export function browseScreen(path) {
     const paths = [...S.selection];
     const n = paths.length;
     const all = () => { st.entries.forEach((e) => S.selection.add(e.path)); draw(); };
+    // Swap: everything not chosen becomes chosen, and the other way round.
+    const invert = () => { const was = new Set(S.selection); S.selection.clear(); st.entries.forEach((e) => !was.has(e.path) && S.selection.add(e.path)); S.selecting = true; draw(); };
+    // Between: choose everything from the first chosen item to the last.
+    const range = () => {
+      const list = sortEntries(st.entries);
+      const idx = list.map((e, i) => (S.selection.has(e.path) ? i : -1)).filter((i) => i >= 0);
+      list.slice(Math.min(...idx), Math.max(...idx) + 1).forEach((e) => S.selection.add(e.path));
+      draw();
+    };
     const b = (label, ic, fn, show = true) => show ? h("button", { onclick: fn, "aria-label": label }, icon(ic, 22), label) : null;
     return h("div", { class: "selbar", role: "toolbar", "aria-label": t("Chosen items") },
       h("span", { class: "count" }, t("{n} chosen", { n })),
       b(t("All"), "select-box", all),
+      b(t("Swap"), "swap", invert, n > 0),
+      b(t("Between"), "selection", range, n >= 2),
       b(t("Copy"), "copy", () => copyPaths(paths, "copy"), n > 0),
       b(t("Move"), "move", () => copyPaths(paths, "move"), n > 0 && canEdit(path)),
       b(t("Rename"), "pencil", () => (n === 1 ? renameOne(paths[0]) : renameMany(paths)), n > 0 && canEdit(path)),
       b(t("ZIP"), "file-zip", () => makeArchive(paths, path), n > 0 && canUpload(path)),
       b(t("Share"), "share", () => shareLink(paths[0]), n === 1 && canEdit(path)),
       b(t("Download"), "download", () => paths.forEach((p) => download(p)), n > 0),
+      b(t("Hide"), "eye-off", () => hidePaths(paths, true), n > 0 && canEdit(path)),
+      b(t("Lock"), "lock", () => lockWithPassword(paths, path), n > 0 && canUpload(path)),
+      b(t("Send"), "network-drive", () => sendToServer(paths), n > 0 && S.me.user.admin),
       b(t("Delete"), "bin", () => deletePaths(paths), n > 0 && canEdit(path)),
       b(t("Done"), "close", () => { S.selection.clear(); S.selecting = false; draw(); }));
   }
@@ -277,7 +300,7 @@ export function browseScreen(path) {
     }
     swap(root,
       header(), body,
-      !tablet && canUpload(path) && !S.selecting && !S.clipboard ? h("button", { class: "fab", onclick: () => uploadSheet(path) }, icon("upload", 22, 0.25), t("Upload")) : null,
+      !tablet && (canUpload(path) || S.me.user.admin) && !S.selecting && !S.clipboard ? h("button", { class: "fab", onclick: () => newMenu(path, { withUpload: true }) }, icon("plus", 22, 0.25), t("New")) : null,
       selectionBar(), pasteBar(), tabbar("files"));
     if (tablet) root.querySelector(".scroll")?.style.setProperty("padding-bottom", "120px");
   }

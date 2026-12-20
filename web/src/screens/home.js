@@ -6,6 +6,7 @@ import { S, rootLabel } from "../state.js";
 import { go, tabbar, isTablet, toggleFullscreen } from "../main.js";
 import { openEntry, prettyPath, toggleFav } from "../actions.js";
 import { placeIcon, PLACE_NOTE } from "./browse.js";
+import { COLLECTIONS } from "./collection.js";
 
 const KIND_LABEL = { pictures: "Pictures", videos: "Videos", sounds: "Sounds", documents: "Documents", archives: "Archives", drawings: "Drawings", code: "Code", other: "Other files" };
 const KIND_COLOR = { pictures: "var(--k-image)", videos: "var(--k-video)", sounds: "var(--k-sound)", documents: "var(--k-lock)", archives: "var(--k-zip)", drawings: "var(--k-drawing)", code: "var(--k-file)", other: "var(--k-folder)" };
@@ -53,6 +54,11 @@ export function homeScreen() {
       search),
     h("div", { class: "scroll", style: { padding: tablet ? "4px 28px 120px" : "4px 20px 110px", display: "flex", flexDirection: "column", gap: "22px" } },
       h("section", { class: "places" }, roots.map(placeTile)),
+      // Every photo, video, song… from all your folders, like the collections on a phone.
+      h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+        h("h2", { class: "sub" }, t("By type")),
+        h("div", { class: "kinds" }, COLLECTIONS.map(([id, label, ic, k]) =>
+          h("button", { class: "ktile", onclick: () => go(`collection/${id}`) }, h("div", { class: `tile k-${k}`, style: { width: "40px", height: "40px" } }, icon(ic, 22, 0.3)), h("span", null, t(label)))))),
       favs.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
         h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Favourites"))),
         h("div", { style: { display: "grid", gridTemplateColumns: `repeat(${tablet ? 4 : 2}, minmax(0,1fr))`, gap: "10px" } }, favs.map(favTile))) : null,
