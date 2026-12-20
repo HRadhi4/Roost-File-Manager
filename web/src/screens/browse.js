@@ -2,7 +2,7 @@
 // two panes side by side, drag and drop, and keyboard shortcuts.
 import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle, swap } from "../ui.js";
+import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle, swap, nameText } from "../ui.js";
 import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel } from "../state.js";
 import { go, tabbar, isTablet, savePrefs } from "../main.js";
 import {
@@ -114,10 +114,10 @@ function fileList(entries, opts) {
     if (grid) {
       wrap.append(h("div", { class: `gtile ${isSel ? "sel" : ""}`, ...common },
         h("div", { class: `pic k-${e.kind}` }, thumbOr(e, "big")),
-        h("div", { class: "txt" }, h("span", { class: "n" }, e.name), h("span", { class: "m" }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : `${bytes(e.size)} · ${when(e.modified)}`))));
+        h("div", { class: "txt" }, h("span", { class: "n", title: e.name }, nameText(e.name)), h("span", { class: "m" }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : `${bytes(e.size)} · ${when(e.modified)}`))));
     } else {
       wrap.append(h("div", { class: `frow ${isSel ? "sel" : ""}`, ...common },
-        thumbOr(e), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("div", { class: "name" }, e.name), h("div", { class: "meta" }, meta(e))), right));
+        thumbOr(e), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("div", { class: "name", title: e.name }, nameText(e.name)), h("div", { class: "meta" }, meta(e))), right));
     }
   }
   if (!entries.length) wrap.append(h("div", { class: "empty" }, h("div", { class: "big" }, icon("folder", 48, 0.3)), t("This folder is empty.")));

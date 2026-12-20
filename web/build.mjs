@@ -6,13 +6,15 @@ rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist/fonts", { recursive: true });
 const dev = process.argv.includes("--dev");
 
-await esbuild.build({
+const built = await esbuild.build({
   entryPoints: ["src/main.js"],
   bundle: true,
   format: "esm",
   splitting: true,
   outdir: "dist",
-  entryNames: "app",
+  // Names change with the content, so browsers always fetch new screens after an update.
+  entryNames: "app-[hash]",
+  metafile: true,
   chunkNames: "chunks/[name]-[hash]",
   minify: !dev,
   sourcemap: dev,
@@ -36,7 +38,15 @@ const fonts = [
 for (const [pkg, files] of fonts) for (const f of files) cpSync(`node_modules/${pkg}/files/${f}.woff2`, `dist/fonts/${f}.woff2`);
 cpSync("node_modules/@fontsource/inter/LICENSE", "dist/fonts/LICENSE-Inter.txt");
 
-const html = readFileSync("src/index.html", "utf8").replace("__VERSION__", /^version = "([^"]+)"/m.exec(readFileSync("../server/Cargo.toml", "utf8"))[1]);
+// The page points to this build's own file names.
+const out = Object.keys(built.metafile.outputs).map((f) => f.replace(/^dist\//, ""));
+const js = out.find((f) => /^app-[A-Z0-9]+\.js$/.test(f));
+const css = out.find((f) => /^app-[A-Z0-9]+\.css$/.test(f));
+if (!js || !css) throw new Error("app files not found in the build");
+const html = readFileSync("src/index.html", "utf8")
+  .replace("__VERSION__", /^version = "([^"]+)"/m.exec(readFileSync("../server/Cargo.toml", "utf8"))[1])
+  .replace('href="app.css"', `href="${css}"`)
+  .replace('src="app.js"', `src="${js}"`);
 writeFileSync("dist/index.html", html);
 cpSync("src/favicon.svg", "dist/favicon.svg");
 console.log("built");

@@ -137,7 +137,7 @@ h2.sub { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
 .frow { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 20px; padding-inline: 20px 12px; cursor: pointer; user-select: none; -webkit-user-select: none; border: 0; background: transparent; width: 100%; text-align: start; }
 .frow:hover { background: color-mix(in srgb, var(--card) 60%, transparent); }
 .frow.sel { background: var(--hi); }
-.frow .name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.frow .name { font-size: 15px; font-weight: 600; overflow-wrap: break-word; min-width: 0; }
 .frow .meta { font-size: 13px; color: var(--muted); }
 .frow.drop { outline: 2px dashed var(--accent); outline-offset: -4px; }
 .check { width: 44px; display: flex; justify-content: center; color: var(--bar); flex-shrink: 0; }
@@ -148,7 +148,7 @@ h2.sub { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
 .gtile.sel { border-color: var(--accent); }
 .gtile .pic { height: 96px; border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .gtile .pic img { width: 100%; height: 100%; object-fit: cover; }
-.gtile .n { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.gtile .n { font-size: 14px; font-weight: 600; overflow-wrap: break-word; min-width: 0; }
 .gtile .m { font-size: 13px; color: var(--muted); }
 .gtile .txt { display: flex; flex-direction: column; gap: 2px; padding: 0 4px 4px; }
 

@@ -207,3 +207,14 @@ export function askText(title, label, value = "", okLabel = t("Save")) {
     );
   });
 }
+
+/**
+ * A file name that wraps at sensible places: after "_", "-", "." or a space, so "custom_components"
+ * becomes "custom_ / components" instead of "custom_component / s". Plain text, never HTML.
+ */
+export function nameText(name) {
+  const parts = String(name).split(/(?<=[_\-.])/);
+  const out = [];
+  parts.forEach((p, i) => { out.push(document.createTextNode(p)); if (i < parts.length - 1) out.push(document.createElement("wbr")); });
+  return out;
+}

@@ -43,10 +43,40 @@ async fn static_file(uri: Uri) -> Response {
     match Web::get(path) {
         Some(f) => {
             let mime = f.metadata.mimetype().to_string();
-            let cache = if path == "index.html" { "no-cache" } else { "public, max-age=31536000, immutable" };
+            let cache = cache_rule(path);
             ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache.to_string())], f.data.into_owned()).into_response()
         }
         None => (StatusCode::NOT_FOUND, "Not found").into_response(),
+    }
+}
+
+/// How long a browser may keep a screen file. Only files whose name changes with their content
+/// (app-7KD2Q9.js) are kept for a year; fonts for a week; everything else is checked every time,
+/// so an update always shows its new screens.
+fn cache_rule(path: &str) -> &'static str {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let stem = name.split('.').next().unwrap_or("");
+    let hashed = stem.rsplit_once('-').is_some_and(|(_, h)| h.len() == 8 && h.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()));
+    if hashed {
+        "public, max-age=31536000, immutable"
+    } else if path.starts_with("fonts/") {
+        "public, max-age=604800"
+    } else {
+        "no-cache"
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    #[test]
+    fn only_named_by_content_is_kept_long() {
+        assert_eq!(super::cache_rule("app-SC6R775Y.js"), "public, max-age=31536000, immutable");
+        assert_eq!(super::cache_rule("chunks/ar-4LQZ2ABC.js"), "public, max-age=31536000, immutable");
+        assert_eq!(super::cache_rule("app.js"), "no-cache");
+        assert_eq!(super::cache_rule("index.html"), "no-cache");
+        assert_eq!(super::cache_rule("pdf.worker.min.mjs"), "no-cache");
+        assert_eq!(super::cache_rule("favicon.svg"), "no-cache");
+        assert_eq!(super::cache_rule("fonts/inter-latin-400-normal.woff2"), "public, max-age=604800");
     }
 }
 

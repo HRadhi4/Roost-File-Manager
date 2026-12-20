@@ -1,7 +1,9 @@
 # Changelog
 
-## Coming next
+## 0.7.0
 
+- Fixed: after an update the browser could keep showing the old screens. Screen files now get new names with every version, so updates always show.
+- Long names wrap at sensible places (custom_ / components) instead of splitting a word.
 - No more grey square flash when tapping a button; buttons press in gently instead. The keyboard focus ring follows each button's rounded shape and shows only when using a keyboard.
 - New: Let other devices in (FTP). Open your folders from Files, Finder, File Explorer or FileZilla. Off until an admin switches it on in Settings; you choose each folder (look only or look and change), protected files never show, deleted and replaced files go to the recycle bin, five wrong passwords block that device for 15 minutes, and encrypted connections (FTPS) can be required. Uses port 2121 and 30100–30104.
 
