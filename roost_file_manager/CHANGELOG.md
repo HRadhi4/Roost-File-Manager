@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.8.0
 
 - Code editor: selected text now shows a clear highlight, also on the line you are on, in light and dark.
 - New: "What can I do here?" (the ⓘ button) on every page explains it in a few plain lines.
