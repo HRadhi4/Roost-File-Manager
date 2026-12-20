@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.8.3
 
 - One header on every page: every top button is the same size (44 px), 8 px apart and on one line, and the full screen button sits exactly on that line. Titles never wrap and push the buttons down. All Back buttons look the same.
 - Storage map: a real map at the top, with every folder as a block sized by the space it takes. Tap a block to look inside.
