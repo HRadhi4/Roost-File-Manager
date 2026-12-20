@@ -28,7 +28,7 @@ map:
     read_only: false
   - type: backup
     read_only: false
-  - type: addon_configs
+  - type: all_addon_configs
     read_only: false
   - type: ssl
     read_only: true
