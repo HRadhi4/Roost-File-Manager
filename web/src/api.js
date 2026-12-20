@@ -1,5 +1,6 @@
 // Talking to the server. Every address is relative, so it works under Home Assistant's
 // ingress path and standalone alike.
+import { t } from "./i18n.js";
 const base = new URL("./", location.href.split("#")[0]);
 
 export function url(path, query) {
@@ -23,12 +24,25 @@ export async function api(path, { method = "GET", body, query, signal } = {}) {
     opts.body = JSON.stringify(body);
   }
   let res;
-  try {
-    res = await fetch(url(path, query), opts);
-  } catch (e) {
-    if (e.name === "AbortError") throw e;
-    throw new ApiError(0, "Can't reach Roost File Manager. Check the connection.");
+  // While the App restarts (after an update, or when Home Assistant restarts it) it is away for a few
+  // seconds. Looking things up waits and tries again for about 20 seconds before giving up.
+  // Changes (POST, DELETE) are never sent twice.
+  const retry = method === "GET";
+  for (let attempt = 0; ; attempt++) {
+    let down = false;
+    try {
+      res = await fetch(url(path, query), opts);
+      down = [502, 503, 504].includes(res.status);
+    } catch (e) {
+      if (e.name === "AbortError") throw e;
+      down = true;
+    }
+    if (!down) break;
+    if (!retry || attempt >= 7) throw new ApiError(0, "Can't reach Roost File Manager. It may be restarting: try again in a moment.");
+    if (attempt === 1) waiting(true);
+    await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** attempt, 4000)));
   }
+  waiting(false);
   if (res.status === 401) {
     location.href = new URL("auth/login", base).toString();
     throw new ApiError(401, "Please sign in.");
@@ -50,4 +64,16 @@ export async function putChunk(id, offset, blob, signal) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.error || "Upload failed", data.details);
   return data;
+}
+
+// A small note while waiting for the App to come back.
+let note = null;
+function waiting(on) {
+  if (on && !note) {
+    note = document.createElement("div");
+    note.className = "toast";
+    note.setAttribute("role", "status");
+    note.textContent = t("Roost File Manager is starting. One moment…");
+    (document.getElementById("app") || document.body).append(note);
+  } else if (!on && note) { note.remove(); note = null; }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Coming next
+
+- While the App restarts (after an update), opening things waits for it and carries on, with a short "starting, one moment" note, instead of showing "Can't reach".
+
 ## 0.8.1
 
 - Fixed: after an update, a page that was already open couldn't open pictures (and some other screens). It now reloads itself once and carries on; a page brought back into view also says when a new version is ready.

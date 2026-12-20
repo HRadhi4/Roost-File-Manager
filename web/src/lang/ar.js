@@ -811,5 +811,7 @@ export const AR = {
 "Undo goes back step by step to when you opened the file.": "«تراجع» يعود خطوة بخطوة إلى لحظة فتح الملف.",
 "Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "«أضف جزءًا جاهزًا» يضع كتلة كاملة (أتمتة أو مُشغّل) فلا تملأ إلا الفراغات.",
 "Reload": "إعادة التحميل",
-"Roost File Manager was updated.": "تم تحديث Roost File Manager."
+"Roost File Manager was updated.": "تم تحديث Roost File Manager.",
+"Roost File Manager is starting. One moment…": "Roost File Manager يبدأ التشغيل. لحظة واحدة…",
+"Can't reach Roost File Manager. It may be restarting: try again in a moment.": "تعذّر الوصول إلى Roost File Manager. ربما يُعاد تشغيله: حاول مرة أخرى بعد لحظة."
 };

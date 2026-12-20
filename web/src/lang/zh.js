@@ -809,5 +809,7 @@ export const ZH = {
 "Undo goes back step by step to when you opened the file.": "“撤销”会一步步回到你打开文件时的样子。",
 "Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "“添加现成的片段”会放入一整块内容（一个自动化、一个触发条件），你只需要填空。",
 "Reload": "重新加载",
-"Roost File Manager was updated.": "Roost File Manager 已更新。"
+"Roost File Manager was updated.": "Roost File Manager 已更新。",
+"Roost File Manager is starting. One moment…": "Roost File Manager 正在启动，请稍候…",
+"Can't reach Roost File Manager. It may be restarting: try again in a moment.": "无法连接 Roost File Manager。它可能正在重启：请稍后再试。"
 };

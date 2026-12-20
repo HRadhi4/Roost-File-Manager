@@ -809,5 +809,7 @@ export const RU = {
 "Undo goes back step by step to when you opened the file.": "«Отменить» шаг за шагом возвращает к моменту, когда вы открыли файл.",
 "Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "«Добавить готовый блок» вставляет целый блок (автоматизацию, триггер), и остаётся только заполнить пропуски.",
 "Reload": "Перезагрузить",
-"Roost File Manager was updated.": "Roost File Manager обновлён."
+"Roost File Manager was updated.": "Roost File Manager обновлён.",
+"Roost File Manager is starting. One moment…": "Roost File Manager запускается. Секунду…",
+"Can't reach Roost File Manager. It may be restarting: try again in a moment.": "Не удаётся связаться с Roost File Manager. Возможно, он перезапускается: попробуйте ещё раз чуть позже."
 };

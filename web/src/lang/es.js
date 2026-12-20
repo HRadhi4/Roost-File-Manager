@@ -809,5 +809,7 @@ export const ES = {
 "Undo goes back step by step to when you opened the file.": "Deshacer vuelve paso a paso a cuando abriste el archivo.",
 "Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "Añadir una pieza lista pone un bloque entero (una automatización, un disparador) para que solo rellenes los huecos.",
 "Reload": "Recargar",
-"Roost File Manager was updated.": "Roost File Manager se ha actualizado."
+"Roost File Manager was updated.": "Roost File Manager se ha actualizado.",
+"Roost File Manager is starting. One moment…": "Roost File Manager se está iniciando. Un momento…",
+"Can't reach Roost File Manager. It may be restarting: try again in a moment.": "No se puede conectar con Roost File Manager. Puede que se esté reiniciando: inténtalo de nuevo en un momento."
 };
