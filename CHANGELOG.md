@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.6.0
 
 - Grid size: Small, Medium or Large, in View.
 - The full screen button is always in the same top corner, on every screen.
