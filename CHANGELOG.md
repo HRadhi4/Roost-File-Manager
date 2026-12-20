@@ -2,8 +2,13 @@
 
 ## Coming next
 
+- One header on every page: every top button is the same size (44 px), 8 px apart and on one line, and the full screen button sits exactly on that line. Titles never wrap and push the buttons down. All Back buttons look the same.
+- Storage map: a real map at the top, with every folder as a block sized by the space it takes. Tap a block to look inside.
+- Files home: on tablets and computers, Storage (with a Storage map button) sits on the left and Recent on the right.
+- Settings opens whole, instead of showing Look and Language first and the rest a moment later.
+- Let other devices in: the address starts with ftpes:// when only encrypted connections are allowed, and a note explains that Windows File Explorer and Mac Finder can't open encrypted connections (use FileZilla or WinSCP, or switch encryption off for home use).
 - Arabic, Spanish, Russian and Chinese: the Photos and Music tiles in By type were still in English. The translation check now also looks inside these lists.
-- Code editor on phones: a long file name breaks at the dot (automations. / yaml), never in the middle of a word.
+- Code editor on phones: Save is a square button next to the file name, so the name has room; a name too long to fit ends in “…”.
 - Code editor on phones: the line under the file name gets the full width instead of a narrow column, and the ⓘ help sits with the other tools.
 - "All good" in the editor's Problems card is green, not error-coloured.
 - Tablets: the side panel for a chosen file stops above the bars, so its Delete button is never covered.

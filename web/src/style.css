@@ -82,6 +82,7 @@ h2.sub { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
 .ibtn { width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; border: 1px solid var(--line); background: var(--card);
   display: flex; align-items: center; justify-content: center; color: var(--ink); padding: 0; }
 .ibtn.round { border-radius: 22px; }
+.ibtn.primary { background: var(--accent); border-color: var(--accent); color: #1E1C18; }
 .ibtn.bare { border: 0; background: transparent; color: var(--muted); }
 .ibtn.on { background: var(--tab-on); color: var(--deep); border-color: var(--tab-on); }
 .ibtn:disabled { opacity: .45; cursor: default; }
@@ -327,6 +328,14 @@ input.num { width: 96px; height: 40px; border-radius: 12px; border: 1px solid va
 .sbody .pc { font-size: 12px; min-width: 34px; text-align: end; }
 .sbar { height: 6px; border-radius: 6px; background: var(--soft); overflow: hidden; }
 .sbar > div { height: 100%; border-radius: 6px; background: var(--accent); }
+.smap-map { padding: 14px; gap: 10px; }
+.tmap { position: relative; width: 100%; border-radius: 14px; overflow: hidden; }
+.tblock { position: absolute; border: 2px solid var(--card); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column;
+  align-items: flex-start; justify-content: flex-end; gap: 2px; text-align: start; overflow: hidden; cursor: pointer; min-width: 0; }
+.tblock:disabled { cursor: default; opacity: .75; }
+.tblock .tn { font-size: 13px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.tblock .ts { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tblock:hover:not(:disabled) { filter: brightness(0.96); }
 .smap-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .smap-cols .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
@@ -356,10 +365,29 @@ body:not(.tablet) .grid.gs-medium { grid-template-columns: repeat(2, minmax(0, 1
 body:not(.tablet) .grid.gs-large { grid-template-columns: 1fr; }
 
 /* The full screen button: always in the same top corner. Screens leave room for it. */
-.fs-corner { position: absolute; top: 20px; inset-inline-end: 20px; z-index: 8; }
+/* One header for every page: a single 44px row. Every control in it is 44px tall, 8px apart, centred on the same line,
+   and the full screen button sits on exactly that line (its top = the page's top padding), 8px after the last button. */
+.head { height: 44px; min-height: 44px; align-items: center !important; gap: 8px !important; flex-wrap: nowrap !important; }
+.head > * { flex-shrink: 0; }
+.head > .grow, .head > .search { flex-shrink: 1; }
+.head .btn, .toolrow .btn { height: 44px; border-radius: 22px; }
+.toolrow .seg { height: 44px; padding: 2px; align-items: center; }
+.toolrow .seg .chip, .toolrow .seg .ibtn { height: 38px; width: auto; }
+.toolrow .seg .ibtn { width: 38px; }
+.head .btn.sm { padding: 0 16px; font-size: 14px; }
+.head .search { height: 44px; }
+.head .seg { height: 44px; padding: 2px; align-items: center; }
+.head .seg .chip, .head .seg .ibtn { height: 38px; }
+.head .seg .ibtn { width: 38px; }
+
+.head h1.title { line-height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.head h1.title.small { font-size: 20px; line-height: 26px; }
+.head .ttl { display: flex; flex-direction: column; justify-content: center; gap: 0; min-width: 0; }
+.head .ttl > .muted, .head .ttl > span { font-size: 13px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-corner { position: absolute; top: 22px; inset-inline-end: 20px; z-index: 8; }
 .tablet .fs-corner { top: 24px; inset-inline-end: 28px; }
 .fs-corner .ibtn { background: var(--card); }
-.screen > .pad:first-child > :first-child { margin-inline-end: 56px; }
+.screen > .pad:first-child > :first-child { margin-inline-end: 52px; }
 body.kiosk .fs-corner, :fullscreen .fs-corner { display: block; }
 
 /* Settings: Let other devices in (FTP). */
@@ -395,3 +423,12 @@ details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 
 /* The side panel scrolls on its own and stops above the floating bars, so its last buttons are never covered. */
 .tablet .aside { max-height: calc(100% - 150px); overflow-y: auto; }
+
+/* Files home: storage and recent files side by side on wider screens. */
+.home-pair { display: flex; flex-direction: column-reverse; gap: 22px; }
+.home-pair .home-recent { padding: 10px 14px; gap: 2px; }
+.home-pair .home-recent .frow { padding-block: 6px; cursor: pointer; }
+.tablet .home-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.tablet .home-pair.one { grid-template-columns: 1fr; }
+/* In the header only Back is a bare icon (on the start side); every other icon button is boxed, like the full screen button. */
+.head > .ibtn.bare:not(:first-child) { border: 1px solid var(--line); background: var(--card); color: var(--ink); }

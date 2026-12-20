@@ -53,7 +53,9 @@ export function ftpCard() {
       ? h("div", { class: "note bad" }, icon("warning", 18), t(info.problem))
       : info.running ? h("div", { class: "note ok" }, icon("check", 18), t("On: devices can connect now.")) : null;
     const host = draft.address || info.found_address;
-    const address = host ? `ftp://${host}:${info.port}` : "";
+    // Encrypted needs "ftpes://", which FileZilla, WinSCP and most phone apps understand; File Explorer and Finder don't.
+    const enc = info.encrypted_only;
+    const address = host ? `${enc ? "ftpes" : "ftp"}://${host}:${info.port}` : "";
     const copy = () => navigator.clipboard?.writeText(address).then(() => toast(t("Copied."))).catch(() => toast(address));
     const places = S.me.roots.filter((r) => r.id !== "ssl").map((r) => {
       const cur = draft.places[r.id] || "none";
@@ -75,6 +77,9 @@ export function ftpCard() {
       draft.enabled || info.enabled ? [
         status,
         address ? h("div", { class: "ftp-addr" }, h("div", { class: "grow" }, h("div", { class: "muted", style: { fontSize: "12px" } }, t("Type this on your device")), h("b", null, address)), btn(t("Copy"), copy, "sm", "copy")) : null,
+        info.enabled ? h("div", { class: "note warn" }, icon("info", 18), enc
+          ? t("Windows File Explorer and Mac Finder can't open encrypted connections. Use an app like FileZilla or WinSCP and choose “FTP with explicit TLS”, or switch off “Only encrypted connections” below to use them at home.")
+          : t("Works in Windows File Explorer, Mac Finder and FTP apps. Anyone on your home network could read what is sent, so use it only at home.")) : null,
         h("label", { class: "field" }, t("Name to sign in"), name),
         h("div", { class: "row-flex", style: { gap: "10px" } },
           h("div", { class: "grow" }, h("div", { style: { fontSize: "15px", fontWeight: 600 } }, t("Password")),
@@ -83,7 +88,7 @@ export function ftpCard() {
         h("div", { style: { fontSize: "15px", fontWeight: 600 } }, t("Folders it can open")),
         h("div", { class: "muted", style: { fontSize: "13px" } }, t("Protected files are never shown. Deleted files go to the recycle bin.")),
         places,
-        h("div", { class: "setrow" }, h("div", { class: "grow" }, h("div", { class: "t" }, t("Only encrypted connections")), h("div", { class: "muted", style: { fontSize: "13px" } }, t("Safer. A few simple apps can't connect this way."))),
+        h("div", { class: "setrow" }, h("div", { class: "grow" }, h("div", { class: "t" }, t("Only encrypted connections")), h("div", { class: "muted", style: { fontSize: "13px" } }, t("Safer. Windows File Explorer and Mac Finder can't connect this way."))),
           toggle(draft.encrypted_only, t("Only encrypted connections"), (v) => { draft.encrypted_only = v; draw(); })),
         h("details", { class: "more" }, h("summary", null, t("Details for experts")),
           h("label", { class: "field" }, t("Address of this Home Assistant"), addr),

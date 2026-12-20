@@ -24,7 +24,7 @@ export function networkScreen(tail) {
   const root = h("div", { class: "screen" });
   const draw = (d) => {
     swap(root,
-      h("div", { class: "pad" }, h("div", { class: "row-flex", style: { gap: "10px" } }, backBtn(), h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Network")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Servers and shared folders"))), helpBtn("network"),
+      h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(), h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, t("Network")), h("span", { class: "muted" }, t("Servers and shared folders"))), helpBtn("network"),
         // On a phone the Connect button sits under the title, full width, so nothing gets squeezed.
         d?.admin && isTablet() ? btn(t("Connect"), () => go("network/new"), "primary", "plus") : null)),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } },
@@ -61,7 +61,7 @@ function formScreen(id) {
     };
     const testOut = h("div");
     swap(root,
-      h("div", { class: "pad" }, h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => go("network"), { tone: 0 }),
+      h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(() => go("network")),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Connect a place")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Another computer or storage box"))))),
       h("div", { class: "scroll", style: { padding: "14px 20px 40px", display: "flex", flexDirection: "column", gap: "12px", maxWidth: "560px", width: "100%", marginInline: "auto" } },
         h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("How it connects")),
@@ -107,7 +107,7 @@ function remoteScreen(id, path) {
   const draw = () => {
     const items = st.entries || [];
     swap(root,
-      h("div", { class: "pad" }, h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => (path ? go(`network/${id}/${parentOf(path)}`) : go("network")), { tone: 0 }),
+      h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(() => (path ? go(`network/${id}/${parentOf(path)}`) : go("network"))),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, st.place?.name || t("Network")), h("span", { class: "muted", style: { fontSize: "13px" } }, "/" + path)),
         ibtn(t("New folder"), "folder-add", async () => {
           const n = await import("../ui.js").then((u) => u.askText(t("New folder"), t("Name"), t("New folder"), t("Make it")));

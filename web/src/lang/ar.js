@@ -815,5 +815,9 @@ export const AR = {
 "Roost File Manager is starting. One moment…": "Roost File Manager يبدأ التشغيل. لحظة واحدة…",
 "Can't reach Roost File Manager. It may be restarting: try again in a moment.": "تعذّر الوصول إلى Roost File Manager. ربما يُعاد تشغيله: حاول مرة أخرى بعد لحظة.",
 "Photos": "الصور",
-"Music": "الموسيقى"
+"Music": "الموسيقى",
+"Bigger block, more space. Tap a block to look inside.": "كلما كبر المربع زادت المساحة. اضغط على مربع لترى ما بداخله.",
+"Windows File Explorer and Mac Finder can't open encrypted connections. Use an app like FileZilla or WinSCP and choose “FTP with explicit TLS”, or switch off “Only encrypted connections” below to use them at home.": "لا يستطيع مستكشف ملفات ويندوز ولا Finder في ماك فتح الاتصالات المشفّرة. استخدم تطبيقًا مثل FileZilla أو WinSCP واختر \"FTP with explicit TLS\"، أو أوقف \"الاتصالات المشفّرة فقط\" أدناه لاستخدامهما في المنزل.",
+"Works in Windows File Explorer, Mac Finder and FTP apps. Anyone on your home network could read what is sent, so use it only at home.": "يعمل في مستكشف ملفات ويندوز وFinder في ماك وتطبيقات FTP. يمكن لأي شخص على شبكة منزلك قراءة ما يُرسل، لذا استخدمه في المنزل فقط.",
+"Safer. Windows File Explorer and Mac Finder can't connect this way.": "أكثر أمانًا. لا يستطيع مستكشف ملفات ويندوز ولا Finder في ماك الاتصال بهذه الطريقة."
 };

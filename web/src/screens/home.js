@@ -1,7 +1,7 @@
 // The Files home: your folders first, then favourites, recent files and storage.
 import { get } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, tile, bytes, ago } from "../ui.js";
+import { h, icon, ibtn, btn, tile, bytes, ago } from "../ui.js";
 import { S, rootLabel } from "../state.js";
 import { go, tabbar, isTablet } from "../main.js";
 import { openEntry, prettyPath, toggleFav } from "../actions.js";
@@ -21,7 +21,7 @@ export function homeScreen() {
   const search = h("label", { class: "search" }, icon("search", 20),
     h("input", { placeholder: t("Search files and folders"), "aria-label": t("Search"), onkeydown: (e) => e.key === "Enter" && e.target.value.trim() && go(`search/${encodeURIComponent(e.target.value.trim())}`) }));
   const favs = S.prefs.favourites || [];
-  const recent = (S.prefs.recent || []).slice(0, tablet ? 6 : 3);
+  const recent = (S.prefs.recent || []).slice(0, tablet ? 4 : 3);
   const kindFor = (p) => {
     const e = p.toLowerCase().split(".").pop();
     if (!p.includes(".")) return "folder";
@@ -30,6 +30,7 @@ export function homeScreen() {
   const storage = h("section", { class: "card", style: { padding: "14px", gap: "10px" } }, h("h2", { class: "sub" }, t("Storage")), h("div", { class: "muted", style: { fontSize: "13px" } }, t("Measuring…")));
   const roots = S.me.roots;
   if (roots.length) {
+    const mapBtn = () => Object.assign(btn(t("Storage map"), () => go(`storage/${roots[0].id}`), "sm", "grid"), { style: "align-self:flex-start" });
     const head = (txt) => h("div", { class: "row-flex" }, h("h2", { class: "sub grow" }, t("Storage")), txt ? h("span", { class: "muted", style: { fontSize: "13px" } }, txt) : null);
     const fill = (d) => {
       const parts = d.kinds.filter((k) => k.size > 0).map((k) => ({ ...k, label: KIND_LABEL[k.kind], color: KIND_COLOR[k.kind] }));
@@ -42,14 +43,14 @@ export function homeScreen() {
         h("div", { class: "klegend" },
           parts.map((p) => h("span", null, h("i", { style: { background: p.color } }), `${t(p.label)} `, h("b", null, bytes(p.size)))),
           h("span", null, h("i", { class: "free" }), `${t("Free")} `, h("b", null, bytes(d.free)))),
-        h("a", { href: "#storage/" + roots[0].id, style: { fontSize: "14px", fontWeight: 600, textDecoration: "none", alignSelf: "flex-start" } }, t("Storage map")));
+        mapBtn());
     };
     if (lastKinds) fill(lastKinds);
     get("storage/kinds").then((d) => {
       if (lastKinds && JSON.stringify(lastKinds) === JSON.stringify(d)) return;
       lastKinds = d;
       fill(d);
-    }).catch(() => { if (!lastKinds) storage.replaceChildren(head(), h("a", { href: "#storage/" + roots[0].id, style: { fontWeight: 600, textDecoration: "none" } }, t("Storage map"))); });
+    }).catch(() => { if (!lastKinds) storage.replaceChildren(head(), mapBtn()); });
   }
   const favTile = (f) => h("button", { class: "gtile", style: { border: "1px solid var(--line)", padding: "12px" }, onclick: () => go(`files/${f.path}`), oncontextmenu: (e) => { e.preventDefault(); toggleFav(f.path); } },
     tile(f.path.includes("/") ? kindFor(f.path) : "folder", 40, 20),
@@ -60,7 +61,7 @@ export function homeScreen() {
     h("div", { class: "txt" }, h("span", { class: "n" }, t(r.label)), PLACE_NOTE[r.id] ? h("span", { class: "m" }, t(PLACE_NOTE[r.id])) : null));
   root.append(
     h("div", { class: "pad" },
-      h("div", { class: "row-flex" }, h("h1", { class: "title grow" }, t("Files")), helpBtn("home")),
+      h("div", { class: "row-flex head" }, h("h1", { class: "title grow" }, t("Files")), helpBtn("home")),
       search),
     h("div", { class: "scroll", style: { padding: tablet ? "4px 28px 120px" : "4px 20px 110px", display: "flex", flexDirection: "column", gap: "22px" } },
       h("section", { class: "places" }, roots.map(placeTile)),
@@ -72,11 +73,12 @@ export function homeScreen() {
       favs.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
         h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Favourites"))),
         h("div", { style: { display: "grid", gridTemplateColumns: `repeat(${tablet ? 4 : 2}, minmax(0,1fr))`, gap: "10px" } }, favs.map(favTile))) : null,
-      recent.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } },
+      // Storage on the left and recent files on the right (one under the other on a phone).
+      h("div", { class: "home-pair" + (recent.length ? "" : " one") }, storage,
+      recent.length ? h("section", { class: "card home-recent" },
         h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Recent")), h("a", { href: "#recent", style: { fontSize: "14px", fontWeight: 600, textDecoration: "none" } }, t("See all"))),
         recent.map((r) => h("div", { class: "frow", style: { paddingInline: "0" }, onclick: () => openRecent(r.path) }, tile(kindFor(r.path)),
-          h("div", { class: "grow" }, h("div", { class: "name" }, r.path.split("/").pop()), h("div", { class: "meta" }, `${t(r.what)} ${ago(r.at)}`))))) : null,
-      storage,
+          h("div", { class: "grow" }, h("div", { class: "name" }, r.path.split("/").pop()), h("div", { class: "meta" }, `${t(r.what)} ${ago(r.at)}`))))) : null),
       favs.length ? null : h("div", { class: "muted", style: { fontSize: "13px" } }, t("Tip: use ··· › Add to favourites on any folder to keep it on this page."))),
     tabbar("files"));
   return { el: root };

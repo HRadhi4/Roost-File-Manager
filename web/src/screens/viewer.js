@@ -3,14 +3,14 @@ import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, toast, ask } from "../ui.js";
 import { nameOf, parentOf, canEdit, canUpload, changed } from "../state.js";
-import { go, isTablet } from "../main.js";
+import { go, isTablet, backBtn } from "../main.js";
 import { guarded, fail, download, prettyPath, shareLink } from "../actions.js";
 import { archiveScreen } from "./archive.js";
 
 const header = (title, sub, right) =>
-  h("div", { class: "pad" }, h("div", { class: "row-flex" },
-    ibtn(t("Back"), "chevron-left", () => (history.length > 1 ? history.back() : go("files")), { tone: 0 }),
-    h("div", { class: "grow" }, h("h1", { class: "title small", style: { fontSize: "20px", overflowWrap: "anywhere" } }, title), sub ? h("span", { class: "muted", style: { fontSize: "13px" } }, sub) : null),
+  h("div", { class: "pad" }, h("div", { class: "row-flex head" },
+    backBtn(() => (history.length > 1 ? history.back() : go("files"))),
+    h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, title), sub ? h("span", { class: "muted" }, sub) : null),
     right));
 
 export function viewerScreen(path) {

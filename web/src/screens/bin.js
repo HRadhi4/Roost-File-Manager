@@ -16,8 +16,8 @@ export function binScreen() {
     const items = data?.items || [];
     swap(root,
       h("div", { class: "pad" },
-        h("div", { class: "row-flex", style: { gap: "10px" } }, backBtn(), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("h1", { class: "title small" }, t("Recycle bin")),
-          h("span", { class: "muted", style: { fontSize: "13px" } }, t("Files stay {n} days, then go for good", { n: data?.days ?? 30 }))), helpBtn("bin")),
+        h("div", { class: "row-flex head" }, backBtn(), h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, t("Recycle bin")),
+          h("span", { class: "muted" }, t("Files stay {n} days, then go for good", { n: data?.days ?? 30 }))), helpBtn("bin")),
         data ? h("div", { style: { fontSize: "14px", fontWeight: 600 } }, (items.length === 1 ? t("1 item · {size}", { size: bytes(data.total) }) : t("{n} items · {size}", { n: items.length, size: bytes(data.total) }))) : null),
       h("div", { class: "scroll", style: { paddingBottom: "170px" } }, h("div", { class: "rows" },
         !data ? h("div", { class: "empty" }, t("Opening…"))

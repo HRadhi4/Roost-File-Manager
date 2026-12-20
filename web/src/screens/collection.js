@@ -39,10 +39,10 @@ export function collectionScreen(kind) {
     }
     swap(root,
       h("div", { class: "pad" },
-        h("div", { class: "row-flex", style: { gap: "10px" } },
+        h("div", { class: "row-flex head" },
           ibtn(t("Back"), "arrow-left", () => (history.length > 1 ? history.back() : go("files")), { class: "bare" }),
-          h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } },
-            h("h1", { class: "title small" }, t(info ? info[1] : "Files")), h("div", { class: "muted", style: { fontSize: "13px" } }, count)))),
+          h("div", { class: "grow ttl" },
+            h("h1", { class: "title small" }, t(info ? info[1] : "Files")), h("div", { class: "muted" }, count)))),
       body, tabbar("files"));
   }
 

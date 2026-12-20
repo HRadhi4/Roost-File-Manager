@@ -11,7 +11,7 @@ export function recentScreen() {
   const list = S.prefs.recent || [];
   const kind = (p) => ({ yaml: "code", yml: "code", json: "code", jpg: "image", jpeg: "image", png: "image", mp4: "video", mp3: "sound", zip: "zip", pdf: "pdf", dwg: "drawing" }[p.toLowerCase().split(".").pop()] || "file");
   const root = h("div", { class: "screen" },
-    h("div", { class: "pad" }, h("div", { class: "row-flex", style: { gap: "10px" } }, backBtn(), h("h1", { class: "title small grow" }, t("Recent")), helpBtn("recent"), list.length ? btn(t("Clear"), () => savePrefs({ recent: [] }).then(changed), "sm") : null)),
+    h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(), h("h1", { class: "title small grow" }, t("Recent")), helpBtn("recent"), list.length ? btn(t("Clear"), () => savePrefs({ recent: [] }).then(changed), "sm") : null)),
     h("div", { class: "scroll" }, h("div", { class: "rows" },
       list.length ? list.map((r) => h("div", { class: "frow", onclick: () => openRecent(r.path) }, tile(kind(r.path)),
         h("div", { class: "grow" }, h("div", { class: "name" }, r.path.split("/").pop()), h("div", { class: "meta" }, `${prettyPath(r.path.split("/").slice(0, -1).join("/"))} · ${t(r.what)} ${ago(r.at)}`))))

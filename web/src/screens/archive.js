@@ -135,6 +135,6 @@ export function archivePanel(entry, dir, opts = {}) {
 export function archiveScreen(entry) {
   const dir = parentOf(entry.path);
   return h("div", { class: "screen" },
-    h("div", { class: "pad" }, h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => history.back(), { tone: 0 }), h("h1", { class: "title small grow" }, t("Look inside")))),
+    h("div", { class: "pad" }, h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => history.back(), { class: "bare" }), h("h1", { class: "title small grow" }, t("Look inside")))),
     h("div", { class: "scroll", style: { padding: "14px 20px 40px" } }, archivePanel(entry, dir)));
 }

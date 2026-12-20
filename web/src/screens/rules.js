@@ -29,7 +29,7 @@ export function rulesScreen(tail) {
   let data = null;
   const draw = () => {
     swap(root,
-      h("div", { class: "pad" }, h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => go("settings"), { tone: 0 }),
+      h("div", { class: "pad" }, h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => go("settings"), { class: "bare" }),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Rules"))),
         btn(t("New rule"), () => go("rules/new"), "primary", "plus"))),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } },
@@ -76,7 +76,7 @@ function ruleForm(id) {
     const name = h("input", { value: st.name, placeholder: t("Camera pictures"), maxlength: 80 });
     name.oninput = () => (st.name = name.value);
     swap(root,
-      h("div", { class: "pad" }, h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => go("rules"), { tone: 0 }),
+      h("div", { class: "pad" }, h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => go("rules"), { class: "bare" }),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, id ? t("Change rule") : t("New rule"))))),
       h("div", { class: "scroll", style: { padding: "14px 20px 40px", display: "flex", flexDirection: "column", gap: "12px", maxWidth: "560px", width: "100%", marginInline: "auto" } },
         h("label", { class: "field" }, t("Name"), name),

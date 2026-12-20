@@ -13,15 +13,19 @@ const LEVELS = [["none", "No access"], ["view", "Look only"], ["upload", "Look a
 const ROOT_KIND = { config: "lock", media: "image", share: "folder", backups: "zip", apps: "code", ssl: "lock" };
 const ROOT_NOTE = { config: "Passwords and keys stay locked", media: "Pictures, videos and sounds", share: "Shared with other apps", backups: "Home Assistant backups", apps: "Other apps' settings", ssl: "Certificates (look only)" };
 
+// The last settings, shown straight away on the next visit (no half page that jumps when the rest arrives).
+let lastAdmin = null;
+
 export function settingsScreen() {
   const root = h("div", { class: "screen" });
-  let adminData = null;
+  let adminData = lastAdmin ? structuredClone(lastAdmin) : null;
   const admin = S.me.user.admin;
 
   async function save(patch) {
     try {
       adminData.settings = { ...adminData.settings, ...patch };
       await post("settings", adminData.settings);
+      lastAdmin = structuredClone(adminData);
       const me = await get("me");
       Object.assign(S.me, me);
     } catch (e) { fail(e); }
@@ -182,17 +186,24 @@ export function settingsScreen() {
     // The FTP card is made once, so redrawing Settings doesn't lose what you were changing in it.
     if (adminData && !ftpBox) ftpBox = ftpCard();
     const right = adminData ? [folders(), safety(), shares(), ftpBox] : [];
+    // An admin's page waits for its settings, so the cards never jump into place after showing.
+    const waiting = admin && !adminData;
     const about = h("div", { class: "muted", style: { fontSize: "12px", textAlign: "center" } }, `Roost File Manager ${S.me.version}`);
     swap(root,
-      h("div", { class: "pad" }, h("div", { class: "row-flex", style: { gap: "10px" } }, backBtn(),
-        h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Settings")), h("span", { class: "muted", style: { fontSize: "13px" } }, "Roost File Manager")), helpBtn("settings"))),
+      h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(),
+        h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, t("Settings")), h("span", { class: "muted" }, "Roost File Manager")), helpBtn("settings"))),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px" } },
-        tablet && adminData ? h("div", { class: "cols" }, h("div", null, left), h("div", null, right)) : h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } }, left, right),
+        waiting ? h("div", { class: "empty" }, t("Opening…")) : tablet && adminData ? h("div", { class: "cols" }, h("div", null, left), h("div", null, right)) : h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } }, left, right),
         h("div", { style: { marginTop: "14px" } }, about)),
       tabbar("settings"));
   }
 
   draw();
-  if (admin) get("settings").then((d) => { adminData = d; draw(); }).catch(fail);
+  if (admin) get("settings").then((d) => {
+    const same = lastAdmin && JSON.stringify(lastAdmin) === JSON.stringify(d);
+    lastAdmin = structuredClone(d);
+    if (same && adminData) return;
+    adminData = d; draw();
+  }).catch(fail);
   return { el: root };
 }

@@ -63,7 +63,7 @@ export function searchScreen(tail) {
 
   root.append(
     h("div", { class: "pad", style: { paddingBottom: "12px" } },
-      h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => history.back(), { tone: 0 }), h("label", { class: "search grow" }, icon("search", 20), input)),
+      h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => history.back(), { class: "bare" }), h("label", { class: "search grow" }, icon("search", 20), input)),
       st.within ? h("div", { class: "row-flex muted", style: { fontSize: "13px" } }, t("Only in {where}", { where: prettyPath(st.within) }), h("a", { href: "#", onclick: (e) => { e.preventDefault(); st.within = ""; e.target.parentElement.remove(); run(); } }, t("Search everywhere"))) : null,
       filters),
     body, tabbar("files"));

@@ -49,6 +49,60 @@ export function storageScreen(tail) {
       data.partial ? h("div", { class: "note warn" }, icon("info", 18), t("This folder is very big, so only part of it was measured.")) : null);
   }
 
+  /** The map itself: every folder as a block sized by the space it takes. Tap a block to step into it. */
+  function treemap() {
+    const items = data.groups.filter((g) => g.size > 0).slice(0, 24);
+    const box = h("div", { class: "tmap", role: "list", "aria-label": t("Storage map") });
+    if (!items.length) return null;
+    const TONES = ["k-folder", "k-image", "k-zip", "k-video", "k-drawing", "k-sound", "k-lock", "k-file"];
+    // Squarified layout (Bruls et al.): blocks stay close to square, so names stay readable.
+    const total = items.reduce((n, g) => n + g.size, 0);
+    const out = [];
+    const worst = (row, side, scale) => {
+      const s = row.reduce((n, g) => n + g.size * scale, 0);
+      let w = 0;
+      for (const g of row) { const a = g.size * scale; w = Math.max(w, (side * side * a) / (s * s), (s * s) / (side * side * a)); }
+      return w;
+    };
+    const place = (row, rect, scale) => {
+      const s = row.reduce((n, g) => n + g.size * scale, 0);
+      const wide = rect.w >= rect.h;
+      const thick = wide ? s / rect.h : s / rect.w;
+      let at = 0;
+      for (const g of row) {
+        const len = (g.size * scale) / thick;
+        out.push(wide ? { g, x: rect.x, y: rect.y + at, w: thick, h: len } : { g, x: rect.x + at, y: rect.y, w: len, h: thick });
+        at += len;
+      }
+      return wide ? { x: rect.x + thick, y: rect.y, w: rect.w - thick, h: rect.h } : { x: rect.x, y: rect.y + thick, w: rect.w, h: rect.h - thick };
+    };
+    // Lay out on a 100 × 60 grid (the box keeps that shape), then place in percent.
+    let rect = { x: 0, y: 0, w: 100, h: tablet ? 50 : 70 };
+    const scale = (rect.w * rect.h) / total;
+    let rest = [...items], row = [];
+    while (rest.length) {
+      const side = Math.min(rect.w, rect.h), next = [...row, rest[0]];
+      if (!row.length || worst(next, side, scale) <= worst(row, side, scale)) { row = next; rest.shift(); }
+      else { rect = place(row, rect, scale); row = []; }
+    }
+    if (row.length) place(row, rect, scale);
+    const H = tablet ? 50 : 70;
+    out.forEach(({ g, x, y, w, h: hh }, i) => {
+      const here = g.name === "(files here)";
+      const name = here ? t("Files in this folder") : g.name;
+      const small = w < (tablet ? 14 : 24) || hh * (100 / H) < 18;
+      box.append(h("button", {
+        class: `tblock ${here ? "k-file" : TONES[i % TONES.length]}${small ? " small" : ""}`, role: "listitem", disabled: here,
+        title: `${name} · ${bytes(g.size)} · ${share(g.size, data.used)}`, "aria-label": here ? `${name}, ${bytes(g.size)}` : t("Look inside {name}", { name }) + `, ${bytes(g.size)}`,
+        style: { left: `${x}%`, top: `${(y / H) * 100}%`, width: `${w}%`, height: `${(hh / H) * 100}%` },
+        onclick: here ? null : () => go(`storage/${g.path}`, { replace: true }),
+      }, small ? null : [h("span", { class: "tn" }, name), h("span", { class: "ts" }, `${bytes(g.size)} · ${share(g.size, data.used)}`)]));
+    });
+    box.style.aspectRatio = `100 / ${H}`;
+    return h("section", { class: "card smap-map" }, h("h2", { class: "sub" }, t("Storage map")), box,
+      h("div", { class: "muted", style: { fontSize: "12px" } }, t("Bigger block, more space. Tap a block to look inside.")));
+  }
+
   /** Folders by size, biggest first. Tap one to look inside it here; the folder button opens it. */
   function folders() {
     const rows = data.groups.filter((g) => g.size > 0);
@@ -96,14 +150,14 @@ export function storageScreen(tail) {
     if (!data) body = h("div", { class: "empty" }, t("Measuring…"));
     else if (tablet) {
       body = h("div", { class: "smap-cols" },
-        h("div", { class: "col" }, summary(), folders()),
+        h("div", { class: "col" }, summary(), treemap(), folders()),
         h("div", { class: "col" }, biggest(), copies()));
-    } else body = [summary(), folders(), biggest(), copies()];
+    } else body = [summary(), treemap(), folders(), biggest(), copies()];
     swap(root,
       h("div", { class: "pad" },
-        h("div", { class: "row-flex", style: { gap: "10px" } },
+        h("div", { class: "row-flex head" },
           ibtn(t("Back"), "arrow-left", () => (path.includes("/") ? go(`storage/${parentOf(path)}`, { replace: true }) : goBack()), { class: "bare" }),
-          h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } }, h("h1", { class: "title small" }, t("Storage map")), crumbs()), helpBtn("storage")),
+          h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, t("Storage map")), crumbs()), helpBtn("storage")),
         h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), r.id === placeId, () => go(`storage/${r.id}`, { replace: true }), placeIcon(r.id))))),
       h("div", { class: "scroll", style: { padding: tablet ? "0 28px 120px" : "0 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } }, body),
       tabbar("files"));

@@ -46,7 +46,7 @@ export function go(hash, { replace = false } = {}) {
 }
 
 /** The Back arrow at the top left of a page. */
-export const backBtn = () => ibtn(t("Back"), "arrow-left", goBack, { class: "bare" });
+export const backBtn = (fn = goBack, label = t("Back")) => ibtn(label, "arrow-left", fn, { class: "bare" });
 
 /** Back: to the page you came from, or to Files when there is none. */
 export function goBack() {

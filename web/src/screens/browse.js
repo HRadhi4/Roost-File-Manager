@@ -223,7 +223,7 @@ export function browseScreen(path) {
     const used = st.total ? Math.round(((st.total - st.free) / st.total) * 100) : 0;
     if (tablet) {
       return h("div", { class: "pad" },
-        h("div", { class: "row-flex", style: { gap: "12px" } },
+        h("div", { class: "row-flex head" },
           h("h1", { class: "title" }, t("Files")), h("div", { style: { marginInlineStart: "8px" } }, crumbs), h("div", { class: "grow" }),
           searchBox,
           // Words next to the icons, so nobody has to guess what a button does.
@@ -233,7 +233,7 @@ export function browseScreen(path) {
         h("div", { class: "row-flex", style: { gap: "8px" } }, h("div", { class: "chips grow" }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${counts()} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)));
     }
     return h("div", { class: "pad" },
-      h("div", { class: "row-flex", style: { gap: "8px" } }, h("h1", { class: "title grow" }, t("Files")),
+      h("div", { class: "row-flex head" }, h("h1", { class: "title grow" }, t("Files")),
         helpBtn("folder", true),
         ibtn(t("Sort and view"), "sort", viewSheet),
         ibtn(S.selecting ? t("Stop choosing") : t("Select files"), "select-box", () => { S.selecting = !S.selecting; if (!S.selecting) S.selection.clear(); draw(); }, { class: S.selecting ? "on" : "" })),

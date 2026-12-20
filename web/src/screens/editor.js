@@ -1,7 +1,7 @@
 // The easy code editor (the Editor mockup).
 import { get, post } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago, nameText } from "../ui.js";
+import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago } from "../ui.js";
 import { nameOf, parentOf } from "../state.js";
 import { go, isTablet } from "../main.js";
 import { helpBtn } from "../help.js";
@@ -162,7 +162,7 @@ export function editorScreen(path) {
 
   const status = h("div", { class: "statusline" });
   const side = h("div", { style: { width: "300px", flexShrink: 0, display: "flex", flexDirection: "column", gap: "14px", overflow: "auto" } });
-  const problemPill = h("button", { class: "btn", style: { height: "46px" } });
+  const problemPill = h("button", { class: "btn" });
   const badge = h("span", { class: "badge", style: { visibility: "hidden" } }, t("Not saved yet"));
 
   function drawStatus() {
@@ -179,9 +179,9 @@ export function editorScreen(path) {
     const errs = st.problems.filter((p) => p.level === "error").length;
     const warns = st.problems.length - errs;
     problemPill.replaceChildren(icon(errs || warns ? "warning" : "check", 18), errs === 1 ? t("1 problem") : errs ? t("{n} problems", { n: errs }) : warns === 1 ? t("1 note") : warns ? t("{n} notes", { n: warns }) : t("No problems"));
-    problemPill.style.cssText = errs ? "height:46px;background:var(--bad-bg);color:var(--bad-fg);border-color:var(--bad-line)"
-      : warns ? "height:46px;background:var(--warn-bg);color:var(--k-folder);border-color:transparent"
-      : "height:46px;background:var(--ok-bg);color:var(--ok-fg);border-color:transparent";
+    problemPill.style.cssText = errs ? "background:var(--bad-bg);color:var(--bad-fg);border-color:var(--bad-line)"
+      : warns ? "background:var(--warn-bg);color:var(--k-folder);border-color:transparent"
+      : "background:var(--ok-bg);color:var(--ok-fg);border-color:transparent";
     problemPill.onclick = () => (tablet ? null : sheet(() => [sheetTitle(t("Problems")), problemList()]));
     if (!tablet) return;
     const pieces = h("div", { class: "row-flex wrap", style: { gap: "8px" } }, Object.keys(PIECES).map((k) => h("button", { class: "piece", onclick: () => insertPiece(k), disabled: st.readOnly }, icon("plus", 14, 0), t(k))));
@@ -331,19 +331,19 @@ export function editorScreen(path) {
     view = new EditorView({ state, parent: codeWrap });
     codeWrap.append(status);
     const subLine = () => h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(path)) + " · " + t("a copy is kept before every save"));
-    const title = h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } },
-      h("div", { class: "row-flex wrap", style: { gap: "8px" } }, h("h1", { class: "title small", style: { fontSize: "22px", overflowWrap: "break-word", minWidth: 0 } }, nameText(name)), badge,
+    const title = h("div", { class: "grow ttl" },
+      h("div", { class: "row-flex", style: { gap: "8px", minWidth: 0 } }, h("h1", { class: "title small", title: name, style: { flex: "0 1 auto" } }, name), badge,
         st.readOnly ? h("span", { class: "badge" }, t("Look only")) : null),
       // On a phone the line under the name gets the full width (below), so it isn't squeezed.
       tablet ? subLine() : null);
     const yamlish = ["yaml", "yml", "json"].includes(ext);
     const head = tablet
-      ? h("div", { class: "row-flex", style: { gap: "10px" } }, ibtn(t("Back to files"), "chevron-left", back, { tone: 0 }), title, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null,
+      ? h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null,
           !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null)
       : h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
-          h("div", { class: "row-flex", style: { gap: "10px", alignItems: "flex-start" } }, ibtn(t("Back to files"), "chevron-left", back, { tone: 0 }), title, !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null),
+          h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, !st.readOnly ? ibtn(t("Save"), () => save(), "save", { class: "primary" }) : null),
           Object.assign(subLine(), { style: "font-size:13px;margin-top:-6px" }),
-          h("div", { class: "row-flex wrap", style: { gap: "8px" } }, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null));
+          h("div", { class: "row-flex wrap toolrow", style: { gap: "8px" } }, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null));
     const keys = h("div", { class: "keys hide-kiosk", "aria-label": t("Typing helpers") },
       // Pressing these keeps the phone's keyboard open (the button never takes the focus).
       [["←", () => { cursorCharLeft(view); view.focus(); }], ["→", () => { cursorCharRight(view); view.focus(); }], [t("Select"), () => selectMore(view)]]
