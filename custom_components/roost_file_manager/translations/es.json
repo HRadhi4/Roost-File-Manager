@@ -33,7 +33,8 @@
       "already_configured": "Roost File Manager ya está conectado.",
       "single_instance_allowed": "Roost File Manager ya está conectado.",
       "reauth_successful": "Conectado de nuevo con la clave nueva."
-    }
+    },
+    "flow_title": "{name}"
   },
   "entity": {
     "sensor": {

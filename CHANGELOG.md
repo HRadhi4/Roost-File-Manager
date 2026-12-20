@@ -1,5 +1,12 @@
 # Changelog
 
+## Coming next
+
+- Home Assistant now shows the App in the store (one folder setting used an old name).
+- The App's logo is the folder icon, so it reads well in dark mode too. The integration has dark-mode logos.
+- The Discovered card says "Roost File Manager" instead of its code name.
+- A step-by-step install guide with pictures: docs/INSTALL.md.
+
 ## 0.4.0
 
 - **DWG drawings in full**, with blocks, dimensions, text, layers and measuring (using GNU LibreDWG's converter, run with tight limits).

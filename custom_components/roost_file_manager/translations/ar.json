@@ -33,7 +33,8 @@
       "already_configured": "Roost File Manager مربوط بالفعل.",
       "single_instance_allowed": "Roost File Manager مربوط بالفعل.",
       "reauth_successful": "تم الربط من جديد بالمفتاح الجديد."
-    }
+    },
+    "flow_title": "{name}"
   },
   "entity": {
     "sensor": {

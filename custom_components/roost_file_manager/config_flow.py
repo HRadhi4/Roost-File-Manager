@@ -41,6 +41,8 @@ class RoostConfigFlow(ConfigFlow, domain=DOMAIN):
         # A new key or address from the App replaces the old one.
         self._abort_if_unique_id_configured(updates={CONF_URL: url, CONF_KEY: cfg["token"]})
         self._found = {CONF_URL: url, CONF_KEY: cfg["token"]}
+        # The name shown on the Discovered card.
+        self.context["title_placeholders"] = {"name": "Roost File Manager"}
         return await self.async_step_hassio_confirm()
 
     async def async_step_hassio_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

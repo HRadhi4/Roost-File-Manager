@@ -8,13 +8,21 @@
       "user": {
         "title": "Connect Roost File Manager",
         "description": "Type the App's address and paste the key from the App: Settings › Automations › Show the key.",
-        "data": { "url": "Address", "key": "Key" },
-        "data_description": { "url": "For example http://192.168.1.20:8099", "key": "A long line of letters and numbers" }
+        "data": {
+          "url": "Address",
+          "key": "Key"
+        },
+        "data_description": {
+          "url": "For example http://192.168.1.20:8099",
+          "key": "A long line of letters and numbers"
+        }
       },
       "reauth_confirm": {
         "title": "The key changed",
         "description": "A new key was made in the App. Paste it here: Settings › Automations › Show the key.",
-        "data": { "key": "Key" }
+        "data": {
+          "key": "Key"
+        }
       }
     },
     "error": {
@@ -25,28 +33,55 @@
       "already_configured": "Roost File Manager is already connected.",
       "single_instance_allowed": "Roost File Manager is already connected.",
       "reauth_successful": "Connected again with the new key."
-    }
+    },
+    "flow_title": "{name}"
   },
   "entity": {
     "sensor": {
-      "free": { "name": "Free space" },
-      "used": { "name": "Used space" },
-      "used_percent": { "name": "Space used" },
-      "bin_size": { "name": "Recycle bin size" },
-      "bin_items": { "name": "Recycle bin items" },
-      "share_links": { "name": "Active share links" },
-      "tasks_running": { "name": "Tasks running" },
-      "folder_size": { "name": "{folder} size" }
+      "free": {
+        "name": "Free space"
+      },
+      "used": {
+        "name": "Used space"
+      },
+      "used_percent": {
+        "name": "Space used"
+      },
+      "bin_size": {
+        "name": "Recycle bin size"
+      },
+      "bin_items": {
+        "name": "Recycle bin items"
+      },
+      "share_links": {
+        "name": "Active share links"
+      },
+      "tasks_running": {
+        "name": "Tasks running"
+      },
+      "folder_size": {
+        "name": "{folder} size"
+      }
     }
   },
   "exceptions": {
-    "not_connected": { "message": "Roost File Manager is not connected yet." },
-    "no_rule": { "message": "There is no rule called {rule}. Check its name in the App: Settings › Automations › Rules." },
-    "clean_needs_limit": { "message": "Choose how old, or how many to keep." }
+    "not_connected": {
+      "message": "Roost File Manager is not connected yet."
+    },
+    "no_rule": {
+      "message": "There is no rule called {rule}. Check its name in the App: Settings › Automations › Rules."
+    },
+    "clean_needs_limit": {
+      "message": "Choose how old, or how many to keep."
+    }
   },
   "selector": {
     "if_exists": {
-      "options": { "keep_both": "Keep both", "replace": "Replace it", "skip": "Skip it" }
+      "options": {
+        "keep_both": "Keep both",
+        "replace": "Replace it",
+        "skip": "Skip it"
+      }
     }
   },
   "services": {
@@ -54,74 +89,147 @@
       "name": "Copy files",
       "description": "Copies files or folders to another folder.",
       "fields": {
-        "source": { "name": "What to copy", "description": "Paths in the App, like media/camera/front.jpg." },
-        "destination": { "name": "Where to", "description": "The folder they go into, like share/Studio." },
-        "if_exists": { "name": "If the name is taken", "description": "What to do when a file with the same name is already there." }
+        "source": {
+          "name": "What to copy",
+          "description": "Paths in the App, like media/camera/front.jpg."
+        },
+        "destination": {
+          "name": "Where to",
+          "description": "The folder they go into, like share/Studio."
+        },
+        "if_exists": {
+          "name": "If the name is taken",
+          "description": "What to do when a file with the same name is already there."
+        }
       }
     },
     "move": {
       "name": "Move files",
       "description": "Moves files or folders to another folder.",
       "fields": {
-        "source": { "name": "What to move", "description": "Paths in the App, like media/camera/front.jpg." },
-        "destination": { "name": "Where to", "description": "The folder they go into." },
-        "if_exists": { "name": "If the name is taken", "description": "What to do when a file with the same name is already there." }
+        "source": {
+          "name": "What to move",
+          "description": "Paths in the App, like media/camera/front.jpg."
+        },
+        "destination": {
+          "name": "Where to",
+          "description": "The folder they go into."
+        },
+        "if_exists": {
+          "name": "If the name is taken",
+          "description": "What to do when a file with the same name is already there."
+        }
       }
     },
     "delete": {
       "name": "Delete files",
       "description": "Puts files or folders in the recycle bin (or deletes them if the bin is off). Protected files are never deleted.",
-      "fields": { "path": { "name": "What to delete", "description": "Paths in the App." } }
+      "fields": {
+        "path": {
+          "name": "What to delete",
+          "description": "Paths in the App."
+        }
+      }
     },
     "create_folder": {
       "name": "Make a folder",
       "description": "Makes a new folder.",
       "fields": {
-        "path": { "name": "Inside", "description": "The folder to make it in, like media." },
-        "name": { "name": "Name", "description": "The new folder's name." }
+        "path": {
+          "name": "Inside",
+          "description": "The folder to make it in, like media."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The new folder's name."
+        }
       }
     },
     "rename": {
       "name": "Rename",
       "description": "Gives a file or folder a new name.",
       "fields": {
-        "path": { "name": "What to rename", "description": "The path in the App." },
-        "new_name": { "name": "New name", "description": "Just the name, without a folder." }
+        "path": {
+          "name": "What to rename",
+          "description": "The path in the App."
+        },
+        "new_name": {
+          "name": "New name",
+          "description": "Just the name, without a folder."
+        }
       }
     },
     "make_archive": {
       "name": "Make an archive",
       "description": "Packs files or folders into one ZIP, 7z or TAR.GZ file.",
       "fields": {
-        "source": { "name": "What to pack", "description": "Paths in the App." },
-        "destination": { "name": "Where to save it", "description": "The folder the archive goes into." },
-        "name": { "name": "File name", "description": "Like camera.zip." },
-        "format": { "name": "Kind", "description": "ZIP, 7z or TAR.GZ." }
+        "source": {
+          "name": "What to pack",
+          "description": "Paths in the App."
+        },
+        "destination": {
+          "name": "Where to save it",
+          "description": "The folder the archive goes into."
+        },
+        "name": {
+          "name": "File name",
+          "description": "Like camera.zip."
+        },
+        "format": {
+          "name": "Kind",
+          "description": "ZIP, 7z or TAR.GZ."
+        }
       }
     },
     "extract": {
       "name": "Extract an archive",
       "description": "Unpacks a ZIP, RAR, 7z or TAR file. Unsafe entries are skipped.",
       "fields": {
-        "path": { "name": "Archive", "description": "The archive's path in the App." },
-        "destination": { "name": "Where to", "description": "The folder to unpack into." },
-        "new_folder": { "name": "Into a new folder", "description": "Put everything in a new folder named after the archive." }
+        "path": {
+          "name": "Archive",
+          "description": "The archive's path in the App."
+        },
+        "destination": {
+          "name": "Where to",
+          "description": "The folder to unpack into."
+        },
+        "new_folder": {
+          "name": "Into a new folder",
+          "description": "Put everything in a new folder named after the archive."
+        }
       }
     },
     "clean_folder": {
       "name": "Tidy a folder",
       "description": "Removes old files from a folder, or keeps only the newest. Removed files go to the recycle bin; protected and hidden files are never touched.",
       "fields": {
-        "path": { "name": "Folder", "description": "Like media/camera." },
-        "older_than_days": { "name": "Older than (days)", "description": "Remove files older than this." },
-        "keep_newest": { "name": "Keep the newest", "description": "Keep only this many of the newest files." },
-        "inside_folders": { "name": "Also inside its folders", "description": "Look in the folders inside it too." }
+        "path": {
+          "name": "Folder",
+          "description": "Like media/camera."
+        },
+        "older_than_days": {
+          "name": "Older than (days)",
+          "description": "Remove files older than this."
+        },
+        "keep_newest": {
+          "name": "Keep the newest",
+          "description": "Keep only this many of the newest files."
+        },
+        "inside_folders": {
+          "name": "Also inside its folders",
+          "description": "Look in the folders inside it too."
+        }
       }
     },
     "run_rule": {
       "name": "Run a rule",
       "description": "Runs one of the App's rules now.",
-      "fields": { "rule": { "name": "Rule", "description": "The rule's name, as shown in the App." } }
+      "fields": {
+        "rule": {
+          "name": "Rule",
+          "description": "The rule's name, as shown in the App."
+        }
+      }
     }
   }
 }
