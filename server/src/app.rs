@@ -232,6 +232,26 @@ impl App {
         self.settings.read(|s| s.protected.iter().any(|p| pattern_matches(p, vpath)))
     }
 
+    /// Would everything protected in `from` still be protected at `to_vpath`? Protection follows
+    /// names ("**/.storage/auth*"), so renaming ".storage", or a copy landing as ".storage (2)",
+    /// would otherwise leave Home Assistant's sign-in files open like ordinary files.
+    pub fn keeps_protection(&self, from: &Resolved, to_vpath: &str) -> bool {
+        let base = from.vpath();
+        let to = to_vpath.trim_end_matches('/');
+        for (i, e) in walkdir::WalkDir::new(&from.full).follow_links(false).into_iter().flatten().enumerate() {
+            // Very large folders: protected files there are found the slow way only up to a point.
+            if i > 300_000 {
+                break;
+            }
+            let rel = e.path().strip_prefix(&from.full).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+            let (old, new) = if rel.is_empty() { (base.clone(), to.to_string()) } else { (format!("{base}/{rel}"), format!("{to}/{rel}")) };
+            if self.path_is_protected(&old) && !self.path_is_protected(&new) {
+                return false;
+            }
+        }
+        true
+    }
+
     pub fn is_unlocked(&self, user: &User, vpath: &str) -> bool {
         let mut m = self.unlocked.lock().unwrap();
         m.retain(|_, until| *until > Instant::now());

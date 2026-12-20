@@ -178,6 +178,10 @@ pub async fn public_download(State(app): State<Arc<App>>, AxPath(token): AxPath<
     let Ok(r) = app.resolve(&s.path) else {
         return (StatusCode::NOT_FOUND, page("Gone", "<h1>The file is no longer there</h1>")).into_response();
     };
+    // A file an admin marked as protected after sharing it stops going out at once.
+    if app.is_protected(&r) {
+        return (StatusCode::NOT_FOUND, page("Link ended", "<h1>This link has ended</h1><p>Ask for a new one.</p>")).into_response();
+    }
     let id = s.id.clone();
     let _ = app.shares.update(|l| {
         if let Some(x) = l.iter_mut().find(|x| x.id == id) {

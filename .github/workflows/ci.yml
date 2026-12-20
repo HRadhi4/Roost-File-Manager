@@ -18,6 +18,14 @@ jobs:
       - name: Build the screens
         working-directory: web
         run: npm ci --no-audit --no-fund && node build.mjs && npm test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ad blockers leave every address alone
+        run: |
+          git clone -q --depth 1 https://github.com/easylist/easylist.git /tmp/easylist
+          pip install -q adblock
+          python3 tools/adblock_check.py /tmp/easylist
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:

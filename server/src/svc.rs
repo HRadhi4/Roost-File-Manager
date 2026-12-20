@@ -22,7 +22,7 @@ pub const SERVICE_NAME: &str = "Home Assistant automations";
 pub fn service_may(method: &axum::http::Method, path: &str) -> bool {
     use axum::http::Method;
     let get = [
-        "/api/svc/info", "/api/svc/sensors", "/api/svc/events", "/api/list", "/api/stat", "/api/jobs", "/api/storage/kinds", "/api/rules",
+        "/api/svc/info", "/api/svc/sensors", "/api/svc/events", "/api/list", "/api/entry", "/api/jobs", "/api/storage/kinds", "/api/rules",
     ];
     let post = [
         "/api/mkdir", "/api/rename", "/api/delete", "/api/transfer", "/api/archive/extract", "/api/archive/create", "/api/svc/clean",

@@ -1,7 +1,13 @@
 # Changelog
 
-## Coming next
+## 0.8.2
 
+- Safety: renaming or moving a folder can no longer switch off protection for what's inside it (for example renaming .storage, or a copy landing as ".storage (2)"). Such a change is refused with a plain message; ordinary renames and moves work as before.
+- Safety: a share link stops at once if an admin later marks its file as protected.
+- Safety: people who aren't admins can't find out that a protected file exists by asking for its details.
+- Safety: copying from a network server stops if its folders lead back into themselves, instead of filling the disk.
+- "Open storage settings" in the network folder guide now switches to Home Assistant's page instantly.
+- Every release is now checked against the ad-blocker lists, so a new feature can't be stopped by a browser blocker again.
 - Fixed: with an ad blocker in the browser, pressing a Recent item said "Can't reach Roost File Manager" and pictures could stay empty in the viewer. The blocker took one of the App's addresses for visitor tracking; it now uses a name blockers leave alone.
 - While the App restarts (after an update), opening things waits for it and carries on, with a short "starting, one moment" note, instead of showing "Can't reach".
 

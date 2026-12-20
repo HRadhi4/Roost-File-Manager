@@ -414,6 +414,16 @@ impl Conn {
 
     /// Copy a remote file or folder to a local folder.
     fn get_tree(&mut self, rpath: &str, local: &Path, job: &Job) -> Result<()> {
+        self.get_tree_at(rpath, local, job, 0)
+    }
+
+    /// A server folder that leads back into itself (a link to its own parent) would copy forever
+    /// and fill the disk, so copying stops 40 folders deep.
+    fn get_tree_at(&mut self, rpath: &str, local: &Path, job: &Job, depth: usize) -> Result<()> {
+        if depth > 40 {
+            return Err(anyhow!("The folders on that server go too deep (more than 40 inside each other). Copy a smaller part."));
+        }
+        job.checkpoint()?;
         let name = rpath.rsplit('/').next().unwrap_or("download");
         crate::app::check_new_name(name).map_err(|e| anyhow!(e))?;
         // Is it a folder? Listing a file's parent tells us.
@@ -423,7 +433,7 @@ impl Conn {
             let d = util::free_name(local, name);
             std::fs::create_dir(&d)?;
             for e in self.list(rpath)? {
-                self.get_tree(&format!("{rpath}/{}", e.name), &d, job)?;
+                self.get_tree_at(&format!("{rpath}/{}", e.name), &d, job, depth + 1)?;
             }
         } else {
             job.set_current(name);

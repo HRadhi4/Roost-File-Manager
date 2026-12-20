@@ -86,7 +86,21 @@ export function networkFolderGuide() {
     sheetTitle(t("Add a Windows shared folder"), t("Or a folder from a storage box (NAS) on your network")),
     h("ol", { class: "steps" }, steps.map((s) => h("li", null, s))),
     S.me.mode === "app" && S.me.user.admin
-      ? btn(t("Open storage settings"), () => { window.open("/config/storage", "_top"); }, "primary big", "arrow-right")
+      ? btn(t("Open storage settings"), () => openHaPage("/config/storage"), "primary big", "arrow-right")
       : h("div", { class: "note" }, icon("lock", 18), S.me.mode === "app" ? t("Only a Home Assistant admin can add network storage.") : t("Add it to the folders this program is allowed to open, then it shows here.")),
   ]);
+}
+
+/** Open a Home Assistant page around the App the way Home Assistant itself does: instantly, without
+ *  reloading. Only the fixed path given here is used. Falls back to a normal page load. */
+function openHaPage(path) {
+  try {
+    const top = window.top;
+    if (top !== window && top.location.origin === location.origin) {
+      top.history.pushState(null, "", path);
+      top.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      return;
+    }
+  } catch {}
+  window.open(path, "_top");
 }

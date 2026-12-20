@@ -129,6 +129,10 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(q): Query<PathQ
 pub async fn stat(State(app): State<Arc<App>>, user: User, Query(q): Query<PathQ>) -> ApiResult<Json<Value>> {
     let r = app.check(&user, &q.path, Level::View)?;
     let m = std::fs::metadata(&r.full)?;
+    // As in folder lists: people who aren't admins don't learn that a protected file is there.
+    if !user.admin && m.is_file() && app.is_protected(&r) {
+        return Err(ApiError::not_found("That file isn't there any more."));
+    }
     let mut e = serde_json::to_value(entry(&app, &r, &m, false)).unwrap();
     if m.is_dir() {
         let full = r.full.clone();
@@ -173,6 +177,9 @@ pub async fn rename(State(app): State<Arc<App>>, user: User, Json(q): Json<NameQ
     let to = app.check(&user, &format!("{parent}/{}", q.name), Level::Edit)?;
     if to.full != r.full && std::fs::symlink_metadata(&to.full).is_ok() && !q.name.eq_ignore_ascii_case(&r.name()) {
         return Err(ApiError::conflict("Something with that name is already there."));
+    }
+    if !app.keeps_protection(&r, &to.vpath()) {
+        return Err(ApiError::forbidden("This holds protected files that would stop being protected under the new name. Keep the name, or ask an admin to change the protected list."));
     }
     std::fs::rename(&r.full, &to.full)?;
     app.log(&user, "rename", &r.vpath(), &q.name);
@@ -254,6 +261,9 @@ pub async fn rename_many(State(app): State<Arc<App>>, user: User, Json(q): Json<
             _ => old.clone(),
         };
         check_new_name(&new)?;
+        if new != old && !app.keeps_protection(&r, &format!("{}/{new}", r.parent_vpath().unwrap_or_default())) {
+            return Err(ApiError::forbidden("This holds protected files that would stop being protected under the new name. Keep the name, or ask an admin to change the protected list."));
+        }
         plan.push((r, old, new));
     }
     // Two files may not end up with the same name.
@@ -403,6 +413,11 @@ pub async fn transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<Tra
             } else {
                 target
             };
+            // Whatever lands here keeps its protection, or it doesn't go.
+            let landed = format!("{}/{}", dest_v, target.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+            if (moving || admin) && !app2.keeps_protection(s, &landed) {
+                anyhow::bail!("{} holds protected files that would stop being protected there. Nothing more was moved or copied.", name);
+            }
             if moving {
                 job.set_current(&name);
                 match std::fs::rename(&s.full, &target) {
@@ -470,6 +485,9 @@ pub async fn undo_transfer(State(app): State<Arc<App>>, user: User, Json(q): Jso
             }
             if from.full.starts_with(&to.full) {
                 return Err(ApiError::bad("A folder can't go inside itself."));
+            }
+            if !app.keeps_protection(&to, &from.vpath()) {
+                return Err(ApiError::forbidden("This holds protected files that would stop being protected under the new name. Keep the name, or ask an admin to change the protected list."));
             }
             std::fs::rename(&to.full, &from.full).map_err(|_| ApiError::bad("It couldn't go back. Move it by hand."))?;
         }
