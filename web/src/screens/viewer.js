@@ -36,7 +36,9 @@ function imageViewer(e) {
   const root = h("div", { class: "screen" });
   const st = { mode: "view", ratio: 0, ratioName: "Free crop", w: 0, h: 0, nw: 0, nh: 0, lock: true, crop: null, info: null };
   const img = h("img", { src: url("raw", { path: e.path }), alt: e.name, draggable: "false" });
-  const stage = h("div", { class: "viewer-stage", style: { height: isTablet() ? "min(60vh, 560px)" : "270px" } }, img);
+  // On a wide screen the picture takes the whole height, with the buttons in a column beside it.
+  const wide = isTablet() && window.innerWidth >= 1100;
+  const stage = h("div", { class: "viewer-stage", style: { height: wide ? "calc(100vh - 140px)" : isTablet() ? "min(60vh, 560px)" : "min(55vh, 420px)", flex: wide ? "1 1 auto" : null, minWidth: 0 } }, img);
   const box = h("div", { class: "cropbox", style: { display: "none" } });
   ["33.3%", "66.6%"].forEach((p) => { box.append(h("div", { class: "g", style: { left: p, top: 0, bottom: 0, width: "1px" } }), h("div", { class: "g", style: { top: p, left: 0, right: 0, height: "1px" } })); });
   const corners = [["left", "top"], ["right", "top"], ["left", "bottom"], ["right", "bottom"]].map(([a, b]) => {
@@ -155,7 +157,10 @@ function imageViewer(e) {
   const head = header(e.name, "", null);
   head.querySelector(".muted")?.remove();
   head.querySelector(".grow").append(h("span", { class: "muted sub-line", style: { fontSize: "13px" } }, bytes(e.size)));
-  root.append(head, h("div", { class: "scroll", style: { padding: "14px 20px 30px", display: "flex", flexDirection: "column", gap: "14px", maxWidth: "760px", width: "100%", marginInline: "auto" } }, stage, panel));
+  root.append(head, wide
+    ? h("div", { class: "scroll", style: { padding: "6px 28px 24px", display: "flex", gap: "20px", alignItems: "flex-start", width: "100%" } },
+        stage, h("div", { style: { width: "340px", flex: "none", display: "flex", flexDirection: "column", gap: "14px" } }, panel))
+    : h("div", { class: "scroll", style: { padding: "14px 20px 30px", display: "flex", flexDirection: "column", gap: "14px", maxWidth: "760px", width: "100%", marginInline: "auto" } }, stage, panel));
   return { el: root, cleanup: () => window.removeEventListener("resize", placeBox) };
 }
 

@@ -809,5 +809,7 @@ export const AR = {
 "Let other devices in opens your folders to apps on a phone, computer or TV.": "«السماح للأجهزة الأخرى بالدخول» يفتح مجلداتك لتطبيقات على هاتف أو كمبيوتر أو تلفاز.",
 "Problems shows mistakes as you type, in plain words, on the line where they are.": "«المشاكل» تعرض الأخطاء أثناء الكتابة، بكلمات بسيطة، على السطر الذي فيه الخطأ.",
 "Undo goes back step by step to when you opened the file.": "«تراجع» يعود خطوة بخطوة إلى لحظة فتح الملف.",
-"Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "«أضف جزءًا جاهزًا» يضع كتلة كاملة (أتمتة أو مُشغّل) فلا تملأ إلا الفراغات."
+"Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "«أضف جزءًا جاهزًا» يضع كتلة كاملة (أتمتة أو مُشغّل) فلا تملأ إلا الفراغات.",
+"Reload": "إعادة التحميل",
+"Roost File Manager was updated.": "تم تحديث Roost File Manager."
 };

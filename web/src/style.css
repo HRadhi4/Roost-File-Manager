@@ -387,3 +387,7 @@ details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 .steps li::marker { font-weight: 700; color: var(--k-folder); }
 
 .tablet .tipcard { margin: 0 0 12px; }
+
+/* In grid view the empty-folder message spans the whole width instead of squeezing into one tile. */
+.grid > .empty { grid-column: 1 / -1; }
+.empty .btn { white-space: nowrap; }

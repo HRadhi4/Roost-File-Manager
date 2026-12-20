@@ -807,5 +807,7 @@ export const RU = {
 "Let other devices in opens your folders to apps on a phone, computer or TV.": "«Впустить другие устройства» открывает ваши папки для приложений на телефоне, компьютере или телевизоре.",
 "Problems shows mistakes as you type, in plain words, on the line where they are.": "«Проблемы» показывает ошибки прямо при наборе, простыми словами, на строке, где они есть.",
 "Undo goes back step by step to when you opened the file.": "«Отменить» шаг за шагом возвращает к моменту, когда вы открыли файл.",
-"Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "«Добавить готовый блок» вставляет целый блок (автоматизацию, триггер), и остаётся только заполнить пропуски."
+"Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "«Добавить готовый блок» вставляет целый блок (автоматизацию, триггер), и остаётся только заполнить пропуски.",
+"Reload": "Перезагрузить",
+"Roost File Manager was updated.": "Roost File Manager обновлён."
 };

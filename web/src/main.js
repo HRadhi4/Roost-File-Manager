@@ -76,10 +76,40 @@ export function tabbar(active) {
 }
 
 /** A screen that loads its code only when opened (the editor and viewers are big). */
+// ---------- after an update ----------
+// Parts of the App load when first needed, and their file names change with every version.
+// A page opened before an update can't find the old parts any more: then it reloads once,
+// which brings the new version, instead of showing an empty screen.
+const isLoadFailure = (e) => /dynamically imported module|Importing a module script failed|error loading dynamically imported/i.test(String(e?.message || e));
+export function reloadForUpdate() {
+  const key = "rfm-reloaded-for";
+  const v = S.me?.version || "";
+  try { if (sessionStorage.getItem(key) === v + location.hash) return false; sessionStorage.setItem(key, v + location.hash); } catch {}
+  location.reload();
+  return true;
+}
+window.addEventListener("unhandledrejection", (ev) => { if (isLoadFailure(ev.reason) && reloadForUpdate()) ev.preventDefault(); });
+
+/** When the page comes back into view, check whether the App was updated meanwhile. */
+let checkingVersion = false;
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden || !S.me || checkingVersion) return;
+  checkingVersion = true;
+  try {
+    const me = await get("me");
+    if (me.version && me.version !== S.me.version) {
+      toast(t("Roost File Manager was updated."), { ms: 30000, action: { label: t("Reload"), run: () => location.reload() } });
+    }
+  } catch {} finally { checkingVersion = false; }
+});
+
 function lazy(load) {
   const holder = h("div", { class: "screen" }, h("div", { class: "empty" }, t("Opening…")));
   const box = { el: holder, cleanup: () => {} };
-  load().then((sc) => { holder.replaceWith(sc.el); box.cleanup = () => sc.cleanup?.(); }).catch((e) => holder.replaceChildren(h("div", { class: "empty" }, t(e.message))));
+  load().then((sc) => { holder.replaceWith(sc.el); box.cleanup = () => sc.cleanup?.(); }).catch((e) => {
+    if (isLoadFailure(e) && reloadForUpdate()) return;
+    holder.replaceChildren(h("div", { class: "empty" }, t(e.message)));
+  });
   return { el: holder, cleanup: () => box.cleanup() };
 }
 

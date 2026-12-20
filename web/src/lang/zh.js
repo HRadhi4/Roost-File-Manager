@@ -807,5 +807,7 @@ export const ZH = {
 "Let other devices in opens your folders to apps on a phone, computer or TV.": "“让其他设备进入”会把你的文件夹开放给手机、电脑或电视上的应用。",
 "Problems shows mistakes as you type, in plain words, on the line where they are.": "“问题”会在你输入时用简单的话指出错误，显示在出错的那一行。",
 "Undo goes back step by step to when you opened the file.": "“撤销”会一步步回到你打开文件时的样子。",
-"Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "“添加现成的片段”会放入一整块内容（一个自动化、一个触发条件），你只需要填空。"
+"Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "“添加现成的片段”会放入一整块内容（一个自动化、一个触发条件），你只需要填空。",
+"Reload": "重新加载",
+"Roost File Manager was updated.": "Roost File Manager 已更新。"
 };

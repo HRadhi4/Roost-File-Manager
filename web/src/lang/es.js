@@ -807,5 +807,7 @@ export const ES = {
 "Let other devices in opens your folders to apps on a phone, computer or TV.": "Dejar entrar a otros dispositivos abre tus carpetas a apps de un teléfono, ordenador o televisor.",
 "Problems shows mistakes as you type, in plain words, on the line where they are.": "Problemas muestra los errores mientras escribes, con palabras sencillas, en la línea donde están.",
 "Undo goes back step by step to when you opened the file.": "Deshacer vuelve paso a paso a cuando abriste el archivo.",
-"Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "Añadir una pieza lista pone un bloque entero (una automatización, un disparador) para que solo rellenes los huecos."
+"Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks.": "Añadir una pieza lista pone un bloque entero (una automatización, un disparador) para que solo rellenes los huecos.",
+"Reload": "Recargar",
+"Roost File Manager was updated.": "Roost File Manager se ha actualizado."
 };
