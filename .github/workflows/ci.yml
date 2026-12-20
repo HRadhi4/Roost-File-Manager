@@ -37,5 +37,6 @@ jobs:
         run: |
           app=$(grep -E '^version:' roost_file_manager/config.yaml | tr -d '"' | awk '{print $2}')
           cargo=$(grep -m1 -E '^version = ' server/Cargo.toml | cut -d'"' -f2)
-          echo "app $app, server $cargo"
-          test "$app" = "$cargo"
+          integration=$(python3 -c "import json;print(json.load(open('custom_components/roost_file_manager/manifest.json'))['version'])")
+          echo "app $app, server $cargo, integration $integration"
+          test "$app" = "$cargo" && test "$app" = "$integration"

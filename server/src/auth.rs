@@ -18,6 +18,18 @@ impl FromRequestParts<Arc<App>> for User {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Self::Rejection> {
+        // Home Assistant automations, through the companion integration, use the App's private key,
+        // and may only do everyday file work (see svc::service_may).
+        if let Some(key) = parts.headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")) {
+            let ok = crate::svc::same(key.trim(), &app.service_token.lock().unwrap());
+            if !ok {
+                return Err(ApiError::new(StatusCode::UNAUTHORIZED, "That key is not right. Copy it again from the App's Settings."));
+            }
+            if !crate::svc::service_may(&parts.method, parts.uri.path()) {
+                return Err(ApiError::forbidden("Automations can't do that."));
+            }
+            return Ok(crate::svc::service_user());
+        }
         // Development builds only: a pretend person, so the screens can be tried without Home Assistant.
         #[cfg(debug_assertions)]
         if let Ok(who) = std::env::var("RFM_DEV_USER") {

@@ -454,12 +454,14 @@ pub async fn create_job(State(app): State<Arc<App>>, user: User, Json(q): Json<C
     }
     let out = util::free_name(&dest.full, &name);
     let out_v = format!("{}/{}", dest.vpath(), out.file_name().unwrap().to_string_lossy());
-    let (admin, pw, fmt, app2, out2) = (user.admin, q.password.clone(), q.format.clone(), app.clone(), out.clone());
+    let (pw, fmt, app2, out2, who) = (q.password.clone(), q.format.clone(), app.clone(), out.clone(), user.clone());
     let job = app.jobs.start("archive", &user.id, &format!("Making {name}"), move |job| {
         for s in &srcs {
             job.add_total(util::tree_size(&s.full).0.max(1));
         }
-        let keep = |v: &str| admin || !app2.path_is_protected(v);
+        // Inside an archive a protected file would lose its protection, so it goes in only when
+        // this person opened it just now (as with downloads). Automations never.
+        let keep = |v: &str| !app2.path_is_protected(v) || (who.id != "automation" && app2.is_unlocked(&who, v));
         let tmp = out2.with_file_name(format!(".rfm-part-{}", util::random_id(6)));
         let res = (|| -> Result<()> {
             match fmt.as_str() {

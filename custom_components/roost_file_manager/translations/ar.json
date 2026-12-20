@@ -1,0 +1,234 @@
+{
+  "config": {
+    "step": {
+      "hassio_confirm": {
+        "title": "Roost File Manager",
+        "description": "تطبيق Roost File Manager مثبّت. هل تريد ربطه لتتمكن الأتمتة من العمل على ملفاتك ورؤية مساحة التخزين؟"
+      },
+      "user": {
+        "title": "ربط Roost File Manager",
+        "description": "اكتب عنوان التطبيق والصق المفتاح من التطبيق: الإعدادات › الأتمتة › اعرض المفتاح.",
+        "data": {
+          "url": "العنوان",
+          "key": "المفتاح"
+        },
+        "data_description": {
+          "url": "مثلًا http://192.168.1.20:8099",
+          "key": "سطر طويل من الحروف والأرقام"
+        }
+      },
+      "reauth_confirm": {
+        "title": "تغيّر المفتاح",
+        "description": "أُنشئ مفتاح جديد في التطبيق. الصقه هنا: الإعدادات › الأتمتة › اعرض المفتاح.",
+        "data": {
+          "key": "المفتاح"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "تعذّر الوصول إلى التطبيق. تحقّق من العنوان ومن أن التطبيق يعمل.",
+      "invalid_auth": "هذا المفتاح غير صحيح. انسخه مرة أخرى من إعدادات التطبيق."
+    },
+    "abort": {
+      "already_configured": "Roost File Manager مربوط بالفعل.",
+      "single_instance_allowed": "Roost File Manager مربوط بالفعل.",
+      "reauth_successful": "تم الربط من جديد بالمفتاح الجديد."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "free": {
+        "name": "المساحة المتاحة"
+      },
+      "used": {
+        "name": "المساحة المستخدمة"
+      },
+      "used_percent": {
+        "name": "نسبة المساحة المستخدمة"
+      },
+      "bin_size": {
+        "name": "حجم سلة المحذوفات"
+      },
+      "bin_items": {
+        "name": "عناصر سلة المحذوفات"
+      },
+      "share_links": {
+        "name": "روابط المشاركة الفعّالة"
+      },
+      "tasks_running": {
+        "name": "المهام الجارية"
+      },
+      "folder_size": {
+        "name": "حجم {folder}"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "Roost File Manager غير مربوط بعد."
+    },
+    "no_rule": {
+      "message": "لا توجد قاعدة باسم {rule}. تحقّق من اسمها في التطبيق: الإعدادات › الأتمتة › القواعد."
+    },
+    "clean_needs_limit": {
+      "message": "اختر العمر، أو عدد ما يُحتفظ به."
+    }
+  },
+  "selector": {
+    "if_exists": {
+      "options": {
+        "keep_both": "احتفظ بالاثنين",
+        "replace": "استبدله",
+        "skip": "تخطَّه"
+      }
+    }
+  },
+  "services": {
+    "copy": {
+      "name": "نسخ ملفات",
+      "description": "ينسخ ملفات أو مجلدات إلى مجلد آخر.",
+      "fields": {
+        "source": {
+          "name": "ما الذي تنسخه",
+          "description": "مسارات في التطبيق، مثل media/camera/front.jpg."
+        },
+        "destination": {
+          "name": "إلى أين",
+          "description": "المجلد الذي توضع فيه، مثل share/Studio."
+        },
+        "if_exists": {
+          "name": "إذا كان الاسم مستخدمًا",
+          "description": "ماذا تفعل عند وجود ملف بالاسم نفسه."
+        }
+      }
+    },
+    "move": {
+      "name": "نقل ملفات",
+      "description": "ينقل ملفات أو مجلدات إلى مجلد آخر.",
+      "fields": {
+        "source": {
+          "name": "ما الذي تنقله",
+          "description": "مسارات في التطبيق، مثل media/camera/front.jpg."
+        },
+        "destination": {
+          "name": "إلى أين",
+          "description": "المجلد الذي توضع فيه."
+        },
+        "if_exists": {
+          "name": "إذا كان الاسم مستخدمًا",
+          "description": "ماذا تفعل عند وجود ملف بالاسم نفسه."
+        }
+      }
+    },
+    "delete": {
+      "name": "حذف ملفات",
+      "description": "يضع الملفات أو المجلدات في سلة المحذوفات (أو يحذفها إن كانت السلة متوقفة). لا تُحذف الملفات المحمية أبدًا.",
+      "fields": {
+        "path": {
+          "name": "ما الذي تحذفه",
+          "description": "مسارات في التطبيق."
+        }
+      }
+    },
+    "create_folder": {
+      "name": "إنشاء مجلد",
+      "description": "ينشئ مجلدًا جديدًا.",
+      "fields": {
+        "path": {
+          "name": "داخل",
+          "description": "المجلد الذي يُنشأ فيه، مثل media."
+        },
+        "name": {
+          "name": "الاسم",
+          "description": "اسم المجلد الجديد."
+        }
+      }
+    },
+    "rename": {
+      "name": "إعادة تسمية",
+      "description": "يعطي ملفًا أو مجلدًا اسمًا جديدًا.",
+      "fields": {
+        "path": {
+          "name": "ما الذي تعيد تسميته",
+          "description": "المسار في التطبيق."
+        },
+        "new_name": {
+          "name": "الاسم الجديد",
+          "description": "الاسم فقط، بدون مجلد."
+        }
+      }
+    },
+    "make_archive": {
+      "name": "إنشاء ملف مضغوط",
+      "description": "يجمع الملفات أو المجلدات في ملف ZIP أو 7z أو TAR.GZ واحد.",
+      "fields": {
+        "source": {
+          "name": "ما الذي تضغطه",
+          "description": "مسارات في التطبيق."
+        },
+        "destination": {
+          "name": "أين يُحفظ",
+          "description": "المجلد الذي يوضع فيه الملف المضغوط."
+        },
+        "name": {
+          "name": "اسم الملف",
+          "description": "مثل camera.zip."
+        },
+        "format": {
+          "name": "النوع",
+          "description": "ZIP أو 7z أو TAR.GZ."
+        }
+      }
+    },
+    "extract": {
+      "name": "فك ملف مضغوط",
+      "description": "يفك ملف ZIP أو RAR أو 7z أو TAR. تُتخطّى العناصر غير الآمنة.",
+      "fields": {
+        "path": {
+          "name": "الملف المضغوط",
+          "description": "مسار الملف المضغوط في التطبيق."
+        },
+        "destination": {
+          "name": "إلى أين",
+          "description": "المجلد الذي يُفك فيه."
+        },
+        "new_folder": {
+          "name": "في مجلد جديد",
+          "description": "ضع كل شيء في مجلد جديد باسم الملف المضغوط."
+        }
+      }
+    },
+    "clean_folder": {
+      "name": "ترتيب مجلد",
+      "description": "يزيل الملفات القديمة من مجلد، أو يحتفظ بالأحدث فقط. تذهب الملفات المزالة إلى سلة المحذوفات؛ ولا تُمس الملفات المحمية والمخفية أبدًا.",
+      "fields": {
+        "path": {
+          "name": "المجلد",
+          "description": "مثل media/camera."
+        },
+        "older_than_days": {
+          "name": "أقدم من (أيام)",
+          "description": "أزل الملفات الأقدم من هذا."
+        },
+        "keep_newest": {
+          "name": "احتفظ بالأحدث",
+          "description": "احتفظ بهذا العدد فقط من أحدث الملفات."
+        },
+        "inside_folders": {
+          "name": "داخل مجلداته أيضًا",
+          "description": "ابحث في المجلدات التي بداخله أيضًا."
+        }
+      }
+    },
+    "run_rule": {
+      "name": "تشغيل قاعدة",
+      "description": "يشغّل إحدى قواعد التطبيق الآن.",
+      "fields": {
+        "rule": {
+          "name": "القاعدة",
+          "description": "اسم القاعدة كما يظهر في التطبيق."
+        }
+      }
+    }
+  }
+}

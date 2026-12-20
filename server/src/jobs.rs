@@ -151,6 +151,10 @@ impl Jobs {
         job
     }
 
+    pub fn running(&self) -> usize {
+        self.map.lock().unwrap().values().filter(|j| *j.state.lock().unwrap() == JobState::Running).count()
+    }
+
     pub fn get(&self, id: &str, owner: &str) -> Option<Arc<Job>> {
         self.map.lock().unwrap().get(id).filter(|j| j.owner == owner).cloned()
     }

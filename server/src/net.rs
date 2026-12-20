@@ -726,3 +726,41 @@ pub async fn remote_copy(State(app): State<Arc<App>>, user: User, Json(q): Json<
     app.log(&user, "network copy between", &what, &dest_v);
     Ok(Json(json!({"job": job.id})))
 }
+
+/// Send local files to a server folder, making the folders they sit in. Used by copy rules.
+pub fn send_files(app: &App, place: &str, remote_folder: &str, files: &[(std::path::PathBuf, String, u64)], job: &Job, rt: &tokio::runtime::Handle) -> Result<(u64, u64)> {
+    let (p, mut c) = connect(app, place, "", rt)?;
+    let base = remote_path(&p, remote_folder)?;
+    let base = base.trim_end_matches('/').to_string();
+    let mut made = std::collections::HashSet::new();
+    // Make the folder on the server (and the ones above it) if it isn't there yet.
+    let mut partial = String::new();
+    for d in remote_folder.split('/').filter(|d| !d.is_empty()) {
+        partial = if partial.is_empty() { d.to_string() } else { format!("{partial}/{d}") };
+        let full = remote_path(&p, &partial)?;
+        if made.insert(full.trim_end_matches('/').to_string()) {
+            let _ = c.mkdir(&full);
+        }
+    }
+    let (mut n, mut size) = (0u64, 0u64);
+    for (local, rel, len) in files {
+        job.checkpoint()?;
+        for part in rel.split('/') {
+            crate::app::check_name(part).map_err(|e| anyhow!(e))?;
+        }
+        // Make each folder on the way once (it may already be there).
+        let mut dir = base.clone();
+        let parts: Vec<&str> = rel.split('/').collect();
+        for d in &parts[..parts.len() - 1] {
+            dir = format!("{dir}/{d}");
+            if made.insert(dir.clone()) {
+                let _ = c.mkdir(&dir);
+            }
+        }
+        job.set_current(parts.last().unwrap_or(&""));
+        c.put(local, &format!("{base}/{rel}"), job)?;
+        n += 1;
+        size += len;
+    }
+    Ok((n, size))
+}

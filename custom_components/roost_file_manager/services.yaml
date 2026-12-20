@@ -1,0 +1,141 @@
+copy:
+  fields:
+    source:
+      required: true
+      example: "media/camera/front.jpg"
+      selector:
+        text:
+          multiple: true
+    destination:
+      required: true
+      example: "share/Studio"
+      selector:
+        text:
+    if_exists:
+      default: keep_both
+      selector:
+        select:
+          translation_key: if_exists
+          options: [keep_both, replace, skip]
+move:
+  fields:
+    source:
+      required: true
+      example: "media/camera/front.jpg"
+      selector:
+        text:
+          multiple: true
+    destination:
+      required: true
+      example: "media/archive"
+      selector:
+        text:
+    if_exists:
+      default: keep_both
+      selector:
+        select:
+          translation_key: if_exists
+          options: [keep_both, replace, skip]
+delete:
+  fields:
+    path:
+      required: true
+      example: "media/camera/old.jpg"
+      selector:
+        text:
+          multiple: true
+create_folder:
+  fields:
+    path:
+      required: true
+      example: "media"
+      selector:
+        text:
+    name:
+      required: true
+      example: "Holiday"
+      selector:
+        text:
+rename:
+  fields:
+    path:
+      required: true
+      example: "media/camera/snapshot.jpg"
+      selector:
+        text:
+    new_name:
+      required: true
+      example: "front door.jpg"
+      selector:
+        text:
+make_archive:
+  fields:
+    source:
+      required: true
+      example: "media/camera"
+      selector:
+        text:
+          multiple: true
+    destination:
+      required: true
+      example: "backups"
+      selector:
+        text:
+    name:
+      required: true
+      example: "camera.zip"
+      selector:
+        text:
+    format:
+      default: zip
+      selector:
+        select:
+          options: ["zip", "7z", "tar.gz"]
+extract:
+  fields:
+    path:
+      required: true
+      example: "share/plans.zip"
+      selector:
+        text:
+    destination:
+      required: true
+      example: "share"
+      selector:
+        text:
+    new_folder:
+      default: true
+      selector:
+        boolean:
+clean_folder:
+  fields:
+    path:
+      required: true
+      example: "media/camera"
+      selector:
+        text:
+    older_than_days:
+      example: 30
+      selector:
+        number:
+          min: 1
+          max: 3650
+          unit_of_measurement: days
+    keep_newest:
+      example: 100
+      selector:
+        number:
+          min: 1
+          max: 100000
+          mode: box
+    inside_folders:
+      default: false
+      selector:
+        boolean:
+run_rule:
+  fields:
+    rule:
+      required: true
+      example: "Camera to NAS"
+      selector:
+        text:

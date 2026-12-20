@@ -1,0 +1,234 @@
+{
+  "config": {
+    "step": {
+      "hassio_confirm": {
+        "title": "Roost File Manager",
+        "description": "Приложение Roost File Manager установлено. Подключить его, чтобы автоматизации могли работать с файлами и видеть хранилище?"
+      },
+      "user": {
+        "title": "Подключить Roost File Manager",
+        "description": "Введите адрес приложения и вставьте ключ из приложения: Настройки › Автоматизации › Показать ключ.",
+        "data": {
+          "url": "Адрес",
+          "key": "Ключ"
+        },
+        "data_description": {
+          "url": "Например, http://192.168.1.20:8099",
+          "key": "Длинная строка из букв и цифр"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Ключ изменился",
+        "description": "В приложении создан новый ключ. Вставьте его сюда: Настройки › Автоматизации › Показать ключ.",
+        "data": {
+          "key": "Ключ"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Не удалось связаться с приложением. Проверьте адрес и что приложение запущено.",
+      "invalid_auth": "Ключ неверный. Скопируйте его снова из настроек приложения."
+    },
+    "abort": {
+      "already_configured": "Roost File Manager уже подключён.",
+      "single_instance_allowed": "Roost File Manager уже подключён.",
+      "reauth_successful": "Подключено снова с новым ключом."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "free": {
+        "name": "Свободно"
+      },
+      "used": {
+        "name": "Занято"
+      },
+      "used_percent": {
+        "name": "Заполненность"
+      },
+      "bin_size": {
+        "name": "Размер корзины"
+      },
+      "bin_items": {
+        "name": "Элементов в корзине"
+      },
+      "share_links": {
+        "name": "Активные ссылки для обмена"
+      },
+      "tasks_running": {
+        "name": "Выполняемые задачи"
+      },
+      "folder_size": {
+        "name": "Размер {folder}"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "Roost File Manager ещё не подключён."
+    },
+    "no_rule": {
+      "message": "Правила с именем {rule} нет. Проверьте имя в приложении: Настройки › Автоматизации › Правила."
+    },
+    "clean_needs_limit": {
+      "message": "Выберите возраст или сколько оставить."
+    }
+  },
+  "selector": {
+    "if_exists": {
+      "options": {
+        "keep_both": "Оставить оба",
+        "replace": "Заменить",
+        "skip": "Пропустить"
+      }
+    }
+  },
+  "services": {
+    "copy": {
+      "name": "Копировать файлы",
+      "description": "Копирует файлы или папки в другую папку.",
+      "fields": {
+        "source": {
+          "name": "Что копировать",
+          "description": "Пути в приложении, например media/camera/front.jpg."
+        },
+        "destination": {
+          "name": "Куда",
+          "description": "Папка назначения, например share/Studio."
+        },
+        "if_exists": {
+          "name": "Если имя занято",
+          "description": "Что делать, если файл с таким именем уже есть."
+        }
+      }
+    },
+    "move": {
+      "name": "Переместить файлы",
+      "description": "Перемещает файлы или папки в другую папку.",
+      "fields": {
+        "source": {
+          "name": "Что переместить",
+          "description": "Пути в приложении, например media/camera/front.jpg."
+        },
+        "destination": {
+          "name": "Куда",
+          "description": "Папка назначения."
+        },
+        "if_exists": {
+          "name": "Если имя занято",
+          "description": "Что делать, если файл с таким именем уже есть."
+        }
+      }
+    },
+    "delete": {
+      "name": "Удалить файлы",
+      "description": "Помещает файлы или папки в корзину (или удаляет, если корзина выключена). Защищённые файлы никогда не удаляются.",
+      "fields": {
+        "path": {
+          "name": "Что удалить",
+          "description": "Пути в приложении."
+        }
+      }
+    },
+    "create_folder": {
+      "name": "Создать папку",
+      "description": "Создаёт новую папку.",
+      "fields": {
+        "path": {
+          "name": "Внутри",
+          "description": "Папка, в которой создать, например media."
+        },
+        "name": {
+          "name": "Имя",
+          "description": "Имя новой папки."
+        }
+      }
+    },
+    "rename": {
+      "name": "Переименовать",
+      "description": "Даёт файлу или папке новое имя.",
+      "fields": {
+        "path": {
+          "name": "Что переименовать",
+          "description": "Путь в приложении."
+        },
+        "new_name": {
+          "name": "Новое имя",
+          "description": "Только имя, без папки."
+        }
+      }
+    },
+    "make_archive": {
+      "name": "Создать архив",
+      "description": "Упаковывает файлы или папки в один файл ZIP, 7z или TAR.GZ.",
+      "fields": {
+        "source": {
+          "name": "Что упаковать",
+          "description": "Пути в приложении."
+        },
+        "destination": {
+          "name": "Куда сохранить",
+          "description": "Папка для архива."
+        },
+        "name": {
+          "name": "Имя файла",
+          "description": "Например camera.zip."
+        },
+        "format": {
+          "name": "Тип",
+          "description": "ZIP, 7z или TAR.GZ."
+        }
+      }
+    },
+    "extract": {
+      "name": "Распаковать архив",
+      "description": "Распаковывает файл ZIP, RAR, 7z или TAR. Небезопасные записи пропускаются.",
+      "fields": {
+        "path": {
+          "name": "Архив",
+          "description": "Путь к архиву в приложении."
+        },
+        "destination": {
+          "name": "Куда",
+          "description": "Папка для распаковки."
+        },
+        "new_folder": {
+          "name": "В новую папку",
+          "description": "Положить всё в новую папку с именем архива."
+        }
+      }
+    },
+    "clean_folder": {
+      "name": "Упорядочить папку",
+      "description": "Удаляет старые файлы из папки или оставляет только самые новые. Удалённые файлы попадают в корзину; защищённые и скрытые файлы не трогаются.",
+      "fields": {
+        "path": {
+          "name": "Папка",
+          "description": "Например media/camera."
+        },
+        "older_than_days": {
+          "name": "Старше (дней)",
+          "description": "Удалять файлы старше этого."
+        },
+        "keep_newest": {
+          "name": "Оставить новые",
+          "description": "Оставить только столько самых новых файлов."
+        },
+        "inside_folders": {
+          "name": "Также во вложенных папках",
+          "description": "Смотреть и в папках внутри неё."
+        }
+      }
+    },
+    "run_rule": {
+      "name": "Запустить правило",
+      "description": "Запускает одно из правил приложения сейчас.",
+      "fields": {
+        "rule": {
+          "name": "Правило",
+          "description": "Имя правила, как в приложении."
+        }
+      }
+    }
+  }
+}

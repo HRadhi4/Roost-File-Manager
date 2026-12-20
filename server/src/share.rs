@@ -106,6 +106,12 @@ pub async fn stop(State(app): State<Arc<App>>, user: User, AxPath(id): AxPath<St
 
 // ---------- the public page ----------
 
+impl Share {
+    pub fn active(&self) -> bool {
+        self.expires > crate::util::now() && self.fails < 5
+    }
+}
+
 fn find(app: &App, token: &str) -> Option<Share> {
     // Switching share links off in Settings stops every link at once.
     if !app.settings.read(|s| s.share_links) || token.len() < 20 || token.len() > 40 {
@@ -178,6 +184,7 @@ pub async fn public_download(State(app): State<Arc<App>>, AxPath(token): AxPath<
             x.downloads += 1;
         }
     });
+    app.events.push("share_downloaded", serde_json::json!({"path": s.path, "name": s.name, "by": s.by_name}));
     if s.notify && app.settings.read(|x| x.notify_downloads) {
         let (app2, name) = (app.clone(), s.name.clone());
         tokio::spawn(async move { app2.ha.notify("Roost File Manager", &format!("Someone downloaded “{name}” from your share link.")).await });

@@ -25,6 +25,8 @@
 | **Two panes** | On tablets and computers: two folders side by side, or a folder and a server. Drag across to copy (hold Shift to move). |
 | **Network** | FTP, FTPS and SFTP servers. Copy from one server straight to another. Windows and NAS shares added in Home Assistant's own *Network storage* show up here too. |
 | **Share links** | Send one file to someone for 1 hour, 1 day or 7 days, with an optional 4-number PIN, and a notification when it is downloaded. Off until an admin switches it on. |
+| **Rules** | Keep folders tidy on their own (remove files older than a number of days, or keep only the newest), and send new files to a server every hour, day or week. |
+| **Automations** | A Home Assistant integration (in HACS) with actions to copy, move, delete, rename, zip, unzip and tidy; sensors for free space, folders and the recycle bin; and events when a new file arrives, an upload finishes or a share link is used. |
 | **Your way** | Light, dark or system look. English, Arabic (right to left), Spanish, Russian and Chinese. Full screen. Roost icons. |
 
 <p align="center">
@@ -63,6 +65,47 @@ Open **Files** in the sidebar. Admins can choose who may use it in **Settings �
 ### Home Assistant in Docker (no Apps section)
 
 Run the same program next to it and sign in with your Home Assistant account. See [`docker/compose.yaml`](docker/compose.yaml) and set `RFM_HA_URL`, `RFM_PUBLIC_URL` and the folders in `RFM_ROOTS`.
+
+### The integration, for automations (HACS)
+
+The App does the file work; the small **Roost File Manager** integration lets automations use it.
+
+1. In HACS, search for **Roost File Manager** and download it (or add this repository as a custom repository of type *Integration*), then restart Home Assistant.
+2. With the App installed, Home Assistant shows **Roost File Manager** under *Settings › Devices & services › Discovered*. Press **Add**. Nothing to type.
+3. Without the App (Docker install): **Add integration › Roost File Manager**, type the App's address and paste the key from the App's *Settings › Automations › Show the key*.
+
+What you get:
+
+- **Actions:** `roost_file_manager.copy`, `move`, `delete`, `create_folder`, `rename`, `make_archive`, `extract`, `clean_folder` and `run_rule`. Paths are written as in the App, like `media/camera/front.jpg`.
+- **Sensors:** free space, used space, space used (%), recycle bin size and items, active share links, tasks running, and the size of each folder.
+- **Events:** `roost_file_manager_file_added` (a new file in a folder you watch, chosen in the App's *Settings › Automations*), `roost_file_manager_upload_done`, `roost_file_manager_share_downloaded` and `roost_file_manager_rule_done`.
+
+Automations can't open protected files, change settings, unlock anything, make share links or reach servers directly. Their work shows in the activity log as *Home Assistant automations*.
+
+```yaml
+# Tell me when a new picture arrives from the doorbell camera
+triggers:
+  - trigger: event
+    event_type: roost_file_manager_file_added
+    event_data:
+      folder: media/doorbell
+actions:
+  - action: notify.mobile_app_phone
+    data:
+      message: "New doorbell picture: {{ trigger.event.data.name }}"
+```
+
+```yaml
+# Every night at 2:00, remove camera clips older than 14 days
+triggers:
+  - trigger: time
+    at: "02:00:00"
+actions:
+  - action: roost_file_manager.clean_folder
+    data:
+      path: media/camera
+      older_than_days: 14
+```
 
 ## Help
 

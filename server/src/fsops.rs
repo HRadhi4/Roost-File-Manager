@@ -336,7 +336,9 @@ pub async fn transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<Tra
         srcs.push(r);
     }
     let title = format!("{} {} {} to {}", if moving { "Moving" } else { "Copying" }, srcs.len(), if srcs.len() == 1 { "item" } else { "items" }, dest.name());
-    let admin = user.admin;
+    // Protected files inside copied folders come along only for a person who is an admin
+    // (they stay protected where they land). Automations never take them.
+    let admin = user.admin && user.id != "automation";
     let app2 = app.clone();
     let conflict = q.conflict.clone();
     let job = app.jobs.start(&q.op, &user.id, &title, move |job| {

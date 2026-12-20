@@ -48,6 +48,11 @@ pub struct App {
     pub oauth_states: Mutex<HashMap<String, Instant>>,
     pub uploads: crate::upload::Uploads,
     log_lock: Mutex<()>,
+    /// The private key the Home Assistant integration uses.
+    pub service_token: Mutex<String>,
+    pub events: crate::svc::Events,
+    pub sizes: crate::svc::Sizes,
+    pub rules: Store<Vec<crate::rules::Rule>>,
 }
 
 /// A path someone asked for, checked and placed inside one of the folders.
@@ -95,6 +100,18 @@ pub fn check_name(name: &str) -> ApiResult<()> {
 }
 
 impl App {
+    /// The app path ("media/camera/a.jpg") of a real path inside one of the folders.
+    pub fn vpath_of(&self, p: &Path) -> Option<String> {
+        for r in &self.cfg.roots {
+            let base = std::fs::canonicalize(&r.path).unwrap_or_else(|_| r.path.clone());
+            if let Ok(rel) = p.strip_prefix(&base).or_else(|_| p.strip_prefix(&r.path)) {
+                let rel = rel.to_string_lossy().to_string();
+                return Some(if rel.is_empty() { r.id.clone() } else { format!("{}/{}", r.id, rel) });
+            }
+        }
+        None
+    }
+
     pub fn new(cfg: Config) -> App {
         let d = cfg.data.clone();
         let ha = Ha::new(&cfg);
@@ -112,6 +129,10 @@ impl App {
             oauth_states: Mutex::new(HashMap::new()),
             uploads: crate::upload::Uploads::new(d.join("uploads")),
             log_lock: Mutex::new(()),
+            service_token: Mutex::new(crate::svc::load_token(&d)),
+            events: Default::default(),
+            sizes: Default::default(),
+            rules: Store::open(d.join("rules.json")),
             cfg,
         }
     }
@@ -209,6 +230,9 @@ impl App {
     pub fn require_open(&self, user: &User, r: &Resolved) -> ApiResult<()> {
         if !self.is_protected(r) {
             return Ok(());
+        }
+        if user.id == "automation" {
+            return Err(ApiError::forbidden("This file is protected, so automations can't touch it."));
         }
         if !user.admin {
             return Err(ApiError::forbidden("This file is protected. Only an admin can open it."));

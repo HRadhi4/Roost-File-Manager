@@ -159,6 +159,7 @@ pub async fn finish(State(app): State<Arc<App>>, user: User, AxPath(id): AxPath<
     let name = target.file_name().unwrap().to_string_lossy().to_string();
     let vpath = format!("{}/{}", u.dir, name);
     app.log(&user, "upload", &vpath, &format!("{} bytes", u.size));
+    app.events.push("upload_done", json!({"path": vpath, "name": name, "folder": crate::search::parent_of(&vpath), "size": u.size, "by": user.name}));
     Ok(Json(json!({"path": vpath, "name": name})))
 }
 

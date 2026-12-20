@@ -1,10 +1,11 @@
 // Settings (the Settings mockup): look and language for everyone; people, folders and safety for admins.
 import { get, post } from "../api.js";
 import { t, LANG_NAMES, getLang } from "../i18n.js";
-import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago } from "../ui.js";
+import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago, ask } from "../ui.js";
 import { S, changed } from "../state.js";
-import { tabbar, savePrefs, isTablet, toggleFullscreen } from "../main.js";
-import { fail, setRow } from "../actions.js";
+import { tabbar, savePrefs, isTablet, toggleFullscreen, go } from "../main.js";
+import { fail, setRow, prettyPath } from "../actions.js";
+import { pickLocalFolder } from "./network.js";
 
 const LEVELS = [["none", "No access"], ["view", "Look only"], ["upload", "Look and upload"], ["edit", "Everything"]];
 const ROOT_KIND = { config: "lock", media: "image", share: "folder", backups: "zip", apps: "code", ssl: "lock" };
@@ -112,6 +113,41 @@ export function settingsScreen() {
       ] : null);
   }
 
+  function automations() {
+    const s = adminData.settings;
+    const watch = s.watch || [];
+    return h("section", { class: "card" }, h("h2", { class: "sub" }, t("Automations")),
+      h("div", { class: "row-flex", style: { gap: "12px" } }, tile("folder", 40, 20, "history"),
+        h("div", { class: "grow" }, h("div", { style: { fontSize: "15px", fontWeight: 600 } }, t("Rules")), h("div", { class: "muted", style: { fontSize: "13px" } }, t("Tidy folders and send files to a server on their own"))),
+        btn(t("Open"), () => go("rules"), "sm")),
+      h("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
+        h("div", { style: { fontSize: "15px", fontWeight: 600 } }, t("Watch for new files")),
+        h("div", { class: "muted", style: { fontSize: "13px" } }, t("Each new file in these folders tells Home Assistant, so an automation can act on it.")),
+        watch.map((v) => h("div", { class: "row-flex", style: { gap: "10px" } }, icon("eye", 18), h("span", { class: "grow", style: { fontSize: "14px", overflowWrap: "anywhere" } }, prettyPath(v)),
+          ibtn(t("Remove"), "close", () => save({ watch: watch.filter((x) => x !== v) }).then(draw), { class: "bare" }))),
+        btn(t("Add a folder"), () => pickLocalFolder((p) => save({ watch: [...new Set([...watch, p])] }).then(draw)), "sm", "plus")),
+      h("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
+        h("div", { style: { fontSize: "15px", fontWeight: 600 } }, t("Key for automations")),
+        h("div", { class: "muted", style: { fontSize: "13px" } }, S.me.mode === "app"
+          ? t("Home Assistant finds the App by itself. The key is only needed to connect it by hand.")
+          : t("Add the Roost File Manager integration in Home Assistant and paste this key with the App's address.")),
+        h("div", { class: "row-flex wrap", style: { gap: "8px" } }, btn(t("Show the key"), showKey, "sm", "key"), btn(t("Make a new key"), newKey, "sm", "refresh"))));
+  }
+
+  async function showKey() {
+    try {
+      const r = await get("svc/token");
+      sheet(() => [sheetTitle(t("Key for automations"), t("Keep it private: it lets automations work with your files.")),
+        h("code", { style: { overflowWrap: "anywhere", fontSize: "14px", padding: "12px", background: "var(--soft)", borderRadius: "12px" } }, r.token),
+        btn(t("Copy"), () => navigator.clipboard?.writeText(r.token).then(() => toast(t("Copied."))), "primary big", "copy")]);
+    } catch (e) { fail(e); }
+  }
+
+  async function newKey() {
+    if (!(await ask(t("Make a new key?"), t("The old key stops working at once. Connect the integration again with the new one."), [{ label: t("Make a new key"), value: true, cls: "danger" }, { label: t("Cancel"), value: false }]))) return;
+    try { await post("svc/token"); showKey(); } catch (e) { fail(e); }
+  }
+
   async function activeLinks() {
     try {
       const r = await get("shares");
@@ -138,7 +174,7 @@ export function settingsScreen() {
 
   function draw() {
     const tablet = isTablet();
-    const left = [look(), adminData ? people() : null];
+    const left = [look(), adminData ? people() : null, adminData ? automations() : null];
     const right = adminData ? [folders(), safety(), shares()] : [];
     const about = h("div", { class: "muted", style: { fontSize: "12px", textAlign: "center" } }, `Roost File Manager ${S.me.version}`);
     root.replaceChildren(

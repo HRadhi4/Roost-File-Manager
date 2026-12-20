@@ -49,10 +49,22 @@ export function tJob(title) {
     [/^Copying (\d+) from the network$/, (m) => t("Copying {n} from the network", { n: m[1] })],
     [/^Copying (\d+) to the network$/, (m) => t("Copying {n} to the network", { n: m[1] })],
     [/^Copying (\d+) between servers$/, (m) => t("Copying {n} between servers", { n: m[1] })],
+    [/^Cleaning (.+)$/, (m) => t("Cleaning {name}", { name: m[1] })],
+    [/^Sending (.+) to the network$/, (m) => t("Sending {name} to the network", { name: m[1] })],
   ];
   for (const [re, f] of pats) {
     const m = re.exec(title);
     if (m) return f(m);
   }
   return t(title);
+}
+
+/** What a rule did last time, as the server wrote it ("Removed 4 files (24 bytes)"). */
+export function tResult(text) {
+  let m;
+  const size = (x) => x.replace(/\bbytes\b/, t("bytes"));
+  if ((m = /^Removed (\d+) files \((.+)\)$/.exec(text))) return t("Removed {n} files ({size})", { n: m[1], size: size(m[2]) });
+  if ((m = /^Sent (\d+) files \((.+)\)$/.exec(text))) return t("Sent {n} files ({size})", { n: m[1], size: size(m[2]) });
+  if ((m = /^Didn't finish: (.*)$/s.exec(text))) return `${t("Didn't finish")}: ${m[1]}`;
+  return text;
 }

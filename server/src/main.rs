@@ -12,11 +12,13 @@ mod ha;
 mod imgedit;
 mod jobs;
 mod net;
+mod rules;
 mod search;
 mod serve;
 mod settings;
 mod share;
 mod store;
+mod svc;
 mod upload;
 mod util;
 
@@ -83,6 +85,15 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/search", get(search::search))
         .route("/api/storage", get(search::storage))
         .route("/api/storage/kinds", get(search::storage_kinds))
+        .route("/api/svc/info", get(svc::info))
+        .route("/api/svc/sensors", get(svc::sensors))
+        .route("/api/svc/events", get(svc::events))
+        .route("/api/svc/clean", post(svc::clean))
+        .route("/api/svc/token", get(svc::token).post(svc::new_token))
+        .route("/api/rules", get(rules::list).post(rules::save))
+        .route("/api/rules/preview", post(rules::preview))
+        .route("/api/rules/{id}", delete(rules::remove))
+        .route("/api/rules/{id}/run", post(rules::run))
         .route("/api/duplicates", post(search::duplicates))
         .route("/api/image/info", get(imgedit::info))
         .route("/api/image/edit", post(imgedit::edit))
@@ -139,6 +150,22 @@ async fn main() {
                 tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
             }
         });
+    }
+
+    // Rules that run on a timer: checked every five minutes.
+    {
+        let app = app.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(300)).await;
+                rules::run_due(&app);
+            }
+        });
+    }
+    // New files in watched folders, and telling Home Assistant the App is here.
+    svc::watch(app.clone());
+    if cfg.mode == config::Mode::App {
+        tokio::spawn(svc::announce(app.clone()));
     }
 
     let mut router = api(app.clone()).fallback(static_file);

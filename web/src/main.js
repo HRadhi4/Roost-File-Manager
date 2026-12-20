@@ -9,6 +9,7 @@ import { homeScreen } from "./screens/home.js";
 import { recentScreen } from "./screens/recent.js";
 import { binScreen } from "./screens/bin.js";
 import { settingsScreen } from "./screens/settings.js";
+import { rulesScreen } from "./screens/rules.js";
 import { networkScreen } from "./screens/network.js";
 import { searchScreen } from "./screens/search.js";
 import { storageScreen } from "./screens/storage.js";
@@ -90,6 +91,7 @@ export function render() {
     case "network": screen = networkScreen(tail); break;
     case "bin": screen = binScreen(); break;
     case "settings": screen = settingsScreen(); break;
+    case "rules": screen = rulesScreen(tail); break;
     case "search": screen = searchScreen(tail); break;
     case "storage": screen = storageScreen(tail); break;
     case "edit": screen = lazy(() => import("./screens/editor.js").then((m) => m.editorScreen(tail))); break;

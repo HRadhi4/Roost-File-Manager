@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- **Rules that run by themselves:** tidy a folder (remove files older than a number of days, or keep only the newest), or send new files to an FTP, FTPS or SFTP server every hour, 6 hours, day or week. See what a tidy rule would remove before saving.
+- **Home Assistant integration (in HACS):** found by itself when the App is installed. Actions to copy, move, delete, rename, make a folder, make or extract an archive, tidy a folder and run a rule.
+- **Storage sensors:** free and used space, space used in percent, recycle bin size and items, active share links, tasks running, and the size of each folder.
+- **Events for automations:** a new file in a watched folder, a finished upload, a share link download, and a rule that ran.
+- **Key for automations** in Settings, for connecting by hand; it can only do everyday file work and never touches protected files.
+- Safer archives and copies: protected files inside a folder are left out of new archives (unless you just opened them), and automations never copy them.
+- "1 minute ago" instead of "1 minutes ago".
+
 ## 0.2.0
 
 - **Spanish, Russian and Chinese**: the whole app in five languages. It follows your phone or computer until you pick one in Settings.

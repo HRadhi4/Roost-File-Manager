@@ -45,6 +45,10 @@ pub async fn set_settings(State(app): State<Arc<App>>, user: User, Json(mut s): 
             *l = (*l).min(Level::View);
         }
     }
+    // Watched folders must be real folders the admin can see; at most 20.
+    s.watch.retain(|v| app.check(&user, v, Level::View).map(|r| r.full.is_dir()).unwrap_or(false));
+    s.watch.dedup();
+    s.watch.truncate(20);
     app.settings.update(|cur| *cur = s)?;
     app.log(&user, "change settings", "", "");
     Ok(Json(json!({"ok": true})))

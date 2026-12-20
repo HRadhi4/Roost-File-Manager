@@ -1,0 +1,234 @@
+{
+  "config": {
+    "step": {
+      "hassio_confirm": {
+        "title": "Roost File Manager",
+        "description": "La App Roost File Manager está instalada. ¿La conectas para que las automatizaciones trabajen con tus archivos y vean tu almacenamiento?"
+      },
+      "user": {
+        "title": "Conectar Roost File Manager",
+        "description": "Escribe la dirección de la App y pega la clave de la App: Ajustes › Automatizaciones › Mostrar la clave.",
+        "data": {
+          "url": "Dirección",
+          "key": "Clave"
+        },
+        "data_description": {
+          "url": "Por ejemplo http://192.168.1.20:8099",
+          "key": "Una línea larga de letras y números"
+        }
+      },
+      "reauth_confirm": {
+        "title": "La clave cambió",
+        "description": "Se creó una clave nueva en la App. Pégala aquí: Ajustes › Automatizaciones › Mostrar la clave.",
+        "data": {
+          "key": "Clave"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No se pudo contactar con la App. Revisa la dirección y que la App esté en marcha.",
+      "invalid_auth": "Esa clave no es correcta. Cópiala otra vez desde los Ajustes de la App."
+    },
+    "abort": {
+      "already_configured": "Roost File Manager ya está conectado.",
+      "single_instance_allowed": "Roost File Manager ya está conectado.",
+      "reauth_successful": "Conectado de nuevo con la clave nueva."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "free": {
+        "name": "Espacio libre"
+      },
+      "used": {
+        "name": "Espacio usado"
+      },
+      "used_percent": {
+        "name": "Espacio ocupado"
+      },
+      "bin_size": {
+        "name": "Tamaño de la papelera"
+      },
+      "bin_items": {
+        "name": "Elementos en la papelera"
+      },
+      "share_links": {
+        "name": "Enlaces compartidos activos"
+      },
+      "tasks_running": {
+        "name": "Tareas en curso"
+      },
+      "folder_size": {
+        "name": "Tamaño de {folder}"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "Roost File Manager aún no está conectado."
+    },
+    "no_rule": {
+      "message": "No hay ninguna regla llamada {rule}. Revisa su nombre en la App: Ajustes › Automatizaciones › Reglas."
+    },
+    "clean_needs_limit": {
+      "message": "Elige la antigüedad, o cuántos conservar."
+    }
+  },
+  "selector": {
+    "if_exists": {
+      "options": {
+        "keep_both": "Conservar ambos",
+        "replace": "Reemplazarlo",
+        "skip": "Omitirlo"
+      }
+    }
+  },
+  "services": {
+    "copy": {
+      "name": "Copiar archivos",
+      "description": "Copia archivos o carpetas a otra carpeta.",
+      "fields": {
+        "source": {
+          "name": "Qué copiar",
+          "description": "Rutas en la App, como media/camera/front.jpg."
+        },
+        "destination": {
+          "name": "A dónde",
+          "description": "La carpeta donde van, como share/Studio."
+        },
+        "if_exists": {
+          "name": "Si el nombre ya existe",
+          "description": "Qué hacer cuando ya hay un archivo con el mismo nombre."
+        }
+      }
+    },
+    "move": {
+      "name": "Mover archivos",
+      "description": "Mueve archivos o carpetas a otra carpeta.",
+      "fields": {
+        "source": {
+          "name": "Qué mover",
+          "description": "Rutas en la App, como media/camera/front.jpg."
+        },
+        "destination": {
+          "name": "A dónde",
+          "description": "La carpeta donde van."
+        },
+        "if_exists": {
+          "name": "Si el nombre ya existe",
+          "description": "Qué hacer cuando ya hay un archivo con el mismo nombre."
+        }
+      }
+    },
+    "delete": {
+      "name": "Borrar archivos",
+      "description": "Pone archivos o carpetas en la papelera (o los borra si la papelera está desactivada). Los archivos protegidos nunca se borran.",
+      "fields": {
+        "path": {
+          "name": "Qué borrar",
+          "description": "Rutas en la App."
+        }
+      }
+    },
+    "create_folder": {
+      "name": "Crear una carpeta",
+      "description": "Crea una carpeta nueva.",
+      "fields": {
+        "path": {
+          "name": "Dentro de",
+          "description": "La carpeta donde crearla, como media."
+        },
+        "name": {
+          "name": "Nombre",
+          "description": "El nombre de la carpeta nueva."
+        }
+      }
+    },
+    "rename": {
+      "name": "Renombrar",
+      "description": "Da un nombre nuevo a un archivo o carpeta.",
+      "fields": {
+        "path": {
+          "name": "Qué renombrar",
+          "description": "La ruta en la App."
+        },
+        "new_name": {
+          "name": "Nombre nuevo",
+          "description": "Solo el nombre, sin carpeta."
+        }
+      }
+    },
+    "make_archive": {
+      "name": "Crear un archivo comprimido",
+      "description": "Junta archivos o carpetas en un solo archivo ZIP, 7z o TAR.GZ.",
+      "fields": {
+        "source": {
+          "name": "Qué comprimir",
+          "description": "Rutas en la App."
+        },
+        "destination": {
+          "name": "Dónde guardarlo",
+          "description": "La carpeta donde va el archivo comprimido."
+        },
+        "name": {
+          "name": "Nombre del archivo",
+          "description": "Como camera.zip."
+        },
+        "format": {
+          "name": "Tipo",
+          "description": "ZIP, 7z o TAR.GZ."
+        }
+      }
+    },
+    "extract": {
+      "name": "Extraer un archivo comprimido",
+      "description": "Descomprime un archivo ZIP, RAR, 7z o TAR. Las entradas inseguras se omiten.",
+      "fields": {
+        "path": {
+          "name": "Archivo comprimido",
+          "description": "La ruta del archivo comprimido en la App."
+        },
+        "destination": {
+          "name": "A dónde",
+          "description": "La carpeta donde descomprimir."
+        },
+        "new_folder": {
+          "name": "En una carpeta nueva",
+          "description": "Pon todo en una carpeta nueva con el nombre del archivo comprimido."
+        }
+      }
+    },
+    "clean_folder": {
+      "name": "Ordenar una carpeta",
+      "description": "Quita archivos antiguos de una carpeta, o conserva solo los más recientes. Los archivos quitados van a la papelera; los protegidos y ocultos nunca se tocan.",
+      "fields": {
+        "path": {
+          "name": "Carpeta",
+          "description": "Como media/camera."
+        },
+        "older_than_days": {
+          "name": "Más antiguos que (días)",
+          "description": "Quita los archivos más antiguos que esto."
+        },
+        "keep_newest": {
+          "name": "Conservar los más recientes",
+          "description": "Conserva solo esta cantidad de los archivos más recientes."
+        },
+        "inside_folders": {
+          "name": "También dentro de sus carpetas",
+          "description": "Busca también en las carpetas que contiene."
+        }
+      }
+    },
+    "run_rule": {
+      "name": "Ejecutar una regla",
+      "description": "Ejecuta ahora una de las reglas de la App.",
+      "fields": {
+        "rule": {
+          "name": "Regla",
+          "description": "El nombre de la regla, como aparece en la App."
+        }
+      }
+    }
+  }
+}

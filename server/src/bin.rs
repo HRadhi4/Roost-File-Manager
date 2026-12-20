@@ -88,6 +88,12 @@ pub fn trash(app: &App, user: &User, r: &crate::app::Resolved) -> ApiResult<()> 
     Ok(())
 }
 
+/// Size and number of things in the bin.
+pub fn totals(app: &App) -> (u64, usize) {
+    let v = items(app);
+    (v.iter().map(|i| i.size).sum(), v.len())
+}
+
 fn items(app: &App) -> Vec<BinItem> {
     let mut v: Vec<BinItem> = std::fs::read_dir(bin_dir(app))
         .into_iter()

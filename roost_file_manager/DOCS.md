@@ -61,6 +61,21 @@ Uploads go in 8 MB pieces. If the connection drops, they carry on from where the
 | Backspace | Up one folder |
 | Ctrl+S (editor) | Save |
 
+## Rules
+
+*Settings › Automations › Rules* (admins). A rule works by itself:
+
+- **Tidy a folder:** remove files older than a number of days, or keep only the newest ones. Before saving you see what it would remove right now. Removed files go to the recycle bin; protected and hidden files are never touched.
+- **Send to a server:** each time, new or changed files from a folder go to a folder on one of your FTP, FTPS or SFTP servers.
+
+Choose every hour, 6 hours, day or week, or press **Run now**.
+
+## Automations
+
+Install the **Roost File Manager** integration from HACS. Home Assistant finds the App by itself and offers it under *Settings › Devices & services*. It gives automations actions (copy, move, delete, rename, make or extract archives, tidy a folder, run a rule), storage sensors, and events. To get an event for each new file in a folder, add the folder under *Settings › Automations › Watch for new files*.
+
+The key in *Settings › Automations* is only needed to connect by hand (Docker installs). **Make a new key** stops the old one at once.
+
 ## Privacy
 
 Everything stays in your home. Nothing is loaded from the internet, and nothing is sent anywhere unless you connect a server or make a share link.

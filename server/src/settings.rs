@@ -36,6 +36,8 @@ pub struct Settings {
     /// The address people outside use to reach share links (e.g. https://files.example.com).
     pub share_address: String,
     pub notify_downloads: bool,
+    /// Folders watched for new files (each new file becomes an event for automations).
+    pub watch: Vec<String>,
 }
 
 pub const DEFAULT_PROTECTED: &[&str] = &[
@@ -66,6 +68,7 @@ impl Default for Settings {
             share_links: false,
             share_address: String::new(),
             notify_downloads: true,
+            watch: Vec::new(),
         }
     }
 }

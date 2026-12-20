@@ -86,8 +86,8 @@ export const KIND_ICON = {
   pdf: "file-pdf", code: "file-code", drawing: "file-drawing", lock: "lock", nas: "server",
 };
 
-export const tile = (kind, size = 44, isz = 22) =>
-  h("div", { class: `tile k-${kind}`, style: { width: size + "px", height: size + "px" } }, icon(KIND_ICON[kind] || "file", isz, 0.3));
+export const tile = (kind, size = 44, isz = 22, ic) =>
+  h("div", { class: `tile k-${kind}`, style: { width: size + "px", height: size + "px" } }, icon(ic || KIND_ICON[kind] || "file", isz, 0.3));
 
 export function bytes(n) {
   if (!n) return "0 " + t("bytes");
@@ -114,9 +114,10 @@ export function when(ts) {
 export function ago(ts) {
   const s = Math.max(0, Date.now() / 1000 - ts);
   if (s < 60) return t("just now");
-  if (s < 3600) return t("{n} minutes ago", { n: Math.round(s / 60) });
-  if (s < 86400) return t("{n} hours ago", { n: Math.round(s / 3600) });
-  return t("{n} days ago", { n: Math.round(s / 86400) });
+  const n = (d) => Math.round(s / d);
+  if (s < 3600) return n(60) === 1 ? t("1 minute ago") : t("{n} minutes ago", { n: n(60) });
+  if (s < 86400) return n(3600) === 1 ? t("1 hour ago") : t("{n} hours ago", { n: n(3600) });
+  return n(86400) === 1 ? t("1 day ago") : t("{n} days ago", { n: n(86400) });
 }
 
 // ---------- sheets, toasts and questions ----------

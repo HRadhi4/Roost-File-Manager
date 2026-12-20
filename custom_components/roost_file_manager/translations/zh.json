@@ -1,0 +1,234 @@
+{
+  "config": {
+    "step": {
+      "hassio_confirm": {
+        "title": "Roost File Manager",
+        "description": "已安装 Roost File Manager 应用。要连接它，让自动化可以处理你的文件并查看存储吗？"
+      },
+      "user": {
+        "title": "连接 Roost File Manager",
+        "description": "输入应用的地址，并粘贴应用中的密钥：设置 › 自动化 › 显示密钥。",
+        "data": {
+          "url": "地址",
+          "key": "密钥"
+        },
+        "data_description": {
+          "url": "例如 http://192.168.1.20:8099",
+          "key": "一长串字母和数字"
+        }
+      },
+      "reauth_confirm": {
+        "title": "密钥已更改",
+        "description": "应用中生成了新密钥。请粘贴到这里：设置 › 自动化 › 显示密钥。",
+        "data": {
+          "key": "密钥"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "无法连接应用。请检查地址，并确认应用正在运行。",
+      "invalid_auth": "密钥不正确。请从应用的设置中重新复制。"
+    },
+    "abort": {
+      "already_configured": "Roost File Manager 已经连接。",
+      "single_instance_allowed": "Roost File Manager 已经连接。",
+      "reauth_successful": "已使用新密钥重新连接。"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "free": {
+        "name": "可用空间"
+      },
+      "used": {
+        "name": "已用空间"
+      },
+      "used_percent": {
+        "name": "空间使用率"
+      },
+      "bin_size": {
+        "name": "回收站大小"
+      },
+      "bin_items": {
+        "name": "回收站项目"
+      },
+      "share_links": {
+        "name": "有效的分享链接"
+      },
+      "tasks_running": {
+        "name": "正在运行的任务"
+      },
+      "folder_size": {
+        "name": "{folder} 大小"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "Roost File Manager 尚未连接。"
+    },
+    "no_rule": {
+      "message": "没有名为 {rule} 的规则。请在应用中检查名称：设置 › 自动化 › 规则。"
+    },
+    "clean_needs_limit": {
+      "message": "请选择保留多久，或保留多少个。"
+    }
+  },
+  "selector": {
+    "if_exists": {
+      "options": {
+        "keep_both": "两个都保留",
+        "replace": "替换",
+        "skip": "跳过"
+      }
+    }
+  },
+  "services": {
+    "copy": {
+      "name": "复制文件",
+      "description": "把文件或文件夹复制到另一个文件夹。",
+      "fields": {
+        "source": {
+          "name": "要复制的内容",
+          "description": "应用中的路径，例如 media/camera/front.jpg。"
+        },
+        "destination": {
+          "name": "复制到",
+          "description": "目标文件夹，例如 share/Studio。"
+        },
+        "if_exists": {
+          "name": "名称已存在时",
+          "description": "已有同名文件时怎么处理。"
+        }
+      }
+    },
+    "move": {
+      "name": "移动文件",
+      "description": "把文件或文件夹移动到另一个文件夹。",
+      "fields": {
+        "source": {
+          "name": "要移动的内容",
+          "description": "应用中的路径，例如 media/camera/front.jpg。"
+        },
+        "destination": {
+          "name": "移动到",
+          "description": "目标文件夹。"
+        },
+        "if_exists": {
+          "name": "名称已存在时",
+          "description": "已有同名文件时怎么处理。"
+        }
+      }
+    },
+    "delete": {
+      "name": "删除文件",
+      "description": "把文件或文件夹放进回收站（如果回收站已关闭则直接删除）。受保护的文件永远不会被删除。",
+      "fields": {
+        "path": {
+          "name": "要删除的内容",
+          "description": "应用中的路径。"
+        }
+      }
+    },
+    "create_folder": {
+      "name": "新建文件夹",
+      "description": "创建一个新文件夹。",
+      "fields": {
+        "path": {
+          "name": "位置",
+          "description": "在哪个文件夹里创建，例如 media。"
+        },
+        "name": {
+          "name": "名称",
+          "description": "新文件夹的名称。"
+        }
+      }
+    },
+    "rename": {
+      "name": "重命名",
+      "description": "给文件或文件夹换个名字。",
+      "fields": {
+        "path": {
+          "name": "要重命名的内容",
+          "description": "应用中的路径。"
+        },
+        "new_name": {
+          "name": "新名称",
+          "description": "只写名称，不含文件夹。"
+        }
+      }
+    },
+    "make_archive": {
+      "name": "创建压缩包",
+      "description": "把文件或文件夹打包成一个 ZIP、7z 或 TAR.GZ 文件。",
+      "fields": {
+        "source": {
+          "name": "要打包的内容",
+          "description": "应用中的路径。"
+        },
+        "destination": {
+          "name": "保存位置",
+          "description": "压缩包放入的文件夹。"
+        },
+        "name": {
+          "name": "文件名",
+          "description": "例如 camera.zip。"
+        },
+        "format": {
+          "name": "类型",
+          "description": "ZIP、7z 或 TAR.GZ。"
+        }
+      }
+    },
+    "extract": {
+      "name": "解压压缩包",
+      "description": "解压 ZIP、RAR、7z 或 TAR 文件。不安全的项目会被跳过。",
+      "fields": {
+        "path": {
+          "name": "压缩包",
+          "description": "压缩包在应用中的路径。"
+        },
+        "destination": {
+          "name": "解压到",
+          "description": "解压到的文件夹。"
+        },
+        "new_folder": {
+          "name": "放进新文件夹",
+          "description": "把所有内容放进以压缩包命名的新文件夹。"
+        }
+      }
+    },
+    "clean_folder": {
+      "name": "整理文件夹",
+      "description": "删除文件夹中的旧文件，或只保留最新的。删除的文件进入回收站；受保护和隐藏的文件永远不会被动到。",
+      "fields": {
+        "path": {
+          "name": "文件夹",
+          "description": "例如 media/camera。"
+        },
+        "older_than_days": {
+          "name": "早于（天）",
+          "description": "删除早于这个天数的文件。"
+        },
+        "keep_newest": {
+          "name": "保留最新",
+          "description": "只保留这么多个最新的文件。"
+        },
+        "inside_folders": {
+          "name": "也包括子文件夹",
+          "description": "也查看其中的文件夹。"
+        }
+      }
+    },
+    "run_rule": {
+      "name": "运行规则",
+      "description": "立即运行应用中的一条规则。",
+      "fields": {
+        "rule": {
+          "name": "规则",
+          "description": "规则名称，与应用中显示的一致。"
+        }
+      }
+    }
+  }
+}

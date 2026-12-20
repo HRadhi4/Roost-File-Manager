@@ -93,7 +93,7 @@ pub async fn search(State(app): State<Arc<App>>, user: User, Query(q): Query<Sea
     Ok(Json(res))
 }
 
-fn parent_of(v: &str) -> String {
+pub fn parent_of(v: &str) -> String {
     v.rsplit_once('/').map(|(p, _)| p.to_string()).unwrap_or_default()
 }
 

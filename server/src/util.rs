@@ -2,6 +2,18 @@
 use rand::RngCore;
 use std::path::{Path, PathBuf};
 
+/// "12.5 MB" style sizes for messages.
+pub fn human(n: u64) -> String {
+    let u = ["bytes", "KB", "MB", "GB", "TB"];
+    let mut f = n as f64;
+    let mut i = 0;
+    while f >= 1000.0 && i < 4 {
+        f /= 1000.0;
+        i += 1;
+    }
+    if i == 0 { format!("{n} bytes") } else { format!("{f:.1} {}", u[i]) }
+}
+
 pub fn random_id(bytes: usize) -> String {
     use base64::Engine;
     let mut b = vec![0u8; bytes];
