@@ -817,5 +817,6 @@ export const ZH = {
 "Bigger block, more space. Tap a block to look inside.": "方块越大，占用空间越多。点按方块即可查看里面的内容。",
 "Windows File Explorer and Mac Finder can't open encrypted connections. Use an app like FileZilla or WinSCP and choose “FTP with explicit TLS”, or switch off “Only encrypted connections” below to use them at home.": "Windows 文件资源管理器和 Mac 访达无法打开加密连接。请使用 FileZilla 或 WinSCP 这类应用并选择 \"FTP with explicit TLS\"，或在下方关闭“仅限加密连接”，以便在家中使用它们。",
 "Works in Windows File Explorer, Mac Finder and FTP apps. Anyone on your home network could read what is sent, so use it only at home.": "可在 Windows 文件资源管理器、Mac 访达和 FTP 应用中使用。你家庭网络中的任何人都可能读取传输的内容，因此请只在家中使用。",
-"Safer. Windows File Explorer and Mac Finder can't connect this way.": "更安全。Windows 文件资源管理器和 Mac 访达无法以这种方式连接。"
+"Safer. Windows File Explorer and Mac Finder can't connect this way.": "更安全。Windows 文件资源管理器和 Mac 访达无法以这种方式连接。",
+"chosen": "已选"
 };

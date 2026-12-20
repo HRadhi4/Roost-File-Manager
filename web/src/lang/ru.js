@@ -817,5 +817,6 @@ export const RU = {
 "Bigger block, more space. Tap a block to look inside.": "Чем больше блок, тем больше места. Нажмите на блок, чтобы заглянуть внутрь.",
 "Windows File Explorer and Mac Finder can't open encrypted connections. Use an app like FileZilla or WinSCP and choose “FTP with explicit TLS”, or switch off “Only encrypted connections” below to use them at home.": "Проводник Windows и Finder на Mac не умеют открывать зашифрованные подключения. Используйте приложение вроде FileZilla или WinSCP и выберите \"FTP with explicit TLS\", или выключите \"Только зашифрованные подключения\" ниже, чтобы пользоваться ими дома.",
 "Works in Windows File Explorer, Mac Finder and FTP apps. Anyone on your home network could read what is sent, so use it only at home.": "Работает в Проводнике Windows, Finder на Mac и FTP-приложениях. Любой в вашей домашней сети может прочитать то, что передаётся, поэтому пользуйтесь этим только дома.",
-"Safer. Windows File Explorer and Mac Finder can't connect this way.": "Безопаснее. Проводник Windows и Finder на Mac не могут так подключиться."
+"Safer. Windows File Explorer and Mac Finder can't connect this way.": "Безопаснее. Проводник Windows и Finder на Mac не могут так подключиться.",
+"chosen": "выбрано"
 };

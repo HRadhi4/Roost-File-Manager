@@ -1,5 +1,11 @@
 # Changelog
 
+## Coming next
+
+- Phones: choosing several files works again. While choosing, a tap adds or removes a file, and each tile shows a round tick.
+- Phones: the choosing bar shows the number above “chosen”, so the word no longer breaks over two lines.
+- Phones and tablets: tiles can no longer be dragged by mistake (a long press chooses instead).
+
 ## 0.8.3
 
 - One header on every page: every top button is the same size (44 px), 8 px apart and on one line, and the full screen button sits exactly on that line. Titles never wrap and push the buttons down. All Back buttons look the same.

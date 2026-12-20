@@ -305,7 +305,11 @@ input.num { width: 96px; height: 40px; border-radius: 12px; border: 1px solid va
 
 /* Phone selection bar: the buttons share the width, so none is cut off at the edge. */
 .selbar.fit { overflow: hidden; }
-.selbar.fit .count { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.selbar.fit .count { flex: 0 0 auto; min-width: 48px; }
+.selbar .count.stack { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; height: 52px; padding: 0 6px; }
+.selbar .count.stack b { font-size: 20px; line-height: 24px; }
+.selbar .count.stack small { font-size: 11px; font-weight: 500; opacity: .8; white-space: nowrap; }
+.selbar.fit { justify-content: space-between; }
 .selbar.fit button { min-width: 0; flex: 0 1 58px; padding: 0 2px; }
 /* The More window: every other action as a big tile. */
 .actgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -432,3 +436,9 @@ details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 .tablet .home-pair.one { grid-template-columns: 1fr; }
 /* In the header only Back is a bare icon (on the start side); every other icon button is boxed, like the full screen button. */
 .head > .ibtn.bare:not(:first-child) { border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+
+/* While choosing, each grid tile shows a round tick in the corner: empty, or filled when chosen. */
+.gtile { position: relative; }
+.gcheck { position: absolute; top: 10px; inset-inline-end: 10px; width: 28px; height: 28px; border-radius: 14px; border: 2px solid var(--line);
+  background: var(--card); display: flex; align-items: center; justify-content: center; z-index: 1; }
+.gcheck.on { background: var(--accent); border-color: var(--accent); color: #1E1C18; }

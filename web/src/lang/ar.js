@@ -819,5 +819,6 @@ export const AR = {
 "Bigger block, more space. Tap a block to look inside.": "كلما كبر المربع زادت المساحة. اضغط على مربع لترى ما بداخله.",
 "Windows File Explorer and Mac Finder can't open encrypted connections. Use an app like FileZilla or WinSCP and choose “FTP with explicit TLS”, or switch off “Only encrypted connections” below to use them at home.": "لا يستطيع مستكشف ملفات ويندوز ولا Finder في ماك فتح الاتصالات المشفّرة. استخدم تطبيقًا مثل FileZilla أو WinSCP واختر \"FTP with explicit TLS\"، أو أوقف \"الاتصالات المشفّرة فقط\" أدناه لاستخدامهما في المنزل.",
 "Works in Windows File Explorer, Mac Finder and FTP apps. Anyone on your home network could read what is sent, so use it only at home.": "يعمل في مستكشف ملفات ويندوز وFinder في ماك وتطبيقات FTP. يمكن لأي شخص على شبكة منزلك قراءة ما يُرسل، لذا استخدمه في المنزل فقط.",
-"Safer. Windows File Explorer and Mac Finder can't connect this way.": "أكثر أمانًا. لا يستطيع مستكشف ملفات ويندوز ولا Finder في ماك الاتصال بهذه الطريقة."
+"Safer. Windows File Explorer and Mac Finder can't connect this way.": "أكثر أمانًا. لا يستطيع مستكشف ملفات ويندوز ولا Finder في ماك الاتصال بهذه الطريقة.",
+"chosen": "محدد"
 };

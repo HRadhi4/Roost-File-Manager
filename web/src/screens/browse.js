@@ -68,6 +68,11 @@ function viewSheet() {
 }
 
 // ---------- one file list, used by the main view and each pane ----------
+// Phones and tablets: no drag and drop (a long press chooses instead).
+const COARSE = matchMedia("(pointer: coarse)").matches;
+// When a tap last chose something (the list is redrawn, so this lives outside it).
+let tapped = 0, held = 0;
+
 function fileList(entries, opts) {
   const { onOpen, onSelect, selected, grid, dir, dragGroup } = opts;
   const wrap = h("div", { class: grid ? `grid gs-${S.prefs.grid_size || "medium"}` : "rows", role: "list" });
@@ -87,21 +92,31 @@ function fileList(entries, opts) {
     let pressTimer;
     // A long press on a touch screen starts choosing. The phone then also sends its own "right click"
     // and a tap when the finger lifts; both are ignored, so only the choosing bar shows.
-    let held = 0;
     const press = (ev) => {
       if (ev.pointerType === "mouse") return;
+      downAt = [ev.clientX, ev.clientY];
       pressTimer = setTimeout(() => { pressTimer = null; held = Date.now(); onSelect(e, true); }, 520);
     };
     const release = () => clearTimeout(pressTimer);
+    // Touch screens: while choosing, a short tap chooses on finger lift (some phone browsers drop the click on
+    // items that can be dragged). The click that follows is then skipped.
+    let downAt = null;
+    const lift = (ev) => {
+      const wasTimer = pressTimer; release();
+      if (ev.pointerType === "mouse" || !downAt || !wasTimer) return;
+      const moved = Math.abs(ev.clientX - downAt[0]) > 10 || Math.abs(ev.clientY - downAt[1]) > 10;
+      downAt = null;
+      if (!moved && S.selecting && !justHeld()) { tapped = Date.now(); onSelect(e, false, ev); }
+    };
     const justHeld = () => Date.now() - held < 900;
     const click = (ev) => {
-      if (justHeld()) return;
+      if (justHeld() || Date.now() - tapped < 700) return;
       if (S.selecting || ev.ctrlKey || ev.metaKey || ev.shiftKey) return onSelect(e, false, ev);
       onOpen(e, ev);
     };
     const common = {
-      role: "listitem", tabindex: "0", draggable: dragGroup ? "true" : null, ondragstart: start,
-      onpointerdown: press, onpointerup: release, onpointerleave: release, onpointercancel: release, onclick: click,
+      role: "listitem", tabindex: "0", draggable: dragGroup && !COARSE ? "true" : null, ondragstart: start,
+      onpointerdown: press, onpointerup: lift, onpointerleave: release, onpointercancel: release, onclick: click,
       ondblclick: () => openEntry(e),
       onkeydown: (ev) => { if (ev.key === "Enter") openEntry(e); if (ev.key === " ") { ev.preventDefault(); onSelect(e, false, ev); } },
       oncontextmenu: (ev) => { ev.preventDefault(); if (ev.pointerType === "touch" || justHeld() || pressTimer) return; moreSheet(e, dir); },
@@ -119,7 +134,7 @@ function fileList(entries, opts) {
       : h("button", { class: "ibtn bare", "aria-label": t("More for {name}", { name: e.name }), title: t("More"), onclick: (ev) => { ev.stopPropagation(); moreSheet(e, dir); } }, icon("more", 22, 0));
     if (grid) {
       wrap.append(h("div", { class: `gtile ${isSel ? "sel" : ""}`, ...common },
-        S.selecting || isSel ? null : h("button", { class: "ibtn bare gmore", "aria-label": t("More for {name}", { name: e.name }), title: t("More"), onclick: (ev) => { ev.stopPropagation(); moreSheet(e, dir); } }, icon("more", 20, 0)),
+        S.selecting || isSel ? h("span", { class: "gcheck" + (isSel ? " on" : ""), "aria-hidden": "true" }, isSel ? icon("check", 18, 0) : null) : h("button", { class: "ibtn bare gmore", "aria-label": t("More for {name}", { name: e.name }), title: t("More"), onclick: (ev) => { ev.stopPropagation(); moreSheet(e, dir); } }, icon("more", 20, 0)),
         h("div", { class: `pic k-${e.kind}` }, thumbOr(e, "big")),
         h("div", { class: "txt" }, h("span", { class: "n", title: e.name }, nameText(e.name)), h("span", { class: "m" }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : `${bytes(e.size)} · ${when(e.modified)}`))));
     } else {
@@ -284,7 +299,9 @@ export function browseScreen(path) {
       h("div", { class: "actgrid" }, rest.map(([label, ic, fn]) => h("button", { onclick: () => { close(); fn(); } }, icon(ic, 24), h("span", null, label)))),
     ])]) : null;
     return h("div", { class: "selbar" + (tablet ? "" : " fit"), role: "toolbar", "aria-label": t("Chosen items") },
-      h("span", { class: "count" }, t("{n} chosen", { n })), main.map(b), more, done);
+      // On a phone: the number on top and "chosen" under it, like the buttons beside it, so it never breaks mid-word.
+      tablet ? h("span", { class: "count" }, t("{n} chosen", { n })) : h("span", { class: "count stack", "aria-label": t("{n} chosen", { n }) }, h("b", null, String(n)), h("small", null, t("chosen"))),
+      main.map(b), more, done);
   }
 
   function pasteBar() {
