@@ -1,0 +1,139 @@
+// Roost File Manager: the app frame. Screens live in ./screens.
+import "./style.css";
+import { get, post } from "./api.js";
+import { setLang, t } from "./i18n.js";
+import { h, icon, setRoot, toast } from "./ui.js";
+import { S, subscribe } from "./state.js";
+import { browseScreen } from "./screens/browse.js";
+import { homeScreen } from "./screens/home.js";
+import { recentScreen } from "./screens/recent.js";
+import { binScreen } from "./screens/bin.js";
+import { settingsScreen } from "./screens/settings.js";
+import { networkScreen } from "./screens/network.js";
+import { searchScreen } from "./screens/search.js";
+import { storageScreen } from "./screens/storage.js";
+import { startJobWatch } from "./jobs.js";
+
+const app = document.getElementById("app");
+setRoot(app);
+
+export const isTablet = () => window.innerWidth >= 760;
+
+// ---------- theme ----------
+const media = window.matchMedia("(prefers-color-scheme: dark)");
+export function applyTheme() {
+  const pref = S.prefs?.theme || "system";
+  const dark = pref === "dark" || (pref === "system" && media.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+media.addEventListener("change", applyTheme);
+
+export async function savePrefs(patch) {
+  S.prefs = { ...S.prefs, ...patch };
+  applyTheme();
+  setLang(S.prefs.lang);
+  try { S.prefs = await post("prefs", S.prefs); } catch (e) { toast(t(e.message), { bad: true }); }
+}
+
+// ---------- routing (the address after # keeps Back working) ----------
+export function go(hash) {
+  if (location.hash !== "#" + hash) location.hash = hash;
+  else render();
+}
+
+function route() {
+  const raw = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
+  const [head, ...rest] = raw.split("/");
+  const tail = rest.join("/");
+  return { head: head || "files", tail };
+}
+
+export const TABS = [
+  ["files", "Files", "folder"],
+  ["recent", "Recent", "history"],
+  ["network", "Network", "router"],
+  ["bin", "Bin", "bin"],
+  ["settings", "Settings", "settings"],
+];
+
+export function tabbar(active) {
+  return h("nav", { class: "tabbar hide-kiosk", "aria-label": t("Main") },
+    TABS.map(([id, label, ic]) =>
+      h("button", { class: active === id ? "on" : "", "aria-current": active === id ? "page" : null, onclick: () => go(id === "files" ? "files" : id) }, icon(ic, 22), t(label))));
+}
+
+/** A screen that loads its code only when opened (the editor and viewers are big). */
+function lazy(load) {
+  const holder = h("div", { class: "screen" }, h("div", { class: "empty" }, t("Opening…")));
+  const box = { el: holder, cleanup: () => {} };
+  load().then((sc) => { holder.replaceWith(sc.el); box.cleanup = () => sc.cleanup?.(); }).catch((e) => holder.replaceChildren(h("div", { class: "empty" }, t(e.message))));
+  return { el: holder, cleanup: () => box.cleanup() };
+}
+
+let current = null;
+let lastRoute = "";
+export function render() {
+  const { head, tail } = route();
+  const tablet = isTablet();
+  document.body.classList.toggle("tablet", tablet);
+  app.classList.toggle("tablet", tablet);
+  current?.cleanup?.();
+  if (lastRoute !== location.hash) {
+    // Choosing doesn't carry over to another folder.
+    if (route().tail !== lastRoute.replace(/^#\/?[^/]*\/?/, "")) { S.selection.clear(); S.selecting = false; }
+    lastRoute = location.hash;
+  }
+  let screen;
+  switch (head) {
+    case "files": screen = tail ? browseScreen(tail) : homeScreen(); break;
+    case "recent": screen = recentScreen(); break;
+    case "network": screen = networkScreen(tail); break;
+    case "bin": screen = binScreen(); break;
+    case "settings": screen = settingsScreen(); break;
+    case "search": screen = searchScreen(tail); break;
+    case "storage": screen = storageScreen(tail); break;
+    case "edit": screen = lazy(() => import("./screens/editor.js").then((m) => m.editorScreen(tail))); break;
+    case "view": screen = lazy(() => import("./screens/viewer.js").then((m) => m.viewerScreen(tail))); break;
+    default: screen = homeScreen();
+  }
+  current = screen;
+  const keep = [...app.querySelectorAll(".toast")];
+  app.replaceChildren(screen.el, ...keep);
+}
+
+subscribe(() => render());
+window.addEventListener("hashchange", render);
+let lastTablet = isTablet();
+window.addEventListener("resize", () => {
+  if (isTablet() !== lastTablet) {
+    lastTablet = isTablet();
+    render();
+  }
+});
+
+// ---------- full screen (inside Home Assistant too) ----------
+export function toggleFullscreen() {
+  const d = document;
+  if (d.fullscreenElement) return d.exitFullscreen();
+  const el = d.documentElement;
+  if (el.requestFullscreen) el.requestFullscreen().catch(() => document.body.classList.toggle("kiosk"));
+  else document.body.classList.toggle("kiosk");
+}
+
+// ---------- start ----------
+async function start() {
+  try {
+    const me = await get("me");
+    S.me = me;
+    S.prefs = me.prefs;
+    setLang(S.prefs.lang);
+    applyTheme();
+    startJobWatch();
+    render();
+  } catch (e) {
+    setLang(navigator.language?.startsWith("ar") ? "ar" : "en");
+    app.replaceChildren(h("div", { class: "empty", style: { height: "100%", justifyContent: "center" } },
+      h("div", { class: "big" }, icon("lock", 48, 0.3)), h("h1", { class: "title small" }, t("Roost File Manager")), h("p", null, t(e.message))));
+  }
+}
+start();

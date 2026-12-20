@@ -1,0 +1,303 @@
+// Browsing a folder: the phone list and the tablet grid (with the side panel), selecting, pasting,
+// two panes side by side, drag and drop, and keyboard shortcuts.
+import { get, post, url } from "../api.js";
+import { t, isRtl } from "../i18n.js";
+import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle } from "../ui.js";
+import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel } from "../state.js";
+import { go, tabbar, isTablet, toggleFullscreen, savePrefs } from "../main.js";
+import {
+  openEntry, moreSheet, deletePaths, copyPaths, paste, makeArchive, renameMany, renameOne, shareLink, download,
+  newFolder, prettyPath, fail, details,
+} from "../actions.js";
+import { uploadSheet, dropTarget } from "../upload.js";
+import { archivePanel } from "./archive.js";
+import { remotePane } from "./network.js";
+
+const PLACE_ICONS = { config: "cube", media: "image", share: "folder", backups: "save", apps: "settings", ssl: "lock" };
+export const placeIcon = (id) => PLACE_ICONS[id] || "folder";
+
+function sortEntries(list) {
+  const by = S.prefs.sort || "name";
+  const cmp = {
+    name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
+    date: (a, b) => b.modified - a.modified,
+    size: (a, b) => b.size - a.size,
+  }[by] || ((a, b) => a.name.localeCompare(b.name));
+  return [...list].sort((a, b) => (b.dir - a.dir) || cmp(a, b));
+}
+
+const meta = (e) => (e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected · unlock to open") : e.kind === "zip" ? `${bytes(e.size)} · ${t("Tap to look inside")}` : `${bytes(e.size)} · ${when(e.modified)}`);
+
+function thumbOr(e, size) {
+  if (e.kind === "image" && !e.protected && e.size < 80e6) {
+    const img = h("img", { class: size === "big" ? "" : "tile-img", loading: "lazy", alt: "", src: url("thumb", { path: e.path, s: size === "big" ? 384 : 128 }) });
+    img.onerror = () => img.replaceWith(size === "big" ? icon("image", 40, 0.3) : tile("image"));
+    return img;
+  }
+  return size === "big" ? icon({ folder: "folder", image: "image", svg: "image", video: "file-video", sound: "file-sound", zip: "file-zip", pdf: "file-pdf", code: "file-code", drawing: "file-drawing", lock: "lock" }[e.kind] || "file", 40, 0.3) : tile(e.kind);
+}
+
+/** Sort and view choices. */
+function viewSheet() {
+  sheet((close) => {
+    const tablet = isTablet();
+    const key = tablet ? "tablet_view" : "view";
+    const cur = S.prefs[key] || (tablet ? "grid" : "list");
+    const set = (patch) => { savePrefs(patch).then(changed); close(); };
+    return [
+      sheetTitle(t("Sort and view")),
+      h("div", { class: "seg" }, chip(t("List"), cur === "list", () => set({ [key]: "list" }), "menu"), chip(t("Grid"), cur === "grid", () => set({ [key]: "grid" }), "grid")),
+      h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Sort by")),
+      h("div", { class: "row-flex", style: { gap: "8px" } }, [["name", t("Name")], ["date", t("Newest")], ["size", t("Biggest")]].map(([v, l]) => chip(l, (S.prefs.sort || "name") === v, () => set({ sort: v }), null, "grow"))),
+      h("div", { class: "setrow" }, h("div", { class: "grow t" }, t("Show hidden files")), toggle(!!S.prefs.show_hidden, t("Show hidden files"), (v) => set({ show_hidden: v }))),
+    ];
+  });
+}
+
+// ---------- one file list, used by the main view and each pane ----------
+function fileList(entries, opts) {
+  const { onOpen, onSelect, selected, grid, dir, dragGroup } = opts;
+  const wrap = h("div", { class: grid ? "grid" : "rows", role: "list" });
+  for (const e of entries) {
+    const isSel = selected.has(e.path);
+    const start = (ev) => {
+      if (!dragGroup) return;
+      const paths = selected.has(e.path) ? [...selected] : [e.path];
+      ev.dataTransfer.setData("application/x-roost", JSON.stringify({ paths, from: dragGroup }));
+      ev.dataTransfer.effectAllowed = "copyMove";
+      const ghost = h("div", { class: "drag-ghost" }, h("div", { class: "tile k-folder", style: { width: "36px", height: "36px", borderRadius: "10px" } }, icon("copy", 20)), t("{n} items", { n: paths.length }), icon(isRtl() ? "arrow-left" : "arrow-right", 18, 0));
+      document.body.append(ghost);
+      ghost.style.top = "-200px";
+      ev.dataTransfer.setDragImage(ghost, 20, 20);
+      setTimeout(() => ghost.remove(), 0);
+    };
+    let pressTimer;
+    const press = () => {
+      pressTimer = setTimeout(() => { pressTimer = null; onSelect(e, true); }, 520);
+    };
+    const release = () => clearTimeout(pressTimer);
+    const click = (ev) => {
+      if (S.selecting || ev.ctrlKey || ev.metaKey || ev.shiftKey) return onSelect(e, false, ev);
+      onOpen(e, ev);
+    };
+    const common = {
+      role: "listitem", tabindex: "0", draggable: dragGroup ? "true" : null, ondragstart: start,
+      onpointerdown: press, onpointerup: release, onpointerleave: release, onclick: click,
+      ondblclick: () => openEntry(e),
+      onkeydown: (ev) => { if (ev.key === "Enter") openEntry(e); if (ev.key === " ") { ev.preventDefault(); onSelect(e, false, ev); } },
+      oncontextmenu: (ev) => { ev.preventDefault(); moreSheet(e, dir); },
+      "aria-selected": isSel ? "true" : "false",
+    };
+    if (e.dir && dragGroup) {
+      // Dropping onto a folder puts things inside it.
+      common.ondragover = (ev) => { if (ev.dataTransfer.types.includes("application/x-roost")) { ev.preventDefault(); ev.currentTarget.classList.add("drop"); } };
+      common.ondragleave = (ev) => ev.currentTarget.classList.remove("drop");
+      common.ondrop = (ev) => { ev.preventDefault(); ev.stopPropagation(); ev.currentTarget.classList.remove("drop"); handleDrop(ev, e.path); };
+    }
+    const right = S.selecting || isSel
+      ? h("span", { class: "check" }, icon(isSel ? "check" : "select-box", 24, isSel ? 0.3 : 0))
+      : h("button", { class: "ibtn bare", "aria-label": t("More for {name}", { name: e.name }), title: t("More"), onclick: (ev) => { ev.stopPropagation(); moreSheet(e, dir); } }, icon("more", 22, 0));
+    if (grid) {
+      wrap.append(h("div", { class: `gtile ${isSel ? "sel" : ""}`, ...common },
+        h("div", { class: `pic k-${e.kind}` }, thumbOr(e, "big")),
+        h("div", { class: "txt" }, h("span", { class: "n" }, e.name), h("span", { class: "m" }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : `${bytes(e.size)} · ${when(e.modified)}`))));
+    } else {
+      wrap.append(h("div", { class: `frow ${isSel ? "sel" : ""}`, ...common },
+        thumbOr(e), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("div", { class: "name" }, e.name), h("div", { class: "meta" }, meta(e))), right));
+    }
+  }
+  if (!entries.length) wrap.append(h("div", { class: "empty" }, h("div", { class: "big" }, icon("folder", 48, 0.3)), t("This folder is empty.")));
+  return wrap;
+}
+
+/** Things dropped from one pane (or a folder row) onto a folder. */
+export function handleDrop(ev, destPath) {
+  let data;
+  try { data = JSON.parse(ev.dataTransfer.getData("application/x-roost")); } catch { return; }
+  if (!data?.paths?.length) return;
+  const op = ev.shiftKey ? "move" : "copy";
+  if (data.from?.startsWith("net:")) {
+    const id = data.from.slice(4);
+    post(`net/${id}/get`, { paths: data.paths, dest: destPath }).then((r) => import("../jobs.js").then((j) => j.track(r.job, { onDone: changed }))).catch(fail);
+    return;
+  }
+  if (data.paths.every((p) => parentOf(p) === destPath)) return;
+  paste(destPath, { op, paths: data.paths });
+}
+
+// ---------- the screen ----------
+export function browseScreen(path) {
+  const tablet = isTablet();
+  const st = { entries: [], dir: path, level: "none", free: 0, total: 0, loading: true, error: null, focus: null };
+  const root = h("div", { class: "screen" });
+  const ctrl = new AbortController();
+
+  const select = (e, fromPress, ev) => {
+    if (ev?.shiftKey && st.lastClicked) {
+      const list = sortEntries(st.entries);
+      const a = list.findIndex((x) => x.path === st.lastClicked);
+      const b = list.findIndex((x) => x.path === e.path);
+      for (const x of list.slice(Math.min(a, b), Math.max(a, b) + 1)) S.selection.add(x.path);
+    } else if (S.selection.has(e.path)) S.selection.delete(e.path);
+    else S.selection.add(e.path);
+    st.lastClicked = e.path;
+    S.selecting = S.selection.size > 0;
+    if (fromPress && navigator.vibrate) navigator.vibrate(15);
+    draw();
+  };
+
+  const open = (e) => {
+    if (tablet && !S.selecting) {
+      // On a tablet one tap shows it in the side panel; a second tap (or double tap) opens it.
+      if (st.focus?.path === e.path || e.dir) return openEntry(e);
+      st.focus = e;
+      return draw();
+    }
+    openEntry(e);
+  };
+
+  async function load() {
+    try {
+      const r = await get("list", { path, hidden: S.prefs.show_hidden ? "true" : "false" });
+      Object.assign(st, { entries: r.entries, level: r.level, free: r.free, total: r.total, loading: false, error: null, name: r.name });
+      if (st.focus) st.focus = r.entries.find((e) => e.path === st.focus.path) || null;
+    } catch (e) {
+      st.loading = false;
+      st.error = e;
+    }
+    draw();
+  }
+
+  function header() {
+    const chev = isRtl() ? "chevron-left" : "chevron-right";
+    const parts = path.split("/");
+    const crumbs = h("nav", { class: "crumbs", "aria-label": t("Where you are") },
+      parts.map((p, i) => {
+        const label = i === 0 ? rootLabel(p) : p;
+        const to = parts.slice(0, i + 1).join("/");
+        return i < parts.length - 1 ? [h("a", { onclick: () => go(`files/${to}`), href: `#files/${encodeURI(to)}` }, label), icon(chev, 14, 0)] : h("b", null, label);
+      }));
+    const searchBox = h("label", { class: "search", style: tablet ? { width: "300px" } : null }, icon("search", 20),
+      h("input", { placeholder: tablet ? t("Search names, or words inside files") : t("Search files and folders"), "aria-label": t("Search"),
+        onkeydown: (e) => e.key === "Enter" && e.target.value.trim() && go(`search/${encodeURIComponent(e.target.value.trim())}?${encodeURIComponent(path)}`) }));
+    const places = h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), parts[0] === r.id, () => go(`files/${r.id}`), placeIcon(r.id))));
+    const used = st.total ? Math.round(((st.total - st.free) / st.total) * 100) : 0;
+    if (tablet) {
+      return h("div", { class: "pad" },
+        h("div", { class: "row-flex", style: { gap: "12px" } },
+          h("h1", { class: "title" }, t("Files")), h("div", { style: { marginInlineStart: "8px" } }, crumbs), h("div", { class: "grow" }),
+          searchBox,
+          ibtn(t("Sort and view"), "sliders", viewSheet),
+          ibtn(t("Two panes"), "two-panes", () => savePrefs({ two_panes: !S.prefs.two_panes }).then(changed), { class: S.prefs.two_panes ? "on" : "" }),
+          canUpload(path) ? ibtn(t("New folder"), "folder-add", () => newFolder(path)) : null,
+          canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null,
+          ibtn(t("Full screen"), "expand", toggleFullscreen)),
+        h("div", { class: "row-flex", style: { gap: "8px" } }, h("div", { class: "chips grow" }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${rootLabel(parts[0])} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)));
+    }
+    return h("div", { class: "pad" },
+      h("div", { class: "row-flex", style: { gap: "8px" } }, h("h1", { class: "title grow" }, t("Files")),
+        ibtn(t("Sort and view"), "grid", viewSheet),
+        ibtn(S.selecting ? t("Stop choosing") : t("Select files"), "select-box", () => { S.selecting = !S.selecting; if (!S.selecting) S.selection.clear(); draw(); }, { class: S.selecting ? "on" : "" })),
+      searchBox, places,
+      h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
+        h("div", { class: "row-flex", style: { gap: "6px" } }, h("div", { class: "grow" }, crumbs), h("span", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, t("{free} free", { free: bytes(st.free) }))),
+        h("div", { class: "bar" }, h("div", { style: { width: used + "%" } }))));
+  }
+
+  function selectionBar() {
+    if (!S.selecting) return null;
+    const paths = [...S.selection];
+    const n = paths.length;
+    const all = () => { st.entries.forEach((e) => S.selection.add(e.path)); draw(); };
+    const b = (label, ic, fn, show = true) => show ? h("button", { onclick: fn, "aria-label": label }, icon(ic, 22), label) : null;
+    return h("div", { class: "selbar", role: "toolbar", "aria-label": t("Chosen items") },
+      h("span", { class: "count" }, t("{n} chosen", { n })),
+      b(t("All"), "select-box", all),
+      b(t("Copy"), "copy", () => copyPaths(paths, "copy"), n > 0),
+      b(t("Move"), "move", () => copyPaths(paths, "move"), n > 0 && canEdit(path)),
+      b(t("Rename"), "pencil", () => (n === 1 ? renameOne(paths[0]) : renameMany(paths)), n > 0 && canEdit(path)),
+      b(t("ZIP"), "file-zip", () => makeArchive(paths, path), n > 0 && canUpload(path)),
+      b(t("Share"), "share", () => shareLink(paths[0]), n === 1 && canEdit(path)),
+      b(t("Download"), "download", () => paths.forEach((p) => download(p)), n > 0),
+      b(t("Delete"), "bin", () => deletePaths(paths), n > 0 && canEdit(path)),
+      b(t("Done"), "close", () => { S.selection.clear(); S.selecting = false; draw(); }));
+  }
+
+  function pasteBar() {
+    if (!S.clipboard || S.selecting) return null;
+    const c = S.clipboard;
+    return h("div", { class: "selbar", role: "toolbar" },
+      h("span", { class: "count grow" }, c.op === "copy" ? t("{n} ready to copy", { n: c.paths.length }) : t("{n} ready to move", { n: c.paths.length })),
+      canUpload(path) ? h("button", { onclick: () => paste(path) }, icon("download", 22), t("Paste here")) : null,
+      h("button", { onclick: () => { S.clipboard = null; draw(); } }, icon("close", 22), t("Cancel")));
+  }
+
+  function sidePanel() {
+    const e = st.focus;
+    if (!e) return null;
+    if (e.kind === "zip") return archivePanel(e, path, { compact: true, onClose: () => { st.focus = null; draw(); } });
+    return h("aside", { class: "aside", "aria-label": e.name },
+      h("div", { class: "row-flex", style: { gap: "12px" } }, tile(e.kind, 48, 24), h("div", { class: "grow" }, h("h2", null, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, meta(e))),
+        ibtn(t("Close"), "close", () => { st.focus = null; draw(); }, { class: "bare" })),
+      e.kind === "image" && !e.protected ? h("img", { src: url("thumb", { path: e.path, s: 768 }), alt: "", style: { width: "100%", borderRadius: "14px", background: "var(--soft)" } }) : null,
+      btn(e.editable ? t("Edit") : t("Open"), () => openEntry(e), "dark", e.editable ? "file-code" : "eye"),
+      h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex"), canEdit(e.path) ? btn(t("Share"), () => shareLink(e.path), "flex") : null),
+      h("div", { class: "row-flex" }, canEdit(e.path) ? btn(t("Rename"), () => renameOne(e.path), "flex") : null, btn(t("Details"), () => details(e.path), "flex")),
+      canEdit(e.path) ? btn(t("Delete"), () => deletePaths([e.path]), "danger") : null);
+  }
+
+  function draw() {
+    const grid = tablet ? (S.prefs.tablet_view || "grid") === "grid" : S.prefs.view === "grid";
+    let body;
+    if (st.loading) body = h("div", { class: "empty" }, t("Opening…"));
+    else if (st.error) body = h("div", { class: "empty" }, h("div", { class: "big" }, icon("warning", 48, 0.3)), t(st.error.message), btn(t("Back to places"), () => go("files"), "primary"));
+    else if (tablet && S.prefs.two_panes) {
+      body = h("div", { class: "row-flex", style: { gap: "16px", alignItems: "stretch", flexGrow: 1, minHeight: 0, padding: "0 28px 172px" } },
+        pane(path, sortEntries(st.entries), grid), remotePane(S.rightPane || S.me.roots[1]?.id || S.me.roots[0]?.id, { handleDrop, fileList, sortEntries }));
+    } else {
+      const list = fileList(sortEntries(st.entries), { onOpen: open, onSelect: select, selected: S.selection, grid, dir: path, dragGroup: "local" });
+      body = tablet
+        ? h("div", { class: "row-flex", style: { gap: "20px", alignItems: "flex-start", flexGrow: 1, minHeight: 0, padding: "0 28px" } },
+            h("div", { class: "grow scroll", style: { alignSelf: "stretch" } }, list), sidePanel())
+        : h("div", { class: "scroll" }, list);
+    }
+    root.replaceChildren(
+      header(), body,
+      !tablet && canUpload(path) && !S.selecting && !S.clipboard ? h("button", { class: "fab", onclick: () => uploadSheet(path) }, icon("upload", 22, 0.25), t("Upload")) : null,
+      selectionBar(), pasteBar(), tabbar("files"));
+    if (tablet) root.querySelector(".scroll")?.style.setProperty("padding-bottom", "120px");
+  }
+
+  function pane(p, entries, grid) {
+    const panel = h("section", { class: "pane", "aria-label": prettyPath(p) },
+      h("div", { class: "pane-head" }, tile("folder", 44), h("div", { class: "grow" }, h("div", { style: { fontSize: "16px", fontWeight: 600 } }, rootLabel(p.split("/")[0])),
+        h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(p) + (S.selection.size ? " · " + t("{n} chosen", { n: S.selection.size }) : ""))),
+        parentOf(p) ? ibtn(t("Up one level"), "arrow-up", () => go(`files/${parentOf(p)}`)) : null),
+      h("div", { class: "rows" }, fileList(entries, { onOpen: (e) => openEntry(e), onSelect: select, selected: S.selection, grid: false, dir: p, dragGroup: "local" })));
+    panel.addEventListener("dragover", (ev) => ev.dataTransfer.types.includes("application/x-roost") && ev.preventDefault());
+    panel.addEventListener("drop", (ev) => { ev.preventDefault(); handleDrop(ev, p); });
+    return panel;
+  }
+
+  // Keyboard: Ctrl+C / X / V, Ctrl+A, Delete, F2.
+  const onKey = (e) => {
+    if (e.target.closest("input,textarea,select,.cm-editor") || document.querySelector(".sheet-wrap")) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const paths = [...S.selection];
+    if (mod && e.key === "a") { e.preventDefault(); st.entries.forEach((x) => S.selection.add(x.path)); S.selecting = true; draw(); }
+    else if (mod && e.key === "c" && paths.length) copyPaths(paths, "copy");
+    else if (mod && e.key === "x" && paths.length && canEdit(path)) copyPaths(paths, "move");
+    else if (mod && e.key === "v" && S.clipboard && canUpload(path)) paste(path);
+    else if (e.key === "Delete" && paths.length && canEdit(path)) deletePaths(paths);
+    else if (e.key === "F2" && paths.length === 1 && canEdit(path)) renameOne(paths[0]);
+    else if (e.key === "Escape" && S.selecting) { S.selection.clear(); S.selecting = false; draw(); }
+    else if (e.key === "Backspace" && parentOf(path)) go(`files/${parentOf(path)}`);
+  };
+  document.addEventListener("keydown", onKey);
+  dropTarget(root, () => path);
+  draw();
+  load();
+  return { el: root, cleanup: () => { ctrl.abort(); document.removeEventListener("keydown", onKey); } };
+}
+
+export { fileList, sortEntries };

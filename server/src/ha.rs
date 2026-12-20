@@ -1,0 +1,276 @@
+//! Talking to Home Assistant: who the people are, the device list for the editor,
+//! notifications, and checking a password again before a protected file opens.
+use crate::config::{Config, Mode};
+use anyhow::{anyhow, Context, Result};
+use futures_util::{SinkExt, StreamExt};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tokio_tungstenite::tungstenite::Message;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HaUser {
+    pub id: String,
+    pub name: String,
+    pub username: Option<String>,
+    pub admin: bool,
+    pub active: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Entity {
+    pub id: String,
+    pub name: String,
+}
+
+pub enum PasswordCheck {
+    Ok,
+    Wrong,
+    NeedsCode { flow_id: String },
+}
+
+pub struct Ha {
+    http: reqwest::Client,
+    mode: Mode,
+    base: String,
+    service_token: Option<String>,
+    users: Mutex<Option<(Instant, Vec<HaUser>)>>,
+    states: Mutex<Option<(Instant, Vec<Entity>)>>,
+}
+
+impl Ha {
+    pub fn new(cfg: &Config) -> Ha {
+        let token = cfg.supervisor_token.clone().or_else(|| std::env::var("RFM_HA_TOKEN").ok().filter(|t| !t.is_empty()));
+        Ha {
+            http: reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("http client"),
+            mode: cfg.mode.clone(),
+            base: cfg.ha_url.clone(),
+            service_token: token,
+            users: Mutex::new(None),
+            states: Mutex::new(None),
+        }
+    }
+
+    /// Home Assistant's own address for signing in (the Supervisor proxy only passes the API).
+    fn auth_base(&self) -> String {
+        match self.mode {
+            Mode::App => std::env::var("RFM_HA_DIRECT").unwrap_or_else(|_| "http://homeassistant:8123".into()),
+            Mode::Standalone => self.base.clone(),
+        }
+    }
+
+    fn ws_url(&self) -> String {
+        let b = self.base.replacen("http://", "ws://", 1).replacen("https://", "wss://", 1);
+        match self.mode {
+            Mode::App => format!("{b}/websocket"),
+            Mode::Standalone => format!("{b}/api/websocket"),
+        }
+    }
+
+    async fn ws_call(&self, token: &str, msg: Value) -> Result<Value> {
+        let (mut ws, _) = tokio::time::timeout(Duration::from_secs(10), tokio_tungstenite::connect_async(self.ws_url()))
+            .await
+            .context("Home Assistant did not answer")??;
+        let first = ws.next().await.ok_or_else(|| anyhow!("no hello"))??;
+        let _ = first;
+        ws.send(Message::text(json!({"type": "auth", "access_token": token}).to_string())).await?;
+        let auth: Value = match ws.next().await.ok_or_else(|| anyhow!("no auth reply"))?? {
+            Message::Text(t) => serde_json::from_str(t.as_str())?,
+            _ => return Err(anyhow!("odd auth reply")),
+        };
+        if auth["type"] != "auth_ok" {
+            return Err(anyhow!("Home Assistant refused the token"));
+        }
+        let mut m = msg;
+        m["id"] = json!(1);
+        ws.send(Message::text(m.to_string())).await?;
+        while let Some(frame) = ws.next().await {
+            if let Message::Text(t) = frame? {
+                let v: Value = serde_json::from_str(t.as_str())?;
+                if v["id"] == 1 && v["type"] == "result" {
+                    let _ = ws.close(None).await;
+                    if v["success"] == true {
+                        return Ok(v["result"].clone());
+                    }
+                    return Err(anyhow!("Home Assistant: {}", v["error"]["message"]));
+                }
+            }
+        }
+        Err(anyhow!("Home Assistant closed the connection"))
+    }
+
+    fn parse_users(v: &Value) -> Vec<HaUser> {
+        v.as_array()
+            .map(|a| {
+                a.iter()
+                    .filter(|u| u["system_generated"] != true)
+                    .map(|u| HaUser {
+                        id: u["id"].as_str().unwrap_or_default().to_string(),
+                        name: u["name"].as_str().unwrap_or_default().to_string(),
+                        username: u["username"].as_str().map(String::from),
+                        admin: u["group_ids"].as_array().map(|g| g.iter().any(|x| x == "system-admin")).unwrap_or(false)
+                            || u["is_owner"] == true,
+                        active: u["is_active"] != false,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Everyone with a Home Assistant account (cached for a minute).
+    pub async fn users(&self, token: Option<&str>) -> Result<Vec<HaUser>> {
+        if let Some((at, list)) = self.users.lock().unwrap().as_ref() {
+            if at.elapsed() < Duration::from_secs(60) {
+                return Ok(list.clone());
+            }
+        }
+        let token = token.map(String::from).or_else(|| self.service_token.clone()).ok_or_else(|| anyhow!("no token"))?;
+        let list = Self::parse_users(&self.ws_call(&token, json!({"type": "config/auth/list"})).await?);
+        *self.users.lock().unwrap() = Some((Instant::now(), list.clone()));
+        Ok(list)
+    }
+
+    /// The signed-in person behind a user token (standalone sign-in).
+    pub async fn current_user(&self, token: &str) -> Result<HaUser> {
+        let v = self.ws_call(token, json!({"type": "auth/current_user"})).await?;
+        Ok(HaUser {
+            id: v["id"].as_str().unwrap_or_default().to_string(),
+            name: v["name"].as_str().unwrap_or_default().to_string(),
+            username: None,
+            admin: v["is_admin"] == true || v["is_owner"] == true,
+            active: true,
+        })
+    }
+
+    fn api_url(&self, path: &str) -> String {
+        format!("{}/api/{}", self.base, path.trim_start_matches('/'))
+    }
+
+    /// Every device and helper, for suggestions in the code editor (cached 30 seconds).
+    pub async fn entities(&self, token: Option<&str>) -> Result<Vec<Entity>> {
+        if let Some((at, list)) = self.states.lock().unwrap().as_ref() {
+            if at.elapsed() < Duration::from_secs(30) {
+                return Ok(list.clone());
+            }
+        }
+        let token = token.map(String::from).or_else(|| self.service_token.clone()).ok_or_else(|| anyhow!("no token"))?;
+        let v: Value = self.http.get(self.api_url("states")).bearer_auth(token).send().await?.error_for_status()?.json().await?;
+        let list: Vec<Entity> = v
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|s| {
+                        let id = s["entity_id"].as_str()?.to_string();
+                        let name = s["attributes"]["friendly_name"].as_str().unwrap_or(&id).to_string();
+                        Some(Entity { id, name })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        *self.states.lock().unwrap() = Some((Instant::now(), list.clone()));
+        Ok(list)
+    }
+
+    /// A notification inside Home Assistant (shows on phones with the companion app too).
+    pub async fn notify(&self, title: &str, message: &str) {
+        let Some(token) = self.service_token.clone() else { return };
+        let _ = self
+            .http
+            .post(self.api_url("services/persistent_notification/create"))
+            .bearer_auth(token)
+            .json(&json!({"title": title, "message": message}))
+            .send()
+            .await;
+    }
+
+    /// Ask Home Assistant to do something (e.g. play a sound on a speaker).
+    pub async fn call_service(&self, domain: &str, service: &str, data: Value, token: Option<&str>) -> Result<()> {
+        let token = token.map(String::from).or_else(|| self.service_token.clone()).ok_or_else(|| anyhow!("no token"))?;
+        self.http.post(self.api_url(&format!("services/{domain}/{service}"))).bearer_auth(token).json(&data).send().await?.error_for_status()?;
+        Ok(())
+    }
+
+    /// Check a person's Home Assistant password with Home Assistant itself.
+    pub async fn check_password(&self, username: &str, password: &str) -> Result<PasswordCheck> {
+        let base = self.auth_base();
+        let client_id = format!("{base}/");
+        let start: Value = self
+            .http
+            .post(format!("{base}/auth/login_flow"))
+            .json(&json!({"client_id": client_id, "handler": ["homeassistant", null], "redirect_uri": format!("{base}/?auth_callback=1")}))
+            .send()
+            .await?
+            .json()
+            .await?;
+        let flow_id = start["flow_id"].as_str().ok_or_else(|| anyhow!("no sign-in flow"))?.to_string();
+        let step: Value = self
+            .http
+            .post(format!("{base}/auth/login_flow/{flow_id}"))
+            .json(&json!({"client_id": client_id, "username": username, "password": password}))
+            .send()
+            .await?
+            .json()
+            .await?;
+        Ok(match step["type"].as_str() {
+            Some("create_entry") => PasswordCheck::Ok,
+            Some("form") if step["step_id"] == "mfa" => PasswordCheck::NeedsCode { flow_id },
+            _ => PasswordCheck::Wrong,
+        })
+    }
+
+    pub async fn check_code(&self, flow_id: &str, code: &str) -> Result<bool> {
+        let base = self.auth_base();
+        let step: Value = self
+            .http
+            .post(format!("{base}/auth/login_flow/{flow_id}"))
+            .json(&json!({"client_id": format!("{base}/"), "code": code}))
+            .send()
+            .await?
+            .json()
+            .await?;
+        Ok(step["type"] == "create_entry")
+    }
+
+    // ---- standalone sign-in (OAuth with Home Assistant) ----
+
+    pub fn authorize_url(&self, public: &str, state: &str) -> String {
+        format!(
+            "{}/auth/authorize?client_id={}&redirect_uri={}&state={}&response_type=code",
+            self.base,
+            urlencoding::encode(&format!("{public}/")),
+            urlencoding::encode(&format!("{public}/auth/callback")),
+            urlencoding::encode(state)
+        )
+    }
+
+    pub async fn exchange_code(&self, public: &str, code: &str) -> Result<(String, String, u64)> {
+        let v: Value = self
+            .http
+            .post(format!("{}/auth/token", self.base))
+            .form(&[("grant_type", "authorization_code"), ("code", code), ("client_id", &format!("{public}/"))])
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        Ok((
+            v["access_token"].as_str().unwrap_or_default().to_string(),
+            v["refresh_token"].as_str().unwrap_or_default().to_string(),
+            v["expires_in"].as_u64().unwrap_or(1800),
+        ))
+    }
+
+    pub async fn refresh(&self, public: &str, refresh: &str) -> Result<(String, u64)> {
+        let v: Value = self
+            .http
+            .post(format!("{}/auth/token", self.base))
+            .form(&[("grant_type", "refresh_token"), ("refresh_token", refresh), ("client_id", &format!("{public}/"))])
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        Ok((v["access_token"].as_str().unwrap_or_default().to_string(), v["expires_in"].as_u64().unwrap_or(1800)))
+    }
+}

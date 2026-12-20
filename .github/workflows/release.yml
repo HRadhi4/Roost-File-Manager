@@ -1,0 +1,46 @@
+name: Release images
+
+# A published GitHub release builds the images Home Assistant installs (amd64 and aarch64).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+          - arch: aarch64
+            platform: linux/arm64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: echo "version=$(grep -E '^version:' roost_file_manager/config.yaml | tr -d '"' | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          push: true
+          build-args: |
+            BUILD_VERSION=${{ steps.v.outputs.version }}
+            BUILD_ARCH=${{ matrix.arch }}
+          tags: |
+            ghcr.io/hradhi4/${{ matrix.arch }}-roost-file-manager:${{ steps.v.outputs.version }}
+            ghcr.io/hradhi4/${{ matrix.arch }}-roost-file-manager:latest
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}

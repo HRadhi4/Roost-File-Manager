@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.1.0
+
+The first release.
+
+- **Browse** every Home Assistant folder: list on phones, grid with a side panel on tablets, picture previews, favourites, recent files and free space.
+- **Upload in one tap**: choose files, take a photo or drop them in. Resumes after a dropped connection; asks once about names already there.
+- **File work**: new folder, rename, rename many (date + number, numbers, add or replace words, letter case), copy, cut, paste, move, download (folders as ZIP), details, and keyboard shortcuts.
+- **Recycle bin** with Undo, Restore and a chosen number of days.
+- **Archives**: look inside and extract ZIP, RAR, 7z, TAR, TAR.GZ, TAR.BZ2 and GZ (all or ticked parts), and make ZIP, 7z or TAR.GZ, with passwords for ZIP and 7z. Unsafe entries are skipped and "zip bombs" are stopped.
+- **Easy code editor**: colours, find and replace, undo and redo, mistakes found as you type with one-tap fixes, device suggestions, ready pieces, typing helpers, checked saving, older copies with compare.
+- **Viewers**: pictures with crop and resize, SVG, sound with waveform and play on a speaker, video, PDF with find, DXF drawings with layers and measuring, DWG previews.
+- **Search** by name and by words inside files, with quick filters.
+- **Storage map** with the biggest files and copies of the same file.
+- **Two panes** side by side on tablets, with drag and drop.
+- **Network**: FTP, FTPS and SFTP servers; NAS shares from Home Assistant's Network storage.
+- **Share links** for 1 hour, 1 day or 7 days, with PIN and download notifications.
+- **Settings**: light, dark or system look; English and Arabic; who can use it; folders it can reach; safety; activity log; full screen.
+- **Security**: only reachable through Home Assistant, per-person access, folder jail, protected files with password check, safe file types, encrypted server passwords, activity log.

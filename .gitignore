@@ -1,0 +1,5 @@
+**/node_modules/
+**/target/
+web/dist/
+*.tmp
+.DS_Store

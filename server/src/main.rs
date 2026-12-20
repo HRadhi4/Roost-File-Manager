@@ -1,0 +1,172 @@
+//! Roost File Manager: a friendly, safe file manager for Home Assistant.
+mod admin;
+mod app;
+mod archive;
+mod auth;
+mod bin;
+mod config;
+mod editor;
+mod error;
+mod fsops;
+mod ha;
+mod imgedit;
+mod jobs;
+mod net;
+mod search;
+mod serve;
+mod settings;
+mod share;
+mod store;
+mod upload;
+mod util;
+
+use app::App;
+use axum::extract::DefaultBodyLimit;
+use axum::http::{header, StatusCode, Uri};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{delete, get, post};
+use axum::Router;
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+#[derive(rust_embed::RustEmbed)]
+#[folder = "../web/dist"]
+struct Web;
+
+async fn static_file(uri: Uri) -> Response {
+    let path = uri.path().trim_start_matches('/');
+    let path = if path.is_empty() { "index.html" } else { path };
+    match Web::get(path) {
+        Some(f) => {
+            let mime = f.metadata.mimetype().to_string();
+            let cache = if path == "index.html" { "no-cache" } else { "public, max-age=31536000, immutable" };
+            ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache.to_string())], f.data.into_owned()).into_response()
+        }
+        None => (StatusCode::NOT_FOUND, "Not found").into_response(),
+    }
+}
+
+fn api(app: Arc<App>) -> Router {
+    Router::new()
+        .route("/api/me", get(fsops::me))
+        .route("/api/list", get(fsops::list))
+        .route("/api/stat", get(fsops::stat))
+        .route("/api/mkdir", post(fsops::mkdir))
+        .route("/api/newfile", post(fsops::newfile))
+        .route("/api/rename", post(fsops::rename))
+        .route("/api/rename_many", post(fsops::rename_many))
+        .route("/api/delete", post(fsops::delete))
+        .route("/api/conflicts", post(fsops::conflicts))
+        .route("/api/transfer", post(fsops::transfer))
+        .route("/api/download", get(fsops::download))
+        .route("/api/raw", get(fsops::raw))
+        .route("/api/thumb", get(fsops::thumb))
+        .route("/api/unlock", post(fsops::unlock))
+        .route("/api/prefs", get(fsops::get_prefs).post(fsops::set_prefs))
+        .route("/api/recent", post(fsops::add_recent))
+        .route("/api/jobs", get(fsops::job_list))
+        .route("/api/jobs/{id}", get(fsops::job_status).post(fsops::job_action))
+        .route("/api/bin", get(bin::list))
+        .route("/api/bin/restore", post(bin::restore))
+        .route("/api/bin/empty", post(bin::empty))
+        .route("/api/upload/start", post(upload::start))
+        .route("/api/upload/{id}", get(upload::status).put(upload::chunk).delete(upload::cancel))
+        .route("/api/upload/{id}/finish", post(upload::finish))
+        .route("/api/archive/list", post(archive::list))
+        .route("/api/archive/extract", post(archive::extract_job))
+        .route("/api/archive/create", post(archive::create_job))
+        .route("/api/text", get(editor::read).post(editor::save))
+        .route("/api/text/check", post(editor::check))
+        .route("/api/text/versions", get(editor::versions))
+        .route("/api/text/version", get(editor::version))
+        .route("/api/entities", get(editor::entities))
+        .route("/api/search", get(search::search))
+        .route("/api/storage", get(search::storage))
+        .route("/api/duplicates", post(search::duplicates))
+        .route("/api/image/info", get(imgedit::info))
+        .route("/api/image/edit", post(imgedit::edit))
+        .route("/api/dwg_preview", get(admin::dwg_preview))
+        .route("/api/net", get(net::list_places).post(net::save_place))
+        .route("/api/net/test", post(net::test_place))
+        .route("/api/net/{id}", delete(net::delete_place))
+        .route("/api/net/{id}/list", get(net::remote_list))
+        .route("/api/net/{id}/get", post(net::remote_get))
+        .route("/api/net/{id}/put", post(net::remote_put))
+        .route("/api/net/{id}/act", post(net::remote_act))
+        .route("/api/shares", get(share::list).post(share::create))
+        .route("/api/shares/{id}", delete(share::stop))
+        .route("/api/speakers", get(admin::speakers))
+        .route("/api/speaker", post(admin::speaker))
+        .route("/api/settings", get(admin::get_settings).post(admin::set_settings))
+        .route("/api/activity", get(admin::activity))
+        .layer(DefaultBodyLimit::max(upload::CHUNK_MAX + 1024 * 1024))
+        .with_state(app)
+}
+
+fn public_shares(app: Arc<App>) -> Router {
+    Router::new().route("/s/{token}", get(share::public_page).post(share::public_download)).with_state(app)
+}
+
+#[allow(deprecated)]
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::new(std::env::var("RFM_LOG").unwrap_or_else(|_| "info".into()))).init();
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let cfg = config::Config::from_env();
+    let _ = std::fs::create_dir_all(&cfg.data);
+    tracing::info!(mode = ?cfg.mode, roots = cfg.roots.len(), "Roost File Manager {}", env!("CARGO_PKG_VERSION"));
+    let app = Arc::new(App::new(cfg.clone()));
+
+    // Tidy up now and every hour: old bin items, half-finished temporary files.
+    {
+        let app = app.clone();
+        tokio::spawn(async move {
+            loop {
+                let a = app.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    bin::purge_old(&a);
+                    if let Ok(rd) = std::fs::read_dir(a.data("tmp")) {
+                        for e in rd.flatten() {
+                            if e.metadata().and_then(|m| m.modified()).map(|t| t.elapsed().unwrap_or_default().as_secs() > 3600).unwrap_or(false) {
+                                let _ = std::fs::remove_file(e.path());
+                            }
+                        }
+                    }
+                })
+                .await;
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        });
+    }
+
+    let mut router = api(app.clone()).fallback(static_file);
+    if cfg.mode == config::Mode::Standalone {
+        let auth_routes = Router::new()
+            .route("/auth/login", get(auth::login))
+            .route("/auth/callback", get(auth::callback))
+            .route("/auth/logout", get(auth::logout))
+            .with_state(app.clone());
+        router = router.merge(auth_routes).merge(public_shares(app.clone()));
+    }
+    let router = router
+        .layer(axum::middleware::from_fn(auth::csrf_guard))
+        .layer(axum::middleware::from_fn(auth::headers));
+
+    // Share links get their own port when switched on (the App's main port is only reachable
+    // through Home Assistant).
+    if let Some(port) = cfg.share_port {
+        let r = public_shares(app.clone()).layer(axum::middleware::from_fn(auth::headers));
+        tokio::spawn(async move {
+            let addr = SocketAddr::from(([0, 0, 0, 0], port));
+            if let Ok(l) = tokio::net::TcpListener::bind(addr).await {
+                tracing::info!("share links on port {port}");
+                let _ = axum::serve(l, r.into_make_service_with_connect_info::<SocketAddr>()).await;
+            }
+        });
+    }
+
+    let addr = SocketAddr::from(([0, 0, 0, 0], cfg.port));
+    let listener = tokio::net::TcpListener::bind(addr).await.expect("port in use");
+    tracing::info!("listening on {addr}");
+    axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>()).await.expect("server");
+}

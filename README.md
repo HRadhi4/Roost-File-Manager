@@ -1,0 +1,77 @@
+<p align="center"><img src="docs/icon.png" width="96" alt=""></p>
+<h1 align="center">Roost File Manager</h1>
+<p align="center">A friendly, safe file manager for Home Assistant. Upload with one tap, open archives, edit your YAML without fear, and reach your NAS, all from the sidebar.</p>
+
+<p align="center">
+  <img src="docs/screenshots/phone-browse.png" width="200" alt="Browsing a folder on a phone">
+  <img src="docs/screenshots/phone-upload.png" width="200" alt="Uploading from a phone">
+  <img src="docs/screenshots/phone-editor.png" width="200" alt="Editing automations.yaml with a mistake found">
+  <img src="docs/screenshots/phone-dark.png" width="200" alt="Dark mode">
+</p>
+
+## What it does
+
+| | |
+|---|---|
+| **Browse** | Your Home Assistant folders (Config, Media, Share, Backups, App settings) as a list on phones and a grid on tablets, with picture previews, favourites, recent files and a storage bar. |
+| **Upload in one tap** | Choose files, take a photo, or drop files onto the page. Big files go up in pieces and carry on after a dropped Wi-Fi connection. |
+| **Everyday file work** | New folder, rename, rename many at once (date + number, add or replace words), copy, cut, paste, move, download, details. Keyboard: Ctrl+C / X / V / A, Delete, F2. |
+| **Recycle bin** | Deleting moves things to the bin for 30 days (you choose), with Undo right after and Restore later. |
+| **Archives** | Look inside ZIP, RAR, 7z, TAR, TAR.GZ, TAR.BZ2 and GZ without unpacking. Extract all or only the parts you tick. Make ZIP (with password), 7z (with password) or TAR.GZ. |
+| **Easy code editor** | Colours, line numbers, undo and redo, find and replace. Mistakes are found as you type, in plain words, with a one-tap **Fix it** ("servce" → "service"). Device suggestions from your home. Ready pieces (automation, trigger, condition, action, script). Typing helpers for tablets. Saving is checked first and a copy is kept before every save, with compare and take-back from older copies. |
+| **Viewers** | Pictures with **crop and resize** (save as a copy or replace the original, which goes to the bin), SVG with code view, sound with waveform and **play on a speaker**, video, PDF with find, and drawings (DXF with layers and measuring; DWG shows its saved preview). |
+| **Search** | By name and by words inside files, with quick filters: pictures, drawings, documents, big files, this week. |
+| **Storage map** | What fills each drive, the biggest files, and copies of the same file. |
+| **Two panes** | On tablets and computers: two folders side by side, or a folder and a server. Drag across to copy (hold Shift to move). |
+| **Network** | FTP, FTPS and SFTP servers. Windows and NAS shares added in Home Assistant's own *Network storage* show up here too. |
+| **Share links** | Send one file to someone for 1 hour, 1 day or 7 days, with an optional 4-number PIN, and a notification when it is downloaded. Off until an admin switches it on. |
+| **Your way** | Light, dark or system look. English and Arabic (right to left). Full screen. Roost icons. |
+
+<p align="center">
+  <img src="docs/screenshots/tablet-zip.png" width="420" alt="Looking inside a ZIP on a tablet">
+  <img src="docs/screenshots/tablet-two-panes.png" width="420" alt="Two panes side by side">
+</p>
+<p align="center">
+  <img src="docs/screenshots/tablet-editor.png" width="420" alt="The code editor on a tablet">
+  <img src="docs/screenshots/tablet-settings.png" width="420" alt="Settings">
+</p>
+
+## Safe by design
+
+- **Only through Home Assistant.** As an App it answers only Home Assistant's own sign-in proxy, so it is never open on your network.
+- **Each person gets their own access.** Admins have everything. Others get nothing until an admin chooses, per place: look only, look and upload, or everything.
+- **Locked folders stay locked.** Nothing outside the folders you allow can be reached, not with `..` tricks and not through links.
+- **Protected files.** `secrets.yaml`, keys and certificates open only for admins who confirm their Home Assistant password, for 10 minutes. They are never searched inside, never put in shared ZIPs, and never sent to a server unless opened just then.
+- **Archives can't hurt you.** Entries that try to write outside the folder are skipped, links are never unpacked, and an archive that unpacks to far more than it claims is stopped.
+- **Nothing runs from your files.** HTML and scripts open as plain text; SVG pictures are sandboxed.
+- **Passwords for servers** are stored encrypted with a key only the App holds. SFTP servers are remembered by their key, and a changed key is refused.
+- **Everything is noted** in an activity log that admins can read.
+- **Nothing loads from the internet.** Fonts and icons are built in.
+
+## Install
+
+### Home Assistant OS or Supervised (also inside a VM)
+
+[![Add this repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FHRadhi4%2FRoost-File-Manager)
+
+Or by hand: open **Settings › Apps**, open the store, then **⋮ › Repositories**, add `https://github.com/HRadhi4/Roost-File-Manager` and close.
+
+Then find **Roost File Manager**, press **Install**, then **Start**, and switch on **Show in sidebar**.
+
+Open **Files** in the sidebar. Admins can choose who may use it in **Settings › Who can use it**.
+
+### Home Assistant in Docker (no Apps section)
+
+Run the same program next to it and sign in with your Home Assistant account. See [`docker/compose.yaml`](docker/compose.yaml) and set `RFM_HA_URL`, `RFM_PUBLIC_URL` and the folders in `RFM_ROOTS`.
+
+## Help
+
+Full help is in [the App's documentation](roost_file_manager/DOCS.md). Problems and ideas: [open an issue](https://github.com/HRadhi4/Roost-File-Manager/issues).
+
+Part of the Roost family: [Roost Cards](https://github.com/HRadhi4/Roost-card) · [Roost Builder](https://github.com/HRadhi4/Roost-Builder) · [Athom Hub](https://github.com/HRadhi4/Athom-Hub).
+
+Support the work on [Patreon](https://www.patreon.com/c/HRadhi4).
+
+## Licence
+
+MIT. Fonts: Inter, Space Grotesk, JetBrains Mono and IBM Plex Sans Arabic, under the SIL Open Font License.

@@ -1,0 +1,105 @@
+//! Little helpers used everywhere.
+use rand::RngCore;
+use std::path::{Path, PathBuf};
+
+pub fn random_id(bytes: usize) -> String {
+    use base64::Engine;
+    let mut b = vec![0u8; bytes];
+    rand::rngs::OsRng.fill_bytes(&mut b);
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
+}
+
+pub fn now() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+pub fn mtime(m: &std::fs::Metadata) -> i64 {
+    m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+pub fn ext(name: &str) -> String {
+    let lower = name.to_lowercase();
+    for multi in ["tar.gz", "tar.bz2", "tar.xz", "tar.zst"] {
+        if lower.ends_with(&format!(".{multi}")) {
+            return multi.into();
+        }
+    }
+    Path::new(&lower).extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default()
+}
+
+/// What kind of file this is, for its icon and which viewer opens it.
+pub fn kind_of(name: &str, is_dir: bool) -> &'static str {
+    if is_dir {
+        return "folder";
+    }
+    match ext(name).as_str() {
+        "jpg" | "jpeg" | "png" | "gif" | "webp" | "bmp" | "tif" | "tiff" | "avif" | "heic" | "ico" => "image",
+        "svg" => "svg",
+        "mp4" | "m4v" | "mov" | "mkv" | "webm" | "avi" | "mpg" | "mpeg" | "3gp" => "video",
+        "mp3" | "wav" | "ogg" | "oga" | "flac" | "m4a" | "aac" | "opus" | "wma" => "sound",
+        "zip" | "rar" | "7z" | "tar" | "gz" | "tgz" | "tar.gz" | "bz2" | "tar.bz2" | "xz" | "tar.xz" | "zst" | "tar.zst" => "zip",
+        "pdf" => "pdf",
+        "dwg" | "dxf" | "dwf" => "drawing",
+        "yaml" | "yml" | "json" | "js" | "mjs" | "ts" | "py" | "sh" | "bash" | "conf" | "cfg" | "ini" | "toml" | "xml" | "html"
+        | "htm" | "css" | "scss" | "jinja" | "j2" | "sql" | "rs" | "go" | "c" | "h" | "cpp" | "java" | "kt" | "lua" | "php"
+        | "rb" | "dockerfile" | "env" | "properties" => "code",
+        _ => "file",
+    }
+}
+
+/// Files that open in the text editor.
+pub fn is_text(name: &str) -> bool {
+    let k = kind_of(name, false);
+    if k == "code" || k == "svg" {
+        return true;
+    }
+    matches!(
+        ext(name).as_str(),
+        "txt" | "md" | "markdown" | "csv" | "tsv" | "log" | "rst" | "gitignore" | "service" | "rules" | "list" | "srt" | "vtt" | "nfo" | ""
+    )
+}
+
+/// "Report.pdf" → "Report (2).pdf" until the name is free.
+pub fn free_name(dir: &Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if std::fs::symlink_metadata(&first).is_err() {
+        return first;
+    }
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    };
+    for n in 2..10_000 {
+        let p = dir.join(format!("{stem} ({n}){ext}"));
+        if std::fs::symlink_metadata(&p).is_err() {
+            return p;
+        }
+    }
+    dir.join(format!("{stem} ({}){ext}", random_id(4)))
+}
+
+/// Free and total space of the drive holding a path.
+pub fn disk_space(p: &Path) -> (u64, u64) {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(c) = CString::new(p.as_os_str().as_bytes()) else { return (0, 0) };
+    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(c.as_ptr(), &mut s) } != 0 {
+        return (0, 0);
+    }
+    let bs = s.f_frsize as u64;
+    (s.f_bavail as u64 * bs, s.f_blocks as u64 * bs)
+}
+
+/// Size of a file, or of everything inside a folder (links are not followed).
+pub fn tree_size(p: &Path) -> (u64, u64) {
+    let mut bytes = 0;
+    let mut files = 0;
+    for e in walkdir::WalkDir::new(p).follow_links(false).into_iter().flatten() {
+        if e.file_type().is_file() {
+            bytes += e.metadata().map(|m| m.len()).unwrap_or(0);
+            files += 1;
+        }
+    }
+    (bytes, files)
+}

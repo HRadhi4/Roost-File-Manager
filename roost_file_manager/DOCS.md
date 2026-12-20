@@ -1,0 +1,66 @@
+# Roost File Manager
+
+A friendly, safe file manager for Home Assistant.
+
+## Getting started
+
+After installing, press **Start** and switch on **Show in sidebar**. Open **Files** from the sidebar.
+
+- **Admins** can do everything.
+- **Other people** see nothing until an admin gives them access in **Settings › Who can use it**. For each place choose *Look only*, *Look and upload* or *Everything*. Config can at most be *Look only* for people who aren't admins.
+
+## Places
+
+| Place | What it is |
+|---|---|
+| Config | Your Home Assistant configuration (`/config`). |
+| Media | Pictures, videos and sounds. Sounds here can be played on your speakers. |
+| Share | Folders shared with other Apps. |
+| Backups | Home Assistant backups. |
+| App settings | Settings folders of other Apps. |
+| SSL | Certificates, look only and protected. |
+
+An admin can switch any place off in **Settings › Folders it can reach**.
+
+### NAS and Windows shared folders
+
+Add them in Home Assistant itself: **Settings › System › Storage › Add network storage**. They then appear inside Media or Share and on the **Network** tab.
+
+### FTP, FTPS and SFTP
+
+Admins can add servers on the **Network** tab. Prefer SFTP or FTPS; plain FTP sends passwords readable. On tablets, use **Two panes** and drag between Home Assistant and the server.
+
+## Protected files
+
+`secrets.yaml`, keys (`.key`, `.pem`, `.p12`), Home Assistant's sign-in files and everything in SSL are protected. Only admins can open them, after typing their Home Assistant password (and code, if two-step sign-in is on). They stay open for 10 minutes, and each opening is written in the activity log.
+
+## Share links
+
+Off until an admin switches them on in **Settings › Share links**. Links are served on port **8100**. To use them, set a port for `8100/tcp` in this App's **Configuration › Network**, and put the address people outside will use (for example through your router or a secure tunnel) in **Outside address for links**. Switching share links off stops every link at once.
+
+## Uploads
+
+Uploads go in 8 MB pieces. If the connection drops, they carry on from where they stopped. If a file with the same name is already there, you are asked once: keep both, replace (the old one goes to the bin) or skip.
+
+## The code editor
+
+- Mistakes are found as you type. **Fix it** applies the suggested fix.
+- Saving is checked first. If there are mistakes, nothing is changed (unless you choose *Save anyway*).
+- A copy is kept before every save (the last 30). **Older versions › Compare** shows what changed and lets you take parts back.
+- If the file changed somewhere else after you opened it, you are asked before anything is overwritten.
+
+## Keyboard
+
+| Keys | Does |
+|---|---|
+| Ctrl+C / Ctrl+X / Ctrl+V | Copy, cut, paste |
+| Ctrl+A | Choose everything |
+| Delete | Move to the bin |
+| F2 | Rename |
+| Esc | Stop choosing |
+| Backspace | Up one folder |
+| Ctrl+S (editor) | Save |
+
+## Privacy
+
+Everything stays in your home. Nothing is loaded from the internet, and nothing is sent anywhere unless you connect a server or make a share link.

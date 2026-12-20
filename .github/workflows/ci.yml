@@ -1,0 +1,41 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build the screens
+        working-directory: web
+        run: npm ci --no-audit --no-fund && node build.mjs && npm test
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - name: Tests
+        working-directory: server
+        run: cargo test --locked
+      - name: Release build
+        working-directory: server
+        run: cargo build --release --locked
+
+  app-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Same version everywhere
+        run: |
+          app=$(grep -E '^version:' roost_file_manager/config.yaml | tr -d '"' | awk '{print $2}')
+          cargo=$(grep -m1 -E '^version = ' server/Cargo.toml | cut -d'"' -f2)
+          echo "app $app, server $cargo"
+          test "$app" = "$cargo"

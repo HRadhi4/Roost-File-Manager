@@ -1,0 +1,40 @@
+name: Roost File Manager
+version: "0.1.0"
+slug: roost_file_manager
+description: A friendly, safe file manager for Home Assistant. Upload, search, open archives, edit code and connect servers.
+url: https://github.com/HRadhi4/Roost-File-Manager
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+ingress_stream: true
+panel_icon: mdi:folder-multiple-outline
+panel_title: Files
+panel_admin: false
+homeassistant_api: true
+map:
+  - type: homeassistant_config
+    read_only: false
+  - type: media
+    read_only: false
+  - type: share
+    read_only: false
+  - type: backup
+    read_only: false
+  - type: addon_configs
+    read_only: false
+  - type: ssl
+    read_only: true
+ports:
+  8100/tcp: null
+ports_description:
+  8100/tcp: Share links (leave empty unless you switch share links on)
+backup_exclude:
+  - uploads/*
+  - thumbs/*
+  - tmp/*
+image: ghcr.io/hradhi4/{arch}-roost-file-manager

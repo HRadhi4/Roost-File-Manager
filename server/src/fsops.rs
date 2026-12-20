@@ -1,0 +1,620 @@
+//! Everyday file work: look around, make, rename, delete, copy, move, download.
+use crate::app::{check_name, App, Resolved, User};
+use crate::error::{ApiError, ApiResult};
+use crate::jobs::Job;
+use crate::settings::{Level, Prefs, Recent};
+use crate::util;
+use axum::extract::{Query, State};
+use axum::http::HeaderMap;
+use axum::response::Response;
+use axum::Json;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+#[derive(Deserialize)]
+pub struct PathQ {
+    pub path: String,
+    #[serde(default)]
+    pub hidden: bool,
+}
+
+#[derive(Serialize)]
+pub struct Entry {
+    pub name: String,
+    pub path: String,
+    pub kind: &'static str,
+    pub dir: bool,
+    pub size: u64,
+    pub items: Option<u64>,
+    pub modified: i64,
+    pub protected: bool,
+    pub link: bool,
+    pub editable: bool,
+}
+
+pub fn entry(app: &App, r: &Resolved, meta: &std::fs::Metadata, link: bool) -> Entry {
+    let name = r.name();
+    let dir = meta.is_dir();
+    let protected = app.is_protected(r);
+    let items = if dir { std::fs::read_dir(&r.full).ok().map(|d| d.take(100_000).count() as u64) } else { None };
+    Entry {
+        kind: if protected && !dir { "lock" } else { util::kind_of(&name, dir) },
+        editable: !dir && util::is_text(&name) && meta.len() <= 5_000_000,
+        path: r.vpath(),
+        size: if dir { 0 } else { meta.len() },
+        modified: util::mtime(meta),
+        name,
+        dir,
+        items,
+        protected,
+        link,
+    }
+}
+
+pub async fn me(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    let roots: Vec<Value> = app
+        .cfg
+        .roots
+        .iter()
+        .filter(|r| app.level(&user, &r.id) >= Level::View)
+        .map(|r| {
+            let (free, total) = util::disk_space(&r.path);
+            json!({"id": r.id, "label": r.label, "level": app.level(&user, &r.id), "free": free, "total": total, "writable": r.writable})
+        })
+        .collect();
+    let prefs = app.prefs.read(|p| p.get(&user.id).cloned().unwrap_or_default());
+    let s = app.settings.get();
+    Ok(Json(json!({
+        "user": user,
+        "roots": roots,
+        "prefs": prefs,
+        "mode": if app.cfg.mode == crate::config::Mode::App { "app" } else { "standalone" },
+        "version": env!("CARGO_PKG_VERSION"),
+        "bin_days": s.bin_days,
+        "bin_enabled": s.bin_enabled,
+        "ask_replace": s.ask_replace,
+        "share_links": s.share_links,
+    })))
+}
+
+pub async fn list(State(app): State<Arc<App>>, user: User, Query(q): Query<PathQ>) -> ApiResult<Json<Value>> {
+    let r = app.check(&user, &q.path, Level::View)?;
+    let app2 = app.clone();
+    let (entries, parent_meta) = tokio::task::spawn_blocking(move || -> ApiResult<(Vec<Entry>, std::fs::Metadata)> {
+        let pm = std::fs::metadata(&r.full)?;
+        if !pm.is_dir() {
+            return Err(ApiError::bad("That is a file, not a folder."));
+        }
+        let mut out = Vec::new();
+        for e in std::fs::read_dir(&r.full)? {
+            let Ok(e) = e else { continue };
+            let name = e.file_name().to_string_lossy().to_string();
+            if !q.hidden && name.starts_with('.') {
+                continue;
+            }
+            if check_name(&name).is_err() {
+                continue;
+            }
+            let child = format!("{}/{}", r.vpath(), name);
+            let Ok(cr) = app2.resolve(&child) else { continue }; // links leading outside are not shown
+            let lm = std::fs::symlink_metadata(&cr.full);
+            let link = lm.as_ref().map(|m| m.file_type().is_symlink()).unwrap_or(false);
+            let Ok(m) = std::fs::metadata(&cr.full) else { continue };
+            out.push(entry(&app2, &cr, &m, link));
+        }
+        Ok((out, pm))
+    })
+    .await
+    .map_err(|_| ApiError::internal("Listing stopped."))??;
+    let _ = parent_meta;
+    let r = app.resolve(&q.path)?;
+    let (free, total) = util::disk_space(&r.full);
+    Ok(Json(json!({
+        "path": r.vpath(),
+        "name": r.name(),
+        "root": r.root.id,
+        "level": app.level(&user, &r.root.id),
+        "free": free, "total": total,
+        "entries": entries,
+    })))
+}
+
+pub async fn stat(State(app): State<Arc<App>>, user: User, Query(q): Query<PathQ>) -> ApiResult<Json<Value>> {
+    let r = app.check(&user, &q.path, Level::View)?;
+    let m = std::fs::metadata(&r.full)?;
+    let mut e = serde_json::to_value(entry(&app, &r, &m, false)).unwrap();
+    if m.is_dir() {
+        let full = r.full.clone();
+        let (bytes, files) = tokio::task::spawn_blocking(move || util::tree_size(&full)).await.unwrap_or((0, 0));
+        e["size"] = bytes.into();
+        e["files"] = files.into();
+    }
+    e["unlocked"] = app.is_unlocked(&user, &r.vpath()).into();
+    Ok(Json(e))
+}
+
+#[derive(Deserialize)]
+pub struct NameQ {
+    path: String,
+    name: String,
+}
+
+pub async fn mkdir(State(app): State<Arc<App>>, user: User, Json(q): Json<NameQ>) -> ApiResult<Json<Value>> {
+    check_name(&q.name)?;
+    let r = app.check(&user, &format!("{}/{}", q.path, q.name), Level::Upload)?;
+    std::fs::create_dir(&r.full)?;
+    app.log(&user, "new folder", &r.vpath(), "");
+    Ok(Json(json!({"path": r.vpath()})))
+}
+
+pub async fn newfile(State(app): State<Arc<App>>, user: User, Json(q): Json<NameQ>) -> ApiResult<Json<Value>> {
+    check_name(&q.name)?;
+    let r = app.check(&user, &format!("{}/{}", q.path, q.name), Level::Upload)?;
+    std::fs::OpenOptions::new().write(true).create_new(true).open(&r.full)?;
+    app.log(&user, "new file", &r.vpath(), "");
+    Ok(Json(json!({"path": r.vpath()})))
+}
+
+pub async fn rename(State(app): State<Arc<App>>, user: User, Json(q): Json<NameQ>) -> ApiResult<Json<Value>> {
+    check_name(&q.name)?;
+    let r = app.check(&user, &q.path, Level::Edit)?;
+    if r.rel.is_empty() {
+        return Err(ApiError::bad("A main place can't be renamed."));
+    }
+    app.require_open(&user, &r)?;
+    let parent = r.parent_vpath().unwrap();
+    let to = app.check(&user, &format!("{parent}/{}", q.name), Level::Edit)?;
+    if to.full != r.full && std::fs::symlink_metadata(&to.full).is_ok() && !q.name.eq_ignore_ascii_case(&r.name()) {
+        return Err(ApiError::conflict("Something with that name is already there."));
+    }
+    std::fs::rename(&r.full, &to.full)?;
+    app.log(&user, "rename", &r.vpath(), &q.name);
+    Ok(Json(json!({"path": to.vpath()})))
+}
+
+#[derive(Deserialize)]
+pub struct RenameMany {
+    paths: Vec<String>,
+    /// "date_number", "add", "replace", "case"
+    mode: String,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    at_end: bool,
+    #[serde(default)]
+    find: String,
+    #[serde(default)]
+    replace: String,
+    #[serde(default = "one")]
+    start: u32,
+    #[serde(default)]
+    case: String,
+    #[serde(default)]
+    dry_run: bool,
+}
+fn one() -> u32 { 1 }
+
+fn split_ext(name: &str) -> (&str, &str) {
+    match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    }
+}
+
+pub async fn rename_many(State(app): State<Arc<App>>, user: User, Json(q): Json<RenameMany>) -> ApiResult<Json<Value>> {
+    if q.paths.is_empty() || q.paths.len() > 5000 {
+        return Err(ApiError::bad("Choose between 1 and 5000 files."));
+    }
+    let width = (q.start as usize + q.paths.len()).to_string().len().max(2);
+    let mut plan = Vec::new();
+    for (i, p) in q.paths.iter().enumerate() {
+        let r = app.check(&user, p, Level::Edit)?;
+        app.require_open(&user, &r)?;
+        let old = r.name();
+        let (stem, ext) = split_ext(&old);
+        let new = match q.mode.as_str() {
+            "date_number" => {
+                let m = std::fs::metadata(&r.full)?;
+                let d = chrono::DateTime::from_timestamp(util::mtime(&m), 0).unwrap_or_default().format("%Y-%m-%d");
+                format!("{}{}_{:0width$}{}", q.text, d, q.start as usize + i, ext.to_lowercase(), width = width)
+            }
+            "number" => format!("{}{:0width$}{}", q.text, q.start as usize + i, ext.to_lowercase(), width = width),
+            "add" if q.at_end => format!("{stem}{}{ext}", q.text),
+            "add" => format!("{}{old}", q.text),
+            "replace" if !q.find.is_empty() => format!("{}{ext}", stem.replace(&q.find, &q.replace)),
+            "case" => match q.case.as_str() {
+                "upper" => format!("{}{ext}", stem.to_uppercase()),
+                "lower" => format!("{}{ext}", stem.to_lowercase()),
+                _ => format!(
+                    "{}{ext}",
+                    stem.split(' ')
+                        .map(|w| {
+                            let mut c = w.chars();
+                            c.next().map(|f| f.to_uppercase().collect::<String>() + &c.as_str().to_lowercase()).unwrap_or_default()
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                ),
+            },
+            _ => old.clone(),
+        };
+        check_name(&new)?;
+        plan.push((r, old, new));
+    }
+    // Two files may not end up with the same name.
+    let mut seen = std::collections::HashSet::new();
+    let mut preview = Vec::new();
+    for (r, old, new) in &plan {
+        let key = format!("{}/{}", r.parent_vpath().unwrap_or_default(), new.to_lowercase());
+        let clash = !seen.insert(key) || (new != old && std::fs::symlink_metadata(r.full.with_file_name(new)).is_ok() && !new.eq_ignore_ascii_case(old));
+        preview.push(json!({"path": r.vpath(), "old": old, "new": new, "clash": clash}));
+    }
+    if q.dry_run {
+        return Ok(Json(json!({ "preview": preview })));
+    }
+    if preview.iter().any(|p| p["clash"] == true) {
+        return Err(ApiError::conflict("Some new names are already taken. Change the pattern and try again.").with(json!(preview)));
+    }
+    // Rename through temporary names so swaps never collide.
+    let mut undo = Vec::new();
+    let tmp: Vec<PathBuf> = plan.iter().map(|(r, _, _)| r.full.with_file_name(format!(".rfm-rename-{}", util::random_id(6)))).collect();
+    for ((r, _, _), t) in plan.iter().zip(&tmp) {
+        std::fs::rename(&r.full, t)?;
+    }
+    for ((r, old, new), t) in plan.iter().zip(&tmp) {
+        let dst = r.full.with_file_name(new);
+        std::fs::rename(t, &dst)?;
+        undo.push(json!({"path": format!("{}/{}", r.parent_vpath().unwrap_or_default(), new), "name": old}));
+    }
+    app.log(&user, "rename many", &q.paths[0], &format!("{} files", plan.len()));
+    Ok(Json(json!({ "preview": preview, "undo": undo })))
+}
+
+#[derive(Deserialize)]
+pub struct Paths {
+    paths: Vec<String>,
+}
+
+pub async fn delete(State(app): State<Arc<App>>, user: User, Json(q): Json<Paths>) -> ApiResult<Json<Value>> {
+    let mut done = 0;
+    for p in &q.paths {
+        let r = app.check(&user, p, Level::Edit)?;
+        if r.rel.is_empty() {
+            return Err(ApiError::bad("A main place can't be deleted."));
+        }
+        app.require_open(&user, &r)?;
+        crate::bin::trash(&app, &user, &r)?;
+        app.log(&user, "delete", &r.vpath(), "");
+        done += 1;
+    }
+    Ok(Json(json!({"deleted": done, "bin": app.settings.read(|s| s.bin_enabled)})))
+}
+
+#[derive(Deserialize)]
+pub struct Transfer {
+    /// "copy" or "move"
+    op: String,
+    sources: Vec<String>,
+    dest: String,
+    /// "keep_both", "replace" or "skip"
+    #[serde(default = "keep_both")]
+    conflict: String,
+}
+fn keep_both() -> String { "keep_both".into() }
+
+pub async fn conflicts(State(app): State<Arc<App>>, user: User, Json(q): Json<Transfer>) -> ApiResult<Json<Value>> {
+    let dest = app.check(&user, &q.dest, Level::View)?;
+    let mut names = Vec::new();
+    for s in &q.sources {
+        let r = app.check(&user, s, Level::View)?;
+        if std::fs::symlink_metadata(dest.full.join(r.name())).is_ok() {
+            names.push(r.name());
+        }
+    }
+    Ok(Json(json!({ "names": names })))
+}
+
+pub async fn transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<Transfer>) -> ApiResult<Json<Value>> {
+    let moving = q.op == "move";
+    let need_dest = if q.conflict == "replace" { Level::Edit } else { Level::Upload };
+    let dest = app.check(&user, &q.dest, need_dest)?;
+    if !std::fs::metadata(&dest.full).map(|m| m.is_dir()).unwrap_or(false) {
+        return Err(ApiError::bad("Choose a folder to put them in."));
+    }
+    let mut srcs = Vec::new();
+    for s in &q.sources {
+        let r = app.check(&user, s, if moving { Level::Edit } else { Level::View })?;
+        if r.rel.is_empty() {
+            return Err(ApiError::bad("A main place can't be copied or moved as a whole. Open it and choose what's inside."));
+        }
+        app.require_open(&user, &r)?;
+        if dest.full.starts_with(&r.full) {
+            return Err(ApiError::bad("A folder can't go inside itself."));
+        }
+        srcs.push(r);
+    }
+    let title = format!("{} {} {} to {}", if moving { "Moving" } else { "Copying" }, srcs.len(), if srcs.len() == 1 { "item" } else { "items" }, dest.name());
+    let admin = user.admin;
+    let app2 = app.clone();
+    let conflict = q.conflict.clone();
+    let job = app.jobs.start(&q.op, &user.id, &title, move |job| {
+        for s in &srcs {
+            job.add_total(util::tree_size(&s.full).0.max(1));
+        }
+        for s in &srcs {
+            let name = s.name();
+            let target = dest.full.join(&name);
+            let target = if std::fs::symlink_metadata(&target).is_ok() {
+                match conflict.as_str() {
+                    "skip" => continue,
+                    "replace" => {
+                        if target == s.full {
+                            continue;
+                        }
+                        let tr = app2.resolve(&format!("{}/{}", dest.vpath(), name))?;
+                        let u = User { id: "system".into(), name: "replace".into(), admin: true, token: None, username: None };
+                        crate::bin::trash(&app2, &u, &tr)?;
+                        target
+                    }
+                    _ => util::free_name(&dest.full, &name),
+                }
+            } else {
+                target
+            };
+            if moving {
+                job.set_current(&name);
+                match std::fs::rename(&s.full, &target) {
+                    Ok(()) => job.add_done(util::tree_size(&target).0.max(1)),
+                    Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
+                        copy_with_progress(&app2, job, &s.full, &target, &s.vpath(), admin)?;
+                        let m = std::fs::symlink_metadata(&s.full)?;
+                        if m.is_dir() { std::fs::remove_dir_all(&s.full)? } else { std::fs::remove_file(&s.full)? }
+                    }
+                    Err(e) => return Err(e.into()),
+                }
+            } else {
+                copy_with_progress(&app2, job, &s.full, &target, &s.vpath(), admin)?;
+            }
+        }
+        Ok(None)
+    });
+    app.log(&user, &q.op, &q.sources.join(", "), &q.dest);
+    Ok(Json(json!({ "job": job.id })))
+}
+
+/// Copy a tree, reporting bytes. Links are copied as links. Protected files go along only for admins.
+pub fn copy_with_progress(app: &App, job: &Job, src: &Path, dst: &Path, vsrc: &str, admin: bool) -> anyhow::Result<()> {
+    use std::io::{Read, Write};
+    let m = std::fs::symlink_metadata(src)?;
+    if m.file_type().is_symlink() {
+        std::os::unix::fs::symlink(std::fs::read_link(src)?, dst)?;
+        return Ok(());
+    }
+    if m.is_dir() {
+        std::fs::create_dir_all(dst)?;
+        for e in std::fs::read_dir(src)? {
+            let e = e?;
+            let n = e.file_name().to_string_lossy().to_string();
+            copy_with_progress(app, job, &e.path(), &dst.join(&n), &format!("{vsrc}/{n}"), admin)?;
+        }
+        return Ok(());
+    }
+    if !admin && app.path_is_protected(vsrc) {
+        return Ok(());
+    }
+    job.set_current(&src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+    let mut r = std::fs::File::open(src)?;
+    let tmp = dst.with_file_name(format!(".rfm-part-{}", util::random_id(6)));
+    let result = (|| -> anyhow::Result<()> {
+        let mut w = std::fs::File::create(&tmp)?;
+        let mut buf = vec![0u8; 1 << 20];
+        loop {
+            job.checkpoint()?;
+            let n = r.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            w.write_all(&buf[..n])?;
+            job.add_done(n as u64);
+        }
+        w.sync_all()?;
+        let _ = std::fs::set_permissions(&tmp, m.permissions());
+        let _ = filetime::set_file_mtime(&tmp, filetime::FileTime::from_last_modification_time(&m));
+        std::fs::rename(&tmp, dst)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
+}
+
+pub async fn download(State(app): State<Arc<App>>, user: User, Query(q): Query<PathQ>, h: HeaderMap) -> ApiResult<Response> {
+    let r = app.check(&user, &q.path, Level::View)?;
+    app.require_open(&user, &r)?;
+    let m = std::fs::metadata(&r.full)?;
+    if m.is_file() {
+        app.log(&user, "download", &r.vpath(), "");
+        return crate::serve::file(&r.full, &r.name(), true, &h).await;
+    }
+    // A folder comes as a ZIP; protected files inside are left out.
+    let tmp = app.data("tmp").join(format!("{}.zip", util::random_id(8)));
+    std::fs::create_dir_all(tmp.parent().unwrap())?;
+    let (app2, r2, tmp2, uid) = (app.clone(), r.clone(), tmp.clone(), user.id.clone());
+    tokio::task::spawn_blocking(move || crate::archive::zip_tree(&app2, &r2, &tmp2, None, &|v| !app2.path_is_protected(v) || app2.is_unlocked(&User { id: uid.clone(), name: String::new(), admin: true, token: None, username: None }, v)))
+        .await
+        .map_err(|_| ApiError::internal("Zipping stopped."))??;
+    app.log(&user, "download", &r.vpath(), "as zip");
+    let res = crate::serve::file(&tmp, &format!("{}.zip", r.name()), true, &h).await;
+    let _ = std::fs::remove_file(&tmp); // the open file keeps streaming
+    res
+}
+
+pub async fn raw(State(app): State<Arc<App>>, user: User, Query(q): Query<PathQ>, h: HeaderMap) -> ApiResult<Response> {
+    let r = app.check(&user, &q.path, Level::View)?;
+    app.require_open(&user, &r)?;
+    if !std::fs::metadata(&r.full)?.is_file() {
+        return Err(ApiError::bad("That is a folder."));
+    }
+    crate::serve::file(&r.full, &r.name(), false, &h).await
+}
+
+#[derive(Deserialize)]
+pub struct ThumbQ {
+    path: String,
+    #[serde(default = "s256")]
+    s: u32,
+}
+fn s256() -> u32 { 256 }
+
+pub async fn thumb(State(app): State<Arc<App>>, user: User, Query(q): Query<ThumbQ>, h: HeaderMap) -> ApiResult<Response> {
+    let r = app.check(&user, &q.path, Level::View)?;
+    app.require_open(&user, &r)?;
+    let m = std::fs::metadata(&r.full)?;
+    let size = q.s.clamp(64, 1024);
+    let key = blake3::hash(format!("{}|{}|{}|{}", r.full.display(), util::mtime(&m), m.len(), size).as_bytes()).to_hex().to_string();
+    let out = app.data("thumbs").join(&key[..2]).join(format!("{key}.jpg"));
+    if !out.exists() {
+        if m.len() > 80_000_000 {
+            return Err(ApiError::bad("Too big for a preview."));
+        }
+        let (src, dst) = (r.full.clone(), out.clone());
+        tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
+            let img = crate::imgedit::open_oriented(&src)?;
+            let t = img.thumbnail(size, size).to_rgb8();
+            std::fs::create_dir_all(dst.parent().unwrap())?;
+            t.save_with_format(&dst, image::ImageFormat::Jpeg)?;
+            Ok(())
+        })
+        .await
+        .map_err(|_| ApiError::internal("Preview stopped."))?
+        .map_err(|_| ApiError::bad("No preview for this file."))?;
+    }
+    let mut res = crate::serve::file(&out, "thumb.jpg", false, &h).await?;
+    res.headers_mut().insert(axum::http::header::CACHE_CONTROL, "private, max-age=86400".parse().unwrap());
+    Ok(res)
+}
+
+// ---------- protected files ----------
+
+#[derive(Deserialize)]
+pub struct UnlockQ {
+    path: String,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    code: String,
+}
+
+pub async fn unlock(State(app): State<Arc<App>>, user: User, Json(q): Json<UnlockQ>) -> ApiResult<Json<Value>> {
+    let r = app.check(&user, &q.path, Level::View)?;
+    if !user.admin {
+        return Err(ApiError::forbidden("Only an admin can open protected files."));
+    }
+    {
+        let mut f = app.pw_fails.lock().unwrap();
+        let v = f.entry(user.id.clone()).or_default();
+        v.retain(|t| t.elapsed() < std::time::Duration::from_secs(600));
+        if v.len() >= 5 {
+            return Err(ApiError::new(axum::http::StatusCode::TOO_MANY_REQUESTS, "Too many tries. Wait ten minutes and try again."));
+        }
+    }
+    let ok = if !q.code.is_empty() {
+        let flow = app.pending_codes.lock().unwrap().remove(&user.id);
+        match flow {
+            Some((flow_id, vpath, at)) if vpath == r.vpath() && at.elapsed().as_secs() < 300 => app.ha.check_code(&flow_id, &q.code).await.unwrap_or(false),
+            _ => false,
+        }
+    } else {
+        let username = match user.username.clone() {
+            Some(u) => u,
+            None => app.ha.users(user.token.as_deref()).await.ok().and_then(|l| l.into_iter().find(|u| u.id == user.id)).and_then(|u| u.username).ok_or_else(|| ApiError::bad("Your account has no password sign-in."))?,
+        };
+        match app.ha.check_password(&username, &q.password).await {
+            Ok(crate::ha::PasswordCheck::Ok) => true,
+            Ok(crate::ha::PasswordCheck::NeedsCode { flow_id }) => {
+                app.pending_codes.lock().unwrap().insert(user.id.clone(), (flow_id, r.vpath(), std::time::Instant::now()));
+                return Ok(Json(json!({"needs_code": true})));
+            }
+            Ok(crate::ha::PasswordCheck::Wrong) => false,
+            Err(e) => {
+                tracing::warn!("password check failed: {e:#}");
+                return Err(ApiError::internal("Couldn't reach Home Assistant to check the password."));
+            }
+        }
+    };
+    if !ok {
+        app.pw_fails.lock().unwrap().entry(user.id.clone()).or_default().push(std::time::Instant::now());
+        app.log(&user, "unlock refused", &r.vpath(), "");
+        return Err(ApiError::forbidden("That password didn't match."));
+    }
+    app.unlock(&user, &r.vpath());
+    app.log(&user, "unlock", &r.vpath(), "10 minutes");
+    Ok(Json(json!({"unlocked": true, "minutes": 10})))
+}
+
+// ---------- personal preferences ----------
+
+pub async fn get_prefs(State(app): State<Arc<App>>, user: User) -> Json<Prefs> {
+    Json(app.prefs.read(|p| p.get(&user.id).cloned().unwrap_or_default()))
+}
+
+pub async fn set_prefs(State(app): State<Arc<App>>, user: User, Json(mut p): Json<Prefs>) -> ApiResult<Json<Prefs>> {
+    if !["system", "light", "dark"].contains(&p.theme.as_str()) {
+        p.theme = "system".into();
+    }
+    if !["en", "ar", "es", "ru", "zh"].contains(&p.lang.as_str()) {
+        p.lang = "en".into();
+    }
+    p.favourites.truncate(50);
+    p.recent.truncate(50);
+    let saved = p.clone();
+    app.prefs.update(|all| {
+        all.insert(user.id.clone(), p);
+    })?;
+    Ok(Json(saved))
+}
+
+#[derive(Deserialize)]
+pub struct RecentQ {
+    path: String,
+    what: String,
+}
+
+pub async fn add_recent(State(app): State<Arc<App>>, user: User, Json(q): Json<RecentQ>) -> ApiResult<Json<Value>> {
+    app.check(&user, &q.path, Level::View)?;
+    app.prefs.update(|all| {
+        let p = all.entry(user.id.clone()).or_default();
+        p.recent.retain(|r| r.path != q.path);
+        p.recent.insert(0, Recent { path: q.path.clone(), what: q.what.chars().take(20).collect(), at: util::now() });
+        p.recent.truncate(30);
+    })?;
+    Ok(Json(json!({"ok": true})))
+}
+
+pub async fn job_status(State(app): State<Arc<App>>, user: User, axum::extract::Path(id): axum::extract::Path<String>) -> ApiResult<Json<crate::jobs::JobView>> {
+    Ok(Json(app.jobs.get(&id, &user.id).ok_or_else(|| ApiError::not_found("That task has finished."))?.view()))
+}
+
+pub async fn job_list(State(app): State<Arc<App>>, user: User) -> Json<Vec<crate::jobs::JobView>> {
+    Json(app.jobs.list(&user.id))
+}
+
+#[derive(Deserialize)]
+pub struct JobAct {
+    action: String,
+}
+
+pub async fn job_action(State(app): State<Arc<App>>, user: User, axum::extract::Path(id): axum::extract::Path<String>, Json(q): Json<JobAct>) -> ApiResult<Json<Value>> {
+    use std::sync::atomic::Ordering;
+    let j = app.jobs.get(&id, &user.id).ok_or_else(|| ApiError::not_found("That task has finished."))?;
+    match q.action.as_str() {
+        "pause" => j.paused.store(true, Ordering::Relaxed),
+        "resume" => j.paused.store(false, Ordering::Relaxed),
+        "cancel" => j.cancelled.store(true, Ordering::Relaxed),
+        _ => return Err(ApiError::bad("Unknown action.")),
+    }
+    Ok(Json(json!({"ok": true})))
+}

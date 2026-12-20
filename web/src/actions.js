@@ -1,0 +1,354 @@
+// What you can do with files, shared by every screen.
+import { get, post, url, ApiError } from "./api.js";
+import { t } from "./i18n.js";
+import { h, icon, btn, chip, toggle, sheet, sheetTitle, toast, ask, askText, tile, bytes, when } from "./ui.js";
+import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel } from "./state.js";
+import { track } from "./jobs.js";
+import { go, savePrefs } from "./main.js";
+
+export const errMsg = (e) => t(e?.message || "Something went wrong.");
+export const fail = (e) => e?.name !== "AbortError" && toast(errMsg(e), { bad: true, ms: 7000 });
+
+/** Run something; if the file is protected, ask the admin to confirm it's them, then try again. */
+export async function guarded(fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 423 && e.details?.path) {
+      if (await unlock(e.details.path)) return guarded(fn);
+      return undefined;
+    }
+    throw e;
+  }
+}
+
+// ---------- protected files ----------
+export function unlock(path) {
+  return new Promise((res) => {
+    let done = false;
+    sheet((close) => {
+      let needCode = false;
+      const pw = h("input", { type: "password", placeholder: t("Password"), autocomplete: "current-password", "aria-label": t("Your Home Assistant password") });
+      const code = h("input", { inputmode: "numeric", placeholder: "123456", autocomplete: "one-time-code", "aria-label": t("Code") });
+      const codeField = h("label", { class: "field", style: { display: "none" } }, t("The code from your authenticator app"), code);
+      const msg = h("div");
+      const go_ = async () => {
+        msg.replaceChildren();
+        try {
+          const r = await post("unlock", needCode ? { path, code: code.value.trim() } : { path, password: pw.value });
+          if (r.needs_code) {
+            needCode = true;
+            codeField.style.display = "";
+            code.focus();
+            return;
+          }
+          done = true;
+          close();
+          res(true);
+        } catch (e) {
+          msg.replaceChildren(h("div", { class: "note bad" }, icon("warning", 18), errMsg(e)));
+        }
+      };
+      pw.addEventListener("keydown", (e) => e.key === "Enter" && go_());
+      code.addEventListener("keydown", (e) => e.key === "Enter" && go_());
+      return [
+        h("div", { class: "tile k-lock", style: { width: "72px", height: "72px", borderRadius: "22px", alignSelf: "center" } }, icon("lock", 36, 0.3)),
+        h("div", { style: { display: "flex", flexDirection: "column", gap: "6px", textAlign: "center" } },
+          h("h1", null, t("{name} is protected", { name: nameOf(path) })),
+          h("span", { class: "muted", style: { fontSize: "15px", lineHeight: "21px" } }, t("It holds passwords and keys. Confirm it is you to open it."))),
+        h("label", { class: "field" }, t("Your Home Assistant password"), pw),
+        codeField,
+        msg,
+        btn(t("Unlock for 10 minutes"), go_, "primary big", "lock-open"),
+        btn(t("Cancel"), () => close(), "big"),
+        h("div", { class: "row-flex muted", style: { fontSize: "13px", lineHeight: "18px", alignItems: "flex-start" } }, icon("history", 18),
+          t("It locks again by itself, and opening it is noted in the activity log.")),
+      ];
+    }, { onclose: () => !done && res(false) });
+  });
+}
+
+// ---------- opening ----------
+const VIEWABLE = new Set(["image", "svg", "video", "sound", "pdf", "drawing", "zip"]);
+
+export function openEntry(e) {
+  if (e.dir) return go(`files/${e.path}`);
+  post("recent", { path: e.path, what: e.editable ? "Edited" : "Opened" }).catch(() => {});
+  if (e.protected) {
+    (async () => {
+      const st = await get("stat", { path: e.path });
+      if (st.unlocked || (await unlock(e.path))) openEntry({ ...e, protected: false });
+    })().catch(fail);
+    return;
+  }
+  if (VIEWABLE.has(e.kind)) return go(`view/${e.path}`);
+  if (e.editable) return go(`edit/${e.path}`);
+  download(e.path);
+}
+
+export function download(path) {
+  guarded(async () => {
+    // Ask first so a protected file prompts for the password instead of failing silently.
+    await get("stat", { path });
+    const a = h("a", { href: url("download", { path }), download: "" });
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }).catch(fail);
+}
+
+// ---------- making and naming ----------
+export async function newFolder(dir) {
+  const name = await askText(t("New folder"), t("Name"), t("New folder"), t("Make it"));
+  if (!name) return;
+  try { await post("mkdir", { path: dir, name }); changed(); } catch (e) { fail(e); }
+}
+
+export async function newFile(dir) {
+  const name = await askText(t("New file"), t("Name"), "notes.txt", t("Make it"));
+  if (!name) return;
+  try { const r = await post("newfile", { path: dir, name }); go(`edit/${r.path}`); } catch (e) { fail(e); }
+}
+
+export async function renameOne(path) {
+  const name = await askText(t("Rename"), t("New name"), nameOf(path), t("Rename"));
+  if (!name || name === nameOf(path)) return;
+  try { await guarded(() => post("rename", { path, name })); changed(); } catch (e) { fail(e); }
+}
+
+/** Rename many files at once (the Rename mockup). */
+export function renameMany(paths) {
+  const st = { mode: "date_number", text: "", start: 1, find: "", replace: "", case: "title", at_end: false };
+  sheet((close) => {
+    const prev = h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } });
+    const fields = h("div", { style: { display: "flex", gap: "10px" } });
+    const modes = h("div", { class: "row-flex wrap", style: { gap: "8px" } });
+    let timer;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          const r = await post("rename_many", { paths, ...st, dry_run: true });
+          prev.replaceChildren(h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("How they will look")), r.preview.length > 4 ? h("span", { class: "muted", style: { fontSize: "13px" } }, t("+{n} more", { n: r.preview.length - 4 })) : null),
+            r.preview.slice(0, 4).map((p) => h("div", { class: "job" },
+              h("span", { class: "muted", style: { fontSize: "12px", textDecoration: "line-through" } }, p.old),
+              h("span", { style: { fontSize: "14px", fontWeight: 600, color: p.clash ? "var(--bad-fg)" : "" } }, p.new, p.clash ? " · " + t("name taken") : ""))));
+        } catch (e) { prev.replaceChildren(h("div", { class: "note bad" }, errMsg(e))); }
+      }, 200);
+    };
+    const inp = (label, key, type = "text") => {
+      const i = h("input", { value: st[key], type, "aria-label": label });
+      i.addEventListener("input", () => { st[key] = type === "number" ? +i.value || 1 : i.value; refresh(); });
+      return h("label", { class: "field flex" }, label, i);
+    };
+    const drawFields = () => {
+      fields.replaceChildren(...(st.mode === "date_number" || st.mode === "number" ? [inp(t("Start with"), "text"), inp(t("Number from"), "start", "number")]
+        : st.mode === "add" ? [inp(t("Words to add"), "text"), h("label", { class: "field" }, t("At the end"), toggle(st.at_end, t("At the end"), (v) => { st.at_end = v; refresh(); }))]
+        : st.mode === "replace" ? [inp(t("Find"), "find"), inp(t("Replace with"), "replace")]
+        : [h("div", { class: "row-flex wrap", style: { gap: "8px" } }, [["title", t("Title Case")], ["upper", "ABC"], ["lower", "abc"]].map(([v, l]) => chip(l, st.case === v, () => { st.case = v; drawFields(); refresh(); }, null, "sm")))]));
+    };
+    const drawModes = () => modes.replaceChildren(...[["date_number", t("Date + number")], ["number", t("Numbers")], ["add", t("Add words")], ["replace", t("Replace words")], ["case", t("Capital letters")]]
+      .map(([m, l]) => chip(l, st.mode === m, () => { st.mode = m; drawModes(); drawFields(); refresh(); }, null, "sm")));
+    drawModes();
+    drawFields();
+    refresh();
+    return [
+      sheetTitle(t("Rename {n} files", { n: paths.length }), t("Chosen in {where}", { where: prettyPath(parentOf(paths[0])) })),
+      modes, fields, prev,
+      btn(t("Rename {n} files", { n: paths.length }), async () => {
+        try {
+          const r = await post("rename_many", { paths, ...st });
+          close();
+          S.selection.clear();
+          S.selecting = false;
+          changed();
+          toast(t("Renamed {n} files.", { n: paths.length }), { ms: 15000, action: { label: t("Undo"), run: () => undoRename(r.undo) } });
+        } catch (e) { fail(e); }
+      }, "primary big", "pencil"),
+      h("div", { class: "muted", style: { fontSize: "13px", textAlign: "center" } }, t("Changed your mind? Undo stays in the bar for a while.")),
+    ];
+  });
+}
+
+async function undoRename(undo) {
+  for (const u of undo || []) await post("rename", u).catch(() => {});
+  changed();
+}
+
+// ---------- deleting (to the bin, with undo) ----------
+export async function deletePaths(paths) {
+  if (!S.me.bin_enabled) {
+    const ok = await ask(t("Delete for good?"), t("The recycle bin is off, so this can't be undone."), [{ label: t("Delete for good"), value: true, cls: "danger", icon: "bin" }, { label: t("Cancel"), value: false }]);
+    if (!ok) return;
+  }
+  try {
+    await guarded(() => post("delete", { paths }));
+    S.selection.clear();
+    S.selecting = false;
+    changed();
+    toast(paths.length === 1 ? t("Moved to the bin.") : t("{n} items moved to the bin.", { n: paths.length }), S.me.bin_enabled ? { action: { label: t("Undo"), run: () => undoDelete(paths) }, ms: 9000 } : {});
+  } catch (e) { fail(e); }
+}
+
+async function undoDelete(paths) {
+  const b = await get("bin");
+  const ids = b.items.filter((i) => paths.includes(i.from)).map((i) => i.id);
+  if (ids.length) await post("bin/restore", { ids });
+  changed();
+}
+
+// ---------- copy, cut, paste ----------
+export function copyPaths(paths, op = "copy") {
+  S.clipboard = { op, paths: [...paths] };
+  S.selection.clear();
+  S.selecting = false;
+  changed();
+  toast(op === "copy" ? t("{n} ready to copy. Open a folder and press Paste.", { n: paths.length }) : t("{n} ready to move. Open a folder and press Paste.", { n: paths.length }));
+}
+
+export async function paste(dest, clip = S.clipboard) {
+  if (!clip) return;
+  try {
+    let conflict = "keep_both";
+    const c = await post("conflicts", { op: clip.op, sources: clip.paths, dest });
+    if (c.names.length) {
+      const a = await ask(t("{n} already there", { n: c.names.length }), c.names.slice(0, 3).join(", "), [
+        { label: t("Keep both"), value: "keep_both", cls: "primary" },
+        ...(canEdit(dest) ? [{ label: t("Replace them"), value: "replace" }] : []),
+        { label: t("Skip them"), value: "skip" },
+      ]);
+      if (!a) return;
+      conflict = a;
+    }
+    const r = await guarded(() => post("transfer", { op: clip.op, sources: clip.paths, dest, conflict }));
+    if (clip === S.clipboard && clip.op === "move") S.clipboard = null;
+    track(r.job, { onDone: () => changed() });
+    changed();
+  } catch (e) { fail(e); }
+}
+
+// ---------- archives ----------
+export function makeArchive(paths, dest) {
+  const st = { format: "zip", password: "", name: paths.length === 1 ? nameOf(paths[0]).replace(/\.[^.]+$/, "") : rootLabel(dest.split("/")[0]) };
+  sheet((close) => {
+    const fmts = h("div", { class: "row-flex", style: { gap: "8px" } });
+    const draw = () => fmts.replaceChildren(...[["zip", "ZIP"], ["7z", "7z"], ["tar.gz", "TAR.GZ"]].map(([v, l]) => chip(l, st.format === v, () => { st.format = v; draw(); }, null, "grow")));
+    draw();
+    const name = h("input", { value: st.name, "aria-label": t("Name") });
+    const pw = h("input", { type: "password", autocomplete: "new-password", placeholder: t("No password"), "aria-label": t("Password") });
+    return [
+      sheetTitle(t("Make an archive"), t("{n} items", { n: paths.length })),
+      h("label", { class: "field" }, t("Name"), name), fmts,
+      h("label", { class: "field" }, t("Password (ZIP and 7z only)"), pw),
+      btn(t("Make it"), async () => {
+        try {
+          const r = await guarded(() => post("archive/create", { paths, dest, name: name.value.trim() || "archive", format: st.format, password: st.format === "tar.gz" ? "" : pw.value }));
+          close();
+          S.selection.clear();
+          S.selecting = false;
+          track(r.job, { onDone: () => changed() });
+        } catch (e) { fail(e); }
+      }, "primary big", "file-zip"),
+    ];
+  });
+}
+
+// ---------- share links (the Share mockup) ----------
+export function shareLink(path) {
+  if (!S.me.share_links) {
+    return toast(S.me.user.admin ? t("Share links are off. Switch them on in Settings.") : t("Share links are off. Ask the admin to switch them on."), { bad: true });
+  }
+  const st = { hours: 24, pin: true, notify: true, made: null };
+  sheet((close) => {
+    const body = h("div", { style: { display: "flex", flexDirection: "column", gap: "16px" } });
+    const draw = () => {
+      if (st.made) {
+        const full = st.made.url.startsWith("/") ? location.origin + st.made.url : st.made.url;
+        const copy = () => navigator.clipboard?.writeText(full).then(() => toast(t("Link copied.")), () => toast(full));
+        body.replaceChildren(
+          h("div", { class: "row-flex", style: { padding: "6px 6px 6px 14px", borderRadius: "14px", border: "1px solid var(--line)", background: "var(--bg)" } },
+            h("span", { style: { color: "var(--deep)", display: "flex" } }, icon("link", 18)),
+            h("span", { class: "grow", style: { fontFamily: "var(--mono)", fontSize: "13px", overflowWrap: "anywhere" } }, full),
+            btn(t("Copy"), copy, "sm", "copy")),
+          st.made.pin ? h("div", { class: "note warn" }, icon("key", 18), t("PIN: {pin}. Send it separately; it is shown only now.", { pin: st.made.pin })) : null,
+          !st.made.address_set ? h("div", { class: "note warn" }, icon("info", 18), t("Set the outside address in Settings so this link works away from home.")) : null,
+          h("div", { class: "note ok" }, icon("lock", 18), t("They see only this, never your other folders.")),
+          h("div", { class: "row-flex" },
+            navigator.share ? btn(t("Send…"), () => navigator.share({ title: nameOf(path), url: full }).catch(() => {}), "big flex", "share") : null,
+            btn(t("Copy link"), copy, "primary big flex", "link")),
+        );
+        return;
+      }
+      const hours = h("div", { class: "row-flex", style: { gap: "8px" } }, [[1, t("1 hour")], [24, t("1 day")], [168, t("7 days")]].map(([v, l]) => chip(l, st.hours === v, () => { st.hours = v; draw(); }, null, "grow")));
+      body.replaceChildren(
+        h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Link stops working after")), hours),
+        setRow(t("Ask for a PIN"), t("4 numbers you send them separately"), toggle(st.pin, t("Ask for a PIN"), (v) => (st.pin = v))),
+        setRow(t("Tell me when it is downloaded"), t("A notification in Home Assistant"), toggle(st.notify, t("Tell me when it is downloaded"), (v) => (st.notify = v))),
+        h("div", { class: "note ok" }, icon("lock", 18), t("They see only this, never your other folders.")),
+        btn(t("Make the link"), async () => {
+          try { st.made = await guarded(() => post("shares", { path, hours: st.hours, pin: st.pin, notify: st.notify })); draw(); } catch (e) { fail(e); }
+        }, "primary big", "link"),
+      );
+    };
+    draw();
+    return [sheetTitle(t("Share {name}", { name: nameOf(path) }), t("Anyone with the link can download it")), body];
+  });
+}
+
+export const setRow = (title, sub, control) =>
+  h("div", { class: "setrow" }, h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("span", { class: "t" }, title), sub ? h("span", { class: "s" }, sub) : null), control);
+
+// ---------- favourites ----------
+export const isFav = (path) => (S.prefs.favourites || []).some((f) => f.path === path);
+export function toggleFav(path) {
+  const favs = (S.prefs.favourites || []).filter((f) => f.path !== path);
+  if (!isFav(path)) favs.push({ path, label: nameOf(path) || rootLabel(path) });
+  savePrefs({ favourites: favs }).then(changed);
+}
+
+// ---------- details ----------
+export async function details(path) {
+  try {
+    const s = await get("stat", { path });
+    sheet(() => [
+      h("div", { class: "row-flex" }, tile(s.kind, 52, 26), h("div", { class: "grow" }, h("h1", { style: { fontSize: "20px", overflowWrap: "anywhere" } }, s.name), h("div", { class: "muted", style: { fontSize: "14px" } }, prettyPath(parentOf(path))))),
+      h("div", { class: "card", style: { gap: "8px", fontSize: "14px" } },
+        line(t("Size"), bytes(s.size) + (s.files != null ? ` · ${t("{n} files", { n: s.files })}` : "")),
+        line(t("Changed"), new Date(s.modified * 1000).toLocaleString(document.documentElement.lang)),
+        s.protected ? line(t("Protected"), s.unlocked ? t("Open for now") : t("Locked")) : null,
+        s.link ? line(t("Link"), t("This is a shortcut to another place")) : null),
+    ]);
+  } catch (e) { fail(e); }
+}
+const line = (a, b) => h("div", { class: "row-flex" }, h("span", { class: "muted grow" }, a), h("span", { style: { fontWeight: 600, textAlign: "end" } }, b));
+
+export function prettyPath(p) {
+  if (!p) return "";
+  const [root, ...rest] = p.split("/");
+  return [rootLabel(root), ...rest].join(" › ");
+}
+
+/** The "…" menu of one file or folder. */
+export function moreSheet(e, dir) {
+  const p = e.path;
+  const items = [
+    [t("Open"), e.dir ? "folder" : "eye", () => openEntry(e)],
+    !e.dir && [t("Download"), "download", () => download(p)],
+    e.dir && [t("Download as ZIP"), "download", () => download(p)],
+    canEdit(p) && [t("Rename"), "pencil", () => renameOne(p)],
+    [t("Copy"), "copy", () => copyPaths([p], "copy")],
+    canEdit(p) && [t("Move"), "move", () => copyPaths([p], "move")],
+    canUpload(dir) && [t("Make an archive"), "file-zip", () => makeArchive([p], dir)],
+    e.kind === "zip" && [t("Look inside"), "file-zip", () => go(`view/${p}`)],
+    e.editable && !e.dir && [t("Edit"), "file-code", () => go(`edit/${p}`)],
+    canEdit(p) && [t("Share link"), "share", () => shareLink(p)],
+    [isFav(p) ? t("Remove from favourites") : t("Add to favourites"), "star", () => toggleFav(p)],
+    [t("Details"), "info", () => details(p)],
+    canEdit(p) && [t("Delete"), "bin", () => deletePaths([p]), "danger"],
+  ].filter(Boolean);
+  sheet((close) => [
+    h("div", { class: "row-flex" }, tile(e.kind, 44), h("div", { class: "grow" }, h("div", { style: { fontWeight: 600, fontSize: "16px", overflowWrap: "anywhere" } }, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : `${bytes(e.size)} · ${when(e.modified)}`))),
+    h("div", { style: { display: "flex", flexDirection: "column" } }, items.map(([label, ic, fn, cls]) =>
+      h("button", { class: "frow", style: { paddingInline: "4px", color: cls === "danger" ? "var(--bad-fg)" : "" }, onclick: () => { close(); fn(); } }, icon(ic, 22), h("span", { style: { fontSize: "15px", fontWeight: 500 } }, label)))),
+  ]);
+}

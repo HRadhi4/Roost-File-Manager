@@ -1,0 +1,157 @@
+// Settings (the Settings mockup): look and language for everyone; people, folders and safety for admins.
+import { get, post } from "../api.js";
+import { t } from "../i18n.js";
+import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago } from "../ui.js";
+import { S, changed } from "../state.js";
+import { tabbar, savePrefs, isTablet, toggleFullscreen } from "../main.js";
+import { fail, setRow } from "../actions.js";
+
+const LEVELS = [["none", "No access"], ["view", "Look only"], ["upload", "Look and upload"], ["edit", "Everything"]];
+const ROOT_KIND = { config: "lock", media: "image", share: "folder", backups: "zip", apps: "code", ssl: "lock" };
+const ROOT_NOTE = { config: "Passwords and keys stay locked", media: "Pictures, videos and sounds", share: "Shared with other apps", backups: "Home Assistant backups", apps: "Other apps' settings", ssl: "Certificates (look only)" };
+
+export function settingsScreen() {
+  const root = h("div", { class: "screen" });
+  let adminData = null;
+  const admin = S.me.user.admin;
+
+  async function save(patch) {
+    try {
+      adminData.settings = { ...adminData.settings, ...patch };
+      await post("settings", adminData.settings);
+      const me = await get("me");
+      Object.assign(S.me, me);
+    } catch (e) { fail(e); }
+  }
+
+  const themeOpt = (value, label, a, b) =>
+    h("button", { class: `theme-opt ${S.prefs.theme === value ? "on" : ""}`, "aria-pressed": S.prefs.theme === value ? "true" : "false", onclick: () => savePrefs({ theme: value }).then(draw) },
+      h("div", { class: "pv", "aria-hidden": "true", style: { background: a } }, h("div", { style: { height: "6px", width: "60%", borderRadius: "3px", background: b } }), h("div", { style: { height: "14px", borderRadius: "4px", background: b, opacity: 0.35 } })),
+      label);
+
+  function look() {
+    const lang = h("select", { "aria-label": t("Language"), style: { height: "44px", minWidth: "180px", borderRadius: "12px", border: "1px solid var(--line)", background: "var(--card)", padding: "0 12px", fontSize: "15px" } },
+      h("option", { value: "en" }, "English"), h("option", { value: "ar" }, "العربية"));
+    lang.value = S.prefs.lang;
+    lang.onchange = () => savePrefs({ lang: lang.value }).then(changed);
+    return h("section", { class: "card" }, h("h2", { class: "sub" }, t("Look")),
+      h("div", { class: "row-flex", style: { gap: "10px" } },
+        themeOpt("light", t("Light"), "#F6F3EC", "#1E1C18"), themeOpt("dark", t("Dark"), "#151412", "#F3EEE4"), themeOpt("system", t("System"), "linear-gradient(90deg,#F6F3EC 50%,#151412 50%)", "#C27A12")),
+      h("div", { class: "muted", style: { fontSize: "13px" } }, t("System follows your phone or computer, day and night.")),
+      h("div", { class: "row-flex", style: { gap: "12px" } }, h("span", { class: "grow", style: { fontSize: "15px", fontWeight: 600 } }, t("Language")), lang));
+  }
+
+  function people() {
+    const users = adminData.users.filter((u) => u.active);
+    const acc = adminData.settings.access || {};
+    const describe = (u) => {
+      if (u.admin) return t("Everything (admin)");
+      const r = acc[u.id]?.roots || {};
+      const parts = Object.entries(r).filter(([, l]) => l !== "none").map(([id, l]) => `${adminData.roots.find((x) => x.id === id)?.label || id}: ${t(LEVELS.find((x) => x[0] === l)[1])}`);
+      return parts.length ? parts.join(", ") : t("No access");
+    };
+    const COLORS = [["#FBEBCB", "#8A5A0B"], ["#DCE8F7", "#2F6DB5"], ["#D8EEEA", "#1F7A6E"], ["#EEE2F6", "#8A4FB0"], ["#F4E0EC", "#A0457A"]];
+    return h("section", { class: "card" }, h("h2", { class: "sub" }, t("Who can use it")),
+      users.map((u, i) => h("div", { class: "row-flex", style: { gap: "12px" } },
+        h("div", { class: "avatar", style: { background: COLORS[i % 5][0], color: COLORS[i % 5][1] } }, (u.name || "?").slice(0, 2).toUpperCase()),
+        h("div", { class: "grow" }, h("div", { style: { fontSize: "15px", fontWeight: 600 } }, u.name + (u.id === adminData.me ? ` (${t("you")})` : "")), h("div", { class: "muted", style: { fontSize: "13px" } }, describe(u))),
+        u.admin ? null : btn(t("Change"), () => editPerson(u), "sm"))),
+      h("div", { class: "muted", style: { fontSize: "12px" } }, t("Admins always have full access. People who aren't admins never see protected files.")));
+  }
+
+  function editPerson(u) {
+    const acc = structuredClone(adminData.settings.access || {});
+    acc[u.id] = acc[u.id] || { roots: {} };
+    sheet((close) => [
+      sheetTitle(u.name, t("What can they do in each place?")),
+      adminData.roots.map((r) => {
+        const row = h("div", { class: "row-flex wrap", style: { gap: "6px" } });
+        const draw = () => row.replaceChildren(...LEVELS.filter(([v]) => (r.id === "config" ? v === "none" || v === "view" : true) && (!r.writable ? v === "none" || v === "view" : true))
+          .map(([v, l]) => chip(t(l), (acc[u.id].roots[r.id] || "none") === v, () => { acc[u.id].roots[r.id] = v; draw(); }, null, "sm")));
+        draw();
+        return h("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } }, h("div", { style: { fontWeight: 600, fontSize: "14px" } }, t(r.label)), row);
+      }),
+      btn(t("Save"), async () => { await save({ access: acc }); close(); draw(); toast(t("Saved.")); }, "primary big"),
+    ]);
+  }
+
+  function folders() {
+    const s = adminData.settings;
+    return h("section", { class: "card" }, h("h2", { class: "sub" }, t("Folders it can reach")),
+      adminData.roots.map((r) => h("div", { class: "row-flex", style: { gap: "12px" } }, tile(ROOT_KIND[r.id] || "folder", 40, 20),
+        h("div", { class: "grow" }, h("div", { style: { fontSize: "15px", fontWeight: 600 } }, t(r.label)), h("div", { class: "muted", style: { fontSize: "13px" } }, t(ROOT_NOTE[r.id] || (r.writable ? "Read and write" : "Look only")))),
+        toggle(s.roots_enabled?.[r.id] !== false, r.label, (v) => save({ roots_enabled: { ...(s.roots_enabled || {}), [r.id]: v } })))),
+      S.me.mode === "app" ? h("div", { class: "muted", style: { fontSize: "12px" } }, t("As a Home Assistant App it can only reach these folders, never the whole computer. NAS shares added in Settings › System › Storage appear inside Media or Share.")) : null);
+  }
+
+  function safety() {
+    const s = adminData.settings;
+    const days = h("select", { "aria-label": t("Days in the bin"), style: { height: "40px", borderRadius: "12px", border: "1px solid var(--line)", background: "var(--card)", padding: "0 10px", fontSize: "14px" } },
+      [7, 14, 30, 60, 90].map((d) => h("option", { value: d }, t("{n} days", { n: d }))));
+    days.value = s.bin_days;
+    days.onchange = () => save({ bin_days: +days.value });
+    return h("section", { class: "card" }, h("h2", { class: "sub" }, t("Safety")),
+      setRow(t("Recycle bin"), t("Keeps deleted files for a while"), toggle(s.bin_enabled, t("Recycle bin"), (v) => save({ bin_enabled: v }))),
+      s.bin_enabled ? setRow(t("How long"), null, days) : null,
+      setRow(t("Ask before replacing"), t("When a file with the same name exists"), toggle(s.ask_replace, t("Ask before replacing"), (v) => save({ ask_replace: v }))),
+      setRow(t("Copy before saving code"), t("So you can always go back"), toggle(s.copy_before_save, t("Copy before saving code"), (v) => save({ copy_before_save: v }))),
+      h("a", { href: "#", style: { fontSize: "14px", fontWeight: 600, textDecoration: "none" }, onclick: (e) => { e.preventDefault(); activity(); } }, t("See the activity log")));
+  }
+
+  function shares() {
+    const s = adminData.settings;
+    const addr = h("input", { value: s.share_address || "", placeholder: "https://files.example.com", "aria-label": t("Outside address") });
+    addr.onchange = () => save({ share_address: addr.value.trim() });
+    return h("section", { class: "card" }, h("h2", { class: "sub" }, t("Share links")),
+      setRow(t("Allow share links"), t("Send one file to someone for a set time"), toggle(s.share_links, t("Allow share links"), (v) => save({ share_links: v }).then(draw))),
+      s.share_links ? [
+        h("label", { class: "field" }, t("Outside address for links"), addr),
+        h("div", { class: "muted", style: { fontSize: "12px", lineHeight: "17px" } }, t("Links are served on the app's share port (open it in the App's Network settings) or through your own secure address.")),
+        setRow(t("Tell me about downloads"), t("A notification in Home Assistant"), toggle(s.notify_downloads, t("Tell me about downloads"), (v) => save({ notify_downloads: v }))),
+        h("a", { href: "#", style: { fontSize: "14px", fontWeight: 600, textDecoration: "none" }, onclick: (e) => { e.preventDefault(); activeLinks(); } }, t("Active links")),
+      ] : null);
+  }
+
+  async function activeLinks() {
+    try {
+      const r = await get("shares");
+      sheet((close) => [
+        sheetTitle(t("Active links"), t("{n} links", { n: r.shares.length })),
+        r.shares.map((s) => h("div", { class: "row-flex" }, h("div", { class: "grow" }, h("div", { style: { fontWeight: 600 } }, s.name), h("div", { class: "muted", style: { fontSize: "13px" } }, t("By {who} · {n} downloads · ends {when}", { who: s.by, n: s.downloads, when: new Date(s.expires * 1000).toLocaleString() }))),
+          btn(t("Stop"), () => import("../api.js").then((a) => a.del(`shares/${s.id}`)).then(() => { close(); activeLinks(); }), "sm danger"))),
+        r.shares.length ? btn(t("Stop all"), () => import("../api.js").then((a) => a.del("shares/all")).then(close), "danger") : h("div", { class: "muted" }, t("No links are active.")),
+      ]);
+    } catch (e) { fail(e); }
+  }
+
+  async function activity() {
+    try {
+      const r = await get("activity", { limit: 200 });
+      sheet(() => [
+        sheetTitle(t("Activity log"), t("The last {n} things done", { n: r.entries.length })),
+        h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, r.entries.map((e) => h("div", { class: "job" },
+          h("div", { class: "row-flex", style: { fontSize: "14px" } }, h("b", { class: "grow" }, `${e.user} · ${t(e.action)}`), h("span", { class: "muted", style: { fontSize: "12px" } }, ago(e.at))),
+          e.path ? h("div", { class: "muted", style: { fontSize: "12px", overflowWrap: "anywhere" } }, e.path + (e.detail ? ` → ${e.detail}` : "")) : null))),
+      ]);
+    } catch (e) { fail(e); }
+  }
+
+  function draw() {
+    const tablet = isTablet();
+    const left = [look(), adminData ? people() : null];
+    const right = adminData ? [folders(), safety(), shares()] : [];
+    const about = h("div", { class: "muted", style: { fontSize: "12px", textAlign: "center" } }, `Roost File Manager ${S.me.version}`);
+    root.replaceChildren(
+      h("div", { class: "pad" }, h("div", { class: "row-flex" },
+        h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Settings")), h("span", { class: "muted", style: { fontSize: "13px" } }, "Roost File Manager")),
+        ibtn(t("Full screen"), "expand", toggleFullscreen))),
+      h("div", { class: "scroll", style: { padding: "14px 20px 110px" } },
+        tablet && adminData ? h("div", { class: "cols" }, h("div", null, left), h("div", null, right)) : h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } }, left, right),
+        h("div", { style: { marginTop: "14px" } }, about)),
+      tabbar("settings"));
+  }
+
+  draw();
+  if (admin) get("settings").then((d) => { adminData = d; draw(); }).catch(fail);
+  return { el: root };
+}

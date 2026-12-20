@@ -1,0 +1,660 @@
+//! Network places: FTP, FTPS and SFTP servers, plus NAS shares added through Home Assistant's own
+//! Network storage (those simply appear inside Media or Share and are listed here).
+//! Saved passwords are encrypted with a key only this app holds. SFTP servers are remembered by their
+//! key the first time, and a changed key is refused.
+use crate::app::{App, User};
+use crate::error::{ApiError, ApiResult};
+use crate::jobs::Job;
+use crate::settings::Level;
+use crate::util;
+use aes_gcm::aead::{Aead, KeyInit};
+use aes_gcm::{Aes256Gcm, Nonce};
+use anyhow::{anyhow, bail, Result};
+use axum::extract::{Path as AxPath, Query, State};
+use axum::Json;
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::io::{Read, Write};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct Place {
+    pub id: String,
+    pub name: String,
+    /// "ftp", "ftps" or "sftp"
+    pub kind: String,
+    pub host: String,
+    pub port: u16,
+    pub folder: String,
+    pub user: String,
+    #[serde(default)]
+    pub pass_enc: String,
+    #[serde(default)]
+    pub host_key: String,
+}
+
+#[derive(Serialize)]
+pub struct RemoteEntry {
+    pub name: String,
+    pub dir: bool,
+    pub size: u64,
+    pub modified: i64,
+    pub kind: &'static str,
+}
+
+fn key(app: &App) -> Result<[u8; 32]> {
+    let p = app.data("secret.key");
+    if let Ok(b) = std::fs::read(&p) {
+        if b.len() == 32 {
+            let mut k = [0u8; 32];
+            k.copy_from_slice(&b);
+            return Ok(k);
+        }
+    }
+    let mut k = [0u8; 32];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut k);
+    crate::store::write_private(&p, &k)?;
+    Ok(k)
+}
+
+pub fn encrypt(app: &App, plain: &str) -> Result<String> {
+    let cipher = Aes256Gcm::new_from_slice(&key(app)?).map_err(|_| anyhow!("key"))?;
+    let mut nonce = [0u8; 12];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut nonce);
+    let ct = cipher.encrypt(Nonce::from_slice(&nonce), plain.as_bytes()).map_err(|_| anyhow!("encrypt"))?;
+    let mut all = nonce.to_vec();
+    all.extend(ct);
+    Ok(base64::engine::general_purpose::STANDARD.encode(all))
+}
+
+pub fn decrypt(app: &App, enc: &str) -> Result<String> {
+    if enc.is_empty() {
+        return Ok(String::new());
+    }
+    let all = base64::engine::general_purpose::STANDARD.decode(enc)?;
+    if all.len() < 13 {
+        bail!("bad secret");
+    }
+    let cipher = Aes256Gcm::new_from_slice(&key(app)?).map_err(|_| anyhow!("key"))?;
+    let pt = cipher.decrypt(Nonce::from_slice(&all[..12]), &all[12..]).map_err(|_| anyhow!("decrypt"))?;
+    Ok(String::from_utf8(pt)?)
+}
+
+/// A path on the server, kept inside the chosen folder.
+fn remote_path(place: &Place, rel: &str) -> Result<String> {
+    let mut parts: Vec<&str> = place.folder.split('/').filter(|p| !p.is_empty()).collect();
+    for p in rel.split('/').filter(|p| !p.is_empty() && *p != ".") {
+        if p == ".." {
+            bail!(ApiError::bad("That path is not allowed."));
+        }
+        crate::app::check_name(p).map_err(|e| anyhow!(e))?;
+        parts.push(p);
+    }
+    Ok(format!("/{}", parts.join("/")))
+}
+
+// ---------- one connection, FTP or SFTP, used from worker threads ----------
+
+pub enum Conn {
+    Ftp(suppaftp::FtpStream),
+    Ftps(suppaftp::RustlsFtpStream),
+    Sftp(Box<russh_sftp::client::SftpSession>, tokio::runtime::Handle),
+}
+
+struct Trust {
+    expected: String,
+    seen: Arc<std::sync::Mutex<String>>,
+}
+
+impl russh::client::Handler for Trust {
+    type Error = russh::Error;
+    async fn check_server_key(&mut self, key: &russh::keys::PublicKeyOrCertificate) -> Result<bool, Self::Error> {
+        let fp = key.public_key().fingerprint(russh::keys::HashAlg::Sha256).to_string();
+        *self.seen.lock().unwrap() = fp.clone();
+        Ok(self.expected.is_empty() || self.expected == fp)
+    }
+}
+
+#[allow(deprecated)]
+fn tls() -> suppaftp::RustlsConnector {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .with_safe_default_protocol_versions()
+        .expect("tls")
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    suppaftp::RustlsConnector::from(Arc::new(cfg))
+}
+
+impl Conn {
+    /// Connect and sign in. Returns the SFTP key fingerprint seen (for remembering it).
+    pub fn open(place: &Place, password: &str, rt: &tokio::runtime::Handle) -> Result<(Conn, String)> {
+        let addr = format!("{}:{}", place.host, place.port);
+        match place.kind.as_str() {
+            "ftp" | "ftps" => {
+                let sock = std::net::ToSocketAddrs::to_socket_addrs(&addr)?.next().ok_or_else(|| anyhow!("Can't find {}", place.host))?;
+                if place.kind == "ftp" {
+                    let mut s = suppaftp::FtpStream::connect_timeout(sock, Duration::from_secs(10)).map_err(|e| anyhow!("Can't reach the server: {e}"))?;
+                    s.login(place.user.as_str(), password).map_err(|_| anyhow!(ApiError::forbidden("The server refused the user name or password.")))?;
+                    s.transfer_type(suppaftp::types::FileType::Binary)?;
+                    Ok((Conn::Ftp(s), String::new()))
+                } else {
+                    let s = suppaftp::RustlsFtpStream::connect_timeout(sock, Duration::from_secs(10)).map_err(|e| anyhow!("Can't reach the server: {e}"))?;
+                    let mut s = s.into_secure(tls(), &place.host).map_err(|e| anyhow!("The secure connection failed: {e}"))?;
+                    s.login(place.user.as_str(), password).map_err(|_| anyhow!(ApiError::forbidden("The server refused the user name or password.")))?;
+                    s.transfer_type(suppaftp::types::FileType::Binary)?;
+                    Ok((Conn::Ftps(s), String::new()))
+                }
+            }
+            "sftp" => {
+                let seen = Arc::new(std::sync::Mutex::new(String::new()));
+                let handler = Trust { expected: place.host_key.clone(), seen: seen.clone() };
+                let user = place.user.clone();
+                let pw = password.to_string();
+                let sess = rt.block_on(async move {
+                    let cfg = Arc::new(russh::client::Config { inactivity_timeout: Some(Duration::from_secs(120)), ..Default::default() });
+                    let mut h = tokio::time::timeout(Duration::from_secs(10), russh::client::connect(cfg, addr, handler))
+                        .await
+                        .map_err(|_| anyhow!("The server did not answer."))?
+                        .map_err(|e| anyhow!("Couldn't connect: {e}. If the server's key changed, remove and add the place again."))?;
+                    let auth = h.authenticate_password(user, pw).await?;
+                    if !auth.success() {
+                        bail!(ApiError::forbidden("The server refused the user name or password."));
+                    }
+                    let ch = h.channel_open_session().await?;
+                    ch.request_subsystem(true, "sftp").await?;
+                    let s = russh_sftp::client::SftpSession::new(ch.into_stream()).await?;
+                    std::mem::forget(h); // the session lives as long as the SFTP channel
+                    Ok::<_, anyhow::Error>(s)
+                })?;
+                let fp = seen.lock().unwrap().clone();
+                Ok((Conn::Sftp(Box::new(sess), rt.clone()), fp))
+            }
+            _ => bail!("Unknown kind of place."),
+        }
+    }
+
+    pub fn list(&mut self, path: &str) -> Result<Vec<RemoteEntry>> {
+        let mut out = Vec::new();
+        match self {
+            Conn::Ftp(_) | Conn::Ftps(_) => {
+                let lines = match self {
+                    Conn::Ftp(s) => s.list(Some(path))?,
+                    Conn::Ftps(s) => s.list(Some(path))?,
+                    _ => unreachable!(),
+                };
+                for l in lines {
+                    if let Ok(f) = l.parse::<suppaftp::list::File>() {
+                        let n = f.name().to_string();
+                        if n == "." || n == ".." {
+                            continue;
+                        }
+                        let modified = f.modified().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+                        out.push(RemoteEntry { kind: util::kind_of(&n, f.is_directory()), dir: f.is_directory(), size: f.size() as u64, modified, name: n });
+                    }
+                }
+            }
+            Conn::Sftp(s, rt) => {
+                let rd = rt.block_on(s.read_dir(path))?;
+                for e in rd {
+                    let n = e.file_name().to_string();
+                    if n == "." || n == ".." {
+                        continue;
+                    }
+                    let m = e.metadata();
+                    out.push(RemoteEntry { kind: util::kind_of(&n, m.is_dir()), dir: m.is_dir(), size: m.size.unwrap_or(0), modified: m.mtime.unwrap_or(0) as i64, name: n });
+                }
+            }
+        }
+        out.sort_by(|a, b| b.dir.cmp(&a.dir).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        Ok(out)
+    }
+
+    fn get(&mut self, path: &str, dst: &Path, job: &Job) -> Result<()> {
+        let mut w = std::fs::File::create(dst)?;
+        let mut buf = vec![0u8; 256 * 1024];
+        match self {
+            Conn::Ftp(s) => {
+                let mut r = s.retr_as_stream(path)?;
+                loop {
+                    job.checkpoint()?;
+                    let n = r.read(&mut buf)?;
+                    if n == 0 { break; }
+                    w.write_all(&buf[..n])?;
+                    job.add_done(n as u64);
+                }
+                r.finish()?;
+            }
+            Conn::Ftps(s) => {
+                let mut r = s.retr_as_stream(path)?;
+                loop {
+                    job.checkpoint()?;
+                    let n = r.read(&mut buf)?;
+                    if n == 0 { break; }
+                    w.write_all(&buf[..n])?;
+                    job.add_done(n as u64);
+                }
+                r.finish()?;
+            }
+            Conn::Sftp(s, rt) => {
+                use tokio::io::AsyncReadExt;
+                let mut f = rt.block_on(s.open(path))?;
+                loop {
+                    job.checkpoint()?;
+                    let n = rt.block_on(f.read(&mut buf))?;
+                    if n == 0 { break; }
+                    w.write_all(&buf[..n])?;
+                    job.add_done(n as u64);
+                }
+            }
+        }
+        w.sync_all()?;
+        Ok(())
+    }
+
+    fn put(&mut self, src: &Path, path: &str, job: &Job) -> Result<()> {
+        let mut r = std::fs::File::open(src)?;
+        let mut buf = vec![0u8; 256 * 1024];
+        match self {
+            Conn::Ftp(s) => {
+                let mut w = s.put_with_stream(path)?;
+                loop {
+                    job.checkpoint()?;
+                    let n = r.read(&mut buf)?;
+                    if n == 0 { break; }
+                    w.write_all(&buf[..n])?;
+                    job.add_done(n as u64);
+                }
+                w.finish()?;
+            }
+            Conn::Ftps(s) => {
+                let mut w = s.put_with_stream(path)?;
+                loop {
+                    job.checkpoint()?;
+                    let n = r.read(&mut buf)?;
+                    if n == 0 { break; }
+                    w.write_all(&buf[..n])?;
+                    job.add_done(n as u64);
+                }
+                w.finish()?;
+            }
+            Conn::Sftp(s, rt) => {
+                use tokio::io::AsyncWriteExt;
+                let mut f = rt.block_on(s.create(path))?;
+                loop {
+                    job.checkpoint()?;
+                    let n = r.read(&mut buf)?;
+                    if n == 0 { break; }
+                    rt.block_on(f.write_all(&buf[..n]))?;
+                    job.add_done(n as u64);
+                }
+                rt.block_on(f.shutdown())?;
+            }
+        }
+        Ok(())
+    }
+
+    fn mkdir(&mut self, path: &str) -> Result<()> {
+        match self {
+            Conn::Ftp(s) => s.mkdir(path)?,
+            Conn::Ftps(s) => s.mkdir(path)?,
+            Conn::Sftp(s, rt) => rt.block_on(s.create_dir(path))?,
+        }
+        Ok(())
+    }
+
+    fn remove(&mut self, path: &str, dir: bool) -> Result<()> {
+        match (self, dir) {
+            (Conn::Ftp(s), false) => s.rm(path)?,
+            (Conn::Ftp(s), true) => s.rmdir(path)?,
+            (Conn::Ftps(s), false) => s.rm(path)?,
+            (Conn::Ftps(s), true) => s.rmdir(path)?,
+            (Conn::Sftp(s, rt), false) => rt.block_on(s.remove_file(path))?,
+            (Conn::Sftp(s, rt), true) => rt.block_on(s.remove_dir(path))?,
+        }
+        Ok(())
+    }
+
+    fn rename(&mut self, from: &str, to: &str) -> Result<()> {
+        match self {
+            Conn::Ftp(s) => s.rename(from, to)?,
+            Conn::Ftps(s) => s.rename(from, to)?,
+            Conn::Sftp(s, rt) => rt.block_on(s.rename(from, to))?,
+        }
+        Ok(())
+    }
+
+    /// Copy a remote file or folder to a local folder.
+    fn get_tree(&mut self, rpath: &str, local: &Path, job: &Job) -> Result<()> {
+        let name = rpath.rsplit('/').next().unwrap_or("download");
+        crate::app::check_name(name).map_err(|e| anyhow!(e))?;
+        // Is it a folder? Listing a file's parent tells us.
+        let parent = rpath.rsplit_once('/').map(|(p, _)| if p.is_empty() { "/" } else { p }).unwrap_or("/");
+        let me = self.list(parent)?.into_iter().find(|e| e.name == name).ok_or_else(|| anyhow!("Not found on the server."))?;
+        if me.dir {
+            let d = util::free_name(local, name);
+            std::fs::create_dir(&d)?;
+            for e in self.list(rpath)? {
+                self.get_tree(&format!("{rpath}/{}", e.name), &d, job)?;
+            }
+        } else {
+            job.set_current(name);
+            let dst = util::free_name(local, name);
+            let tmp = dst.with_file_name(format!(".rfm-part-{}", util::random_id(6)));
+            if let Err(e) = self.get(rpath, &tmp, job) {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(e);
+            }
+            std::fs::rename(&tmp, &dst)?;
+        }
+        Ok(())
+    }
+
+    fn put_tree(&mut self, local: &Path, rdir: &str, job: &Job, keep: &dyn Fn(&Path) -> bool) -> Result<()> {
+        let name = local.file_name().unwrap().to_string_lossy().to_string();
+        let target = format!("{}/{}", rdir.trim_end_matches('/'), name);
+        let m = std::fs::symlink_metadata(local)?;
+        if m.is_dir() {
+            let _ = self.mkdir(&target);
+            for e in std::fs::read_dir(local)? {
+                self.put_tree(&e?.path(), &target, job, keep)?;
+            }
+        } else if m.is_file() && keep(local) {
+            job.set_current(&name);
+            self.put(local, &target, job)?;
+        }
+        Ok(())
+    }
+}
+
+// ---------- endpoints (admins only: these reach outside the house) ----------
+
+fn admin(user: &User) -> ApiResult<()> {
+    if user.admin { Ok(()) } else { Err(ApiError::forbidden("Only an admin can use network places.")) }
+}
+
+fn public(p: &Place) -> Value {
+    json!({"id": p.id, "name": p.name, "kind": p.kind, "host": p.host, "port": p.port, "folder": p.folder, "user": p.user,
+           "remembered": !p.pass_enc.is_empty(), "trusted_key": p.host_key})
+}
+
+/// NAS shares mounted by Home Assistant's Network storage, found inside the folders we can see.
+fn mounted_shares(app: &App, user: &User) -> Vec<Value> {
+    let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
+    let mut out = Vec::new();
+    for l in mounts.lines() {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        if f.len() < 3 || !matches!(f[2], "cifs" | "smb3" | "nfs" | "nfs4") {
+            continue;
+        }
+        let mp = f[1].replace("\\040", " ");
+        for r in &app.cfg.roots {
+            let rp = r.path.to_string_lossy();
+            if let Some(rest) = mp.strip_prefix(rp.as_ref()) {
+                if app.level(user, &r.id) >= Level::View {
+                    let rest = rest.trim_start_matches('/');
+                    out.push(json!({"name": rest.rsplit('/').next().unwrap_or(rest), "path": format!("{}/{}", r.id, rest), "kind": if f[2].starts_with("nfs") {"nfs"} else {"smb"}, "source": f[0]}));
+                }
+            }
+        }
+    }
+    out
+}
+
+pub async fn list_places(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    let places: Vec<Value> = if user.admin { app.places.get().iter().map(public).collect() } else { vec![] };
+    Ok(Json(json!({"places": places, "shared": mounted_shares(&app, &user), "admin": user.admin})))
+}
+
+#[derive(Deserialize)]
+pub struct PlaceQ {
+    #[serde(default)]
+    id: String,
+    name: String,
+    kind: String,
+    host: String,
+    #[serde(default)]
+    port: u16,
+    #[serde(default)]
+    folder: String,
+    #[serde(default)]
+    user: String,
+    #[serde(default)]
+    password: String,
+    #[serde(default = "yes")]
+    remember: bool,
+}
+fn yes() -> bool { true }
+
+fn validate(q: &PlaceQ) -> ApiResult<Place> {
+    if !["ftp", "ftps", "sftp"].contains(&q.kind.as_str()) {
+        return Err(ApiError::bad("Choose FTP, FTPS or SFTP. For a Windows or NAS shared folder, add it in Home Assistant's Settings › System › Storage."));
+    }
+    let host = q.host.trim();
+    if host.is_empty() || host.len() > 253 || !host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:[]".contains(c)) {
+        return Err(ApiError::bad("Type the server address, like 192.168.1.20 or nas.local."));
+    }
+    let port = if q.port == 0 { if q.kind == "sftp" { 22 } else { 21 } } else { q.port };
+    Ok(Place { id: q.id.clone(), name: q.name.trim().chars().take(60).collect(), kind: q.kind.clone(), host: host.into(), port, folder: q.folder.trim().into(), user: q.user.clone(), pass_enc: String::new(), host_key: String::new() })
+}
+
+pub async fn test_place(State(app): State<Arc<App>>, user: User, Json(q): Json<PlaceQ>) -> ApiResult<Json<Value>> {
+    admin(&user)?;
+    let mut p = validate(&q)?;
+    let mut pw = q.password.clone();
+    if !q.id.is_empty() {
+        if let Some(old) = app.places.get().into_iter().find(|x| x.id == q.id) {
+            p.host_key = if old.host == p.host && old.port == p.port { old.host_key.clone() } else { String::new() };
+            if pw.is_empty() {
+                pw = decrypt(&app, &old.pass_enc).unwrap_or_default();
+            }
+        }
+    }
+    let rt = tokio::runtime::Handle::current();
+    let folder = remote_path(&p, "").map_err(ApiError::from)?;
+    let res = tokio::task::spawn_blocking(move || -> Result<(usize, String)> {
+        let (mut c, fp) = Conn::open(&p, &pw, &rt)?;
+        let n = c.list(&folder)?.len();
+        Ok((n, fp))
+    })
+    .await
+    .map_err(|_| ApiError::internal("Test stopped."))?;
+    match res {
+        Ok((n, fp)) => Ok(Json(json!({"ok": true, "items": n, "key": fp}))),
+        Err(e) => Ok(Json(json!({"ok": false, "error": e.downcast_ref::<ApiError>().map(|a| a.msg.clone()).unwrap_or_else(|| e.to_string())}))),
+    }
+}
+
+pub async fn save_place(State(app): State<Arc<App>>, user: User, Json(q): Json<PlaceQ>) -> ApiResult<Json<Value>> {
+    admin(&user)?;
+    let mut p = validate(&q)?;
+    let old = app.places.get().into_iter().find(|x| x.id == q.id && !q.id.is_empty());
+    if p.id.is_empty() {
+        p.id = util::random_id(8);
+    }
+    p.pass_enc = if !q.remember {
+        String::new()
+    } else if !q.password.is_empty() {
+        encrypt(&app, &q.password)?
+    } else {
+        old.as_ref().map(|o| o.pass_enc.clone()).unwrap_or_default()
+    };
+    // Trust the server key seen when testing; keep the old one if the address didn't change.
+    if let Some(o) = &old {
+        if o.host == p.host && o.port == p.port {
+            p.host_key = o.host_key.clone();
+        }
+    }
+    let saved = p.clone();
+    app.places.update(|list| {
+        list.retain(|x| x.id != saved.id);
+        list.push(saved);
+    })?;
+    app.log(&user, "save network place", &p.name, &format!("{}://{}", p.kind, p.host));
+    Ok(Json(public(&p)))
+}
+
+pub async fn delete_place(State(app): State<Arc<App>>, user: User, AxPath(id): AxPath<String>) -> ApiResult<Json<Value>> {
+    admin(&user)?;
+    app.places.update(|l| l.retain(|p| p.id != id))?;
+    Ok(Json(json!({"ok": true})))
+}
+
+/// Open a connection for a saved place; remember the SFTP key on first use.
+fn connect(app: &App, id: &str, password: &str, rt: &tokio::runtime::Handle) -> Result<(Place, Conn)> {
+    let p = app.places.get().into_iter().find(|p| p.id == id).ok_or_else(|| anyhow!(ApiError::not_found("That network place is gone.")))?;
+    let pw = if password.is_empty() { decrypt(app, &p.pass_enc).unwrap_or_default() } else { password.to_string() };
+    let (c, fp) = Conn::open(&p, &pw, rt)?;
+    if p.kind == "sftp" && p.host_key.is_empty() && !fp.is_empty() {
+        let id = p.id.clone();
+        let _ = app.places.update(|l| {
+            if let Some(x) = l.iter_mut().find(|x| x.id == id) {
+                x.host_key = fp.clone();
+            }
+        });
+    }
+    Ok((p, c))
+}
+
+#[derive(Deserialize)]
+pub struct RListQ {
+    #[serde(default)]
+    path: String,
+    #[serde(default)]
+    password: String,
+}
+
+pub async fn remote_list(State(app): State<Arc<App>>, user: User, AxPath(id): AxPath<String>, Query(q): Query<RListQ>) -> ApiResult<Json<Value>> {
+    admin(&user)?;
+    let rt = tokio::runtime::Handle::current();
+    let app2 = app.clone();
+    let res = tokio::task::spawn_blocking(move || -> Result<Vec<RemoteEntry>> {
+        let (p, mut c) = connect(&app2, &id, &q.password, &rt)?;
+        c.list(&remote_path(&p, &q.path)?)
+    })
+    .await
+    .map_err(|_| ApiError::internal("Listing stopped."))?
+    .map_err(|e| e.downcast::<ApiError>().unwrap_or_else(|e| ApiError::bad(format!("The server said: {e}"))))?;
+    Ok(Json(json!({"entries": res})))
+}
+
+#[derive(Deserialize)]
+pub struct GetQ {
+    paths: Vec<String>,
+    dest: String,
+    #[serde(default)]
+    password: String,
+}
+
+pub async fn remote_get(State(app): State<Arc<App>>, user: User, AxPath(id): AxPath<String>, Json(q): Json<GetQ>) -> ApiResult<Json<Value>> {
+    admin(&user)?;
+    let dest = app.check(&user, &q.dest, Level::Upload)?;
+    let rt = tokio::runtime::Handle::current();
+    let app2 = app.clone();
+    let n = q.paths.len();
+    let what = q.paths.join(", ");
+    let dest_v = q.dest.clone();
+    let job = app.jobs.start("download", &user.id, &format!("Copying {n} from the network"), move |job| {
+        let (p, mut c) = connect(&app2, &id, &q.password, &rt)?;
+        for rp in &q.paths {
+            let full = remote_path(&p, rp)?;
+            if let Ok(list) = c.list(full.rsplit_once('/').map(|(a, _)| if a.is_empty() { "/" } else { a }).unwrap_or("/")) {
+                if let Some(e) = list.iter().find(|e| full.ends_with(&format!("/{}", e.name))) {
+                    job.add_total(e.size.max(1));
+                }
+            }
+            c.get_tree(&full, &dest.full, job)?;
+        }
+        Ok(None)
+    });
+    app.log(&user, "network copy in", &what, &dest_v);
+    Ok(Json(json!({"job": job.id})))
+}
+
+#[derive(Deserialize)]
+pub struct PutQ {
+    sources: Vec<String>,
+    dest: String,
+    #[serde(default)]
+    password: String,
+}
+
+pub async fn remote_put(State(app): State<Arc<App>>, user: User, AxPath(id): AxPath<String>, Json(q): Json<PutQ>) -> ApiResult<Json<Value>> {
+    admin(&user)?;
+    let mut srcs = Vec::new();
+    for s in &q.sources {
+        let r = app.check(&user, s, Level::View)?;
+        app.require_open(&user, &r)?;
+        srcs.push(r);
+    }
+    let rt = tokio::runtime::Handle::current();
+    let (app2, uid) = (app.clone(), user.id.clone());
+    let (what, dest_v) = (q.sources.join(", "), q.dest.clone());
+    let job = app.jobs.start("upload", &user.id, &format!("Copying {} to the network", srcs.len()), move |job| {
+        for s in &srcs {
+            job.add_total(util::tree_size(&s.full).0.max(1));
+        }
+        let (p, mut c) = connect(&app2, &id, &q.password, &rt)?;
+        let dest = remote_path(&p, &q.dest)?;
+        // Protected files never leave the house unless opened by the admin just now.
+        for s in &srcs {
+            let base = s.full.clone();
+            let root_v = s.vpath();
+            let keep = |l: &Path| {
+                let rel = l.strip_prefix(&base).map(|r| r.to_string_lossy().to_string()).unwrap_or_default();
+                let v = if rel.is_empty() { root_v.clone() } else { format!("{root_v}/{rel}") };
+                !app2.path_is_protected(&v) || app2.is_unlocked(&User { id: uid.clone(), name: String::new(), admin: true, token: None, username: None }, &v)
+            };
+            c.put_tree(&s.full, &dest, job, &keep)?;
+        }
+        Ok(None)
+    });
+    app.log(&user, "network copy out", &what, &dest_v);
+    Ok(Json(json!({"job": job.id})))
+}
+
+#[derive(Deserialize)]
+pub struct RActQ {
+    /// "mkdir", "delete" or "rename"
+    action: String,
+    path: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    dir: bool,
+    #[serde(default)]
+    password: String,
+}
+
+pub async fn remote_act(State(app): State<Arc<App>>, user: User, AxPath(id): AxPath<String>, Json(q): Json<RActQ>) -> ApiResult<Json<Value>> {
+    admin(&user)?;
+    let rt = tokio::runtime::Handle::current();
+    let app2 = app.clone();
+    let act = q.action.clone();
+    tokio::task::spawn_blocking(move || -> Result<()> {
+        let (p, mut c) = connect(&app2, &id, &q.password, &rt)?;
+        let full = remote_path(&p, &q.path)?;
+        match q.action.as_str() {
+            "mkdir" => {
+                crate::app::check_name(&q.name).map_err(|e| anyhow!(e))?;
+                c.mkdir(&format!("{}/{}", full.trim_end_matches('/'), q.name))
+            }
+            "delete" => c.remove(&full, q.dir),
+            "rename" => {
+                crate::app::check_name(&q.name).map_err(|e| anyhow!(e))?;
+                let parent = full.rsplit_once('/').map(|(a, _)| a).unwrap_or("");
+                c.rename(&full, &format!("{parent}/{}", q.name))
+            }
+            _ => bail!("Unknown action."),
+        }
+    })
+    .await
+    .map_err(|_| ApiError::internal("Stopped."))?
+    .map_err(|e| ApiError::bad(format!("The server said: {e}")))?;
+    app.log(&user, &format!("network {act}"), "", "");
+    Ok(Json(json!({"ok": true})))
+}

@@ -1,0 +1,24 @@
+# Roost File Manager next to a Home Assistant that runs in Docker (no Apps section).
+# People sign in with their Home Assistant account.
+services:
+  roost-file-manager:
+    image: ghcr.io/hradhi4/amd64-roost-file-manager:latest   # use aarch64-… on a Raspberry Pi
+    container_name: roost-file-manager
+    restart: unless-stopped
+    ports:
+      - "8099:8099"
+    environment:
+      RFM_MODE: standalone
+      # Your Home Assistant, as this container can reach it:
+      RFM_HA_URL: http://homeassistant.local:8123
+      # The address you will open Roost File Manager at (used for signing in):
+      RFM_PUBLIC_URL: http://192.168.1.10:8099
+      # The folders it may show, as name=path inside the container (add :ro for look only):
+      RFM_ROOTS: config=/config,media=/media,share=/share
+      # Optional: a long-lived token from your Home Assistant profile, for device names in the editor.
+      # RFM_HA_TOKEN: ...
+    volumes:
+      - ./data:/data
+      - /path/to/homeassistant/config:/config
+      - /path/to/media:/media
+      - /path/to/share:/share

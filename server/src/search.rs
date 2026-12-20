@@ -1,0 +1,202 @@
+//! Search by name and by words inside files, and the storage map with copies of the same file.
+use crate::app::{App, User};
+use crate::error::{ApiError, ApiResult};
+use crate::settings::Level;
+use crate::util;
+use axum::extract::{Query, State};
+use axum::Json;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::io::Read;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+#[derive(Deserialize)]
+pub struct SearchQ {
+    q: String,
+    /// Search only under this path (else every place you can see).
+    #[serde(default)]
+    within: String,
+    /// "all", "image", "drawing", "document", "big", "week"
+    #[serde(default)]
+    filter: String,
+    #[serde(default = "yes")]
+    inside: bool,
+    #[serde(default)]
+    hidden: bool,
+}
+fn yes() -> bool { true }
+
+pub async fn search(State(app): State<Arc<App>>, user: User, Query(q): Query<SearchQ>) -> ApiResult<Json<Value>> {
+    let needle = q.q.trim().to_lowercase();
+    if needle.chars().count() < 2 {
+        return Err(ApiError::bad("Type at least two letters."));
+    }
+    let starts: Vec<crate::app::Resolved> = if q.within.is_empty() {
+        app.cfg.roots.iter().filter(|r| app.level(&user, &r.id) >= Level::View).filter_map(|r| app.resolve(&r.id).ok()).collect()
+    } else {
+        vec![app.check(&user, &q.within, Level::View)?]
+    };
+    let app2 = app.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        let started = Instant::now();
+        let mut found = Vec::new();
+        let mut places = std::collections::BTreeSet::new();
+        let week_ago = util::now() - 7 * 86400;
+        'outer: for start in &starts {
+            let base = start.full.clone();
+            let walker = walkdir::WalkDir::new(&base).follow_links(false).into_iter().filter_entry(|e| q.hidden || e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'));
+            for e in walker.flatten() {
+                if started.elapsed() > Duration::from_secs(15) || found.len() >= 300 {
+                    break 'outer;
+                }
+                if e.depth() == 0 {
+                    continue;
+                }
+                let name = e.file_name().to_string_lossy().to_string();
+                let rel = e.path().strip_prefix(&base).unwrap().to_string_lossy().to_string();
+                let vpath = format!("{}/{}", start.vpath(), rel);
+                let is_dir = e.file_type().is_dir();
+                let Ok(meta) = e.metadata() else { continue };
+                let kind = util::kind_of(&name, is_dir);
+                let ok_filter = match q.filter.as_str() {
+                    "image" | "pictures" => kind == "image" || kind == "svg",
+                    "drawing" | "drawings" => kind == "drawing",
+                    "document" | "documents" => matches!(kind, "pdf" | "file" | "code"),
+                    "big" => meta.len() > 100_000_000,
+                    "week" => util::mtime(&meta) >= week_ago,
+                    _ => true,
+                };
+                if !ok_filter {
+                    continue;
+                }
+                let protected = app2.path_is_protected(&vpath);
+                if name.to_lowercase().contains(&needle) {
+                    places.insert(start.root.label.clone());
+                    found.push(json!({"path": vpath, "name": name, "kind": if protected && !is_dir {"lock"} else {kind}, "dir": is_dir, "size": meta.len(), "modified": util::mtime(&meta), "where": parent_of(&vpath)}));
+                    continue;
+                }
+                // Words inside text files (never inside protected ones).
+                if q.inside && !is_dir && !protected && util::is_text(&name) && meta.len() < 2_000_000 {
+                    if let Some((line_no, line)) = find_in_file(e.path(), &needle) {
+                        places.insert(start.root.label.clone());
+                        found.push(json!({"path": vpath, "name": name, "kind": kind, "dir": false, "size": meta.len(), "modified": util::mtime(&meta), "where": parent_of(&vpath), "line": line_no, "snippet": line}));
+                    }
+                }
+            }
+        }
+        json!({"results": found, "places": places, "truncated": found.len() >= 300})
+    })
+    .await
+    .map_err(|_| ApiError::internal("Search stopped."))?;
+    Ok(Json(res))
+}
+
+fn parent_of(v: &str) -> String {
+    v.rsplit_once('/').map(|(p, _)| p.to_string()).unwrap_or_default()
+}
+
+fn find_in_file(p: &std::path::Path, needle: &str) -> Option<(usize, String)> {
+    let mut s = String::new();
+    std::fs::File::open(p).ok()?.read_to_string(&mut s).ok()?;
+    for (i, line) in s.lines().enumerate() {
+        if line.to_lowercase().contains(needle) {
+            let t = line.trim();
+            let cut: String = t.chars().take(140).collect();
+            return Some((i + 1, cut));
+        }
+    }
+    None
+}
+
+#[derive(Deserialize)]
+pub struct StorageQ {
+    root: String,
+}
+
+pub async fn storage(State(app): State<Arc<App>>, user: User, Query(q): Query<StorageQ>) -> ApiResult<Json<Value>> {
+    let r = app.check(&user, &q.root, Level::View)?;
+    let (free, total) = util::disk_space(&r.full);
+    let res = tokio::task::spawn_blocking(move || {
+        let mut groups: HashMap<String, u64> = HashMap::new();
+        let mut biggest: Vec<(u64, String)> = Vec::new();
+        let mut used = 0u64;
+        for e in walkdir::WalkDir::new(&r.full).follow_links(false).into_iter().flatten() {
+            if !e.file_type().is_file() {
+                continue;
+            }
+            let len = e.metadata().map(|m| m.len()).unwrap_or(0);
+            used += len;
+            let rel = e.path().strip_prefix(&r.full).unwrap().to_string_lossy().to_string();
+            let top = rel.split('/').next().unwrap_or("").to_string();
+            let top = if rel.contains('/') { top } else { "(files here)".into() };
+            *groups.entry(top).or_default() += len;
+            biggest.push((len, rel));
+            if biggest.len() > 200 {
+                biggest.sort_by(|a, b| b.0.cmp(&a.0));
+                biggest.truncate(20);
+            }
+        }
+        biggest.sort_by(|a, b| b.0.cmp(&a.0));
+        biggest.truncate(20);
+        let mut g: Vec<_> = groups.into_iter().collect();
+        g.sort_by(|a, b| b.1.cmp(&a.1));
+        json!({
+            "free": free, "total": total, "used": used,
+            "groups": g.iter().map(|(n, s)| json!({"name": n, "size": s, "path": if n == "(files here)" { r.vpath() } else { format!("{}/{}", r.vpath(), n) }})).collect::<Vec<_>>(),
+            "biggest": biggest.iter().map(|(s, p)| json!({"path": format!("{}/{}", r.vpath(), p), "name": p.rsplit('/').next().unwrap_or(p), "size": s, "where": parent_of(&format!("{}/{}", r.vpath(), p)), "kind": util::kind_of(p, false)})).collect::<Vec<_>>(),
+        })
+    })
+    .await
+    .map_err(|_| ApiError::internal("Measuring stopped."))?;
+    Ok(Json(res))
+}
+
+/// Find files saved more than once (same size and same content), as a job.
+pub async fn duplicates(State(app): State<Arc<App>>, user: User, Json(q): Json<StorageQ>) -> ApiResult<Json<Value>> {
+    let r = app.check(&user, &q.root, Level::View)?;
+    let job = app.jobs.start("duplicates", &user.id, "Looking for copies", move |job| {
+        let mut by_size: HashMap<u64, Vec<std::path::PathBuf>> = HashMap::new();
+        for e in walkdir::WalkDir::new(&r.full).follow_links(false).into_iter().flatten() {
+            job.checkpoint()?;
+            if e.file_type().is_file() {
+                let len = e.metadata().map(|m| m.len()).unwrap_or(0);
+                if len >= 64 * 1024 {
+                    by_size.entry(len).or_default().push(e.path().to_path_buf());
+                }
+            }
+        }
+        let candidates: Vec<_> = by_size.into_iter().filter(|(_, v)| v.len() > 1).collect();
+        job.add_total(candidates.iter().map(|(s, v)| s * v.len() as u64).sum::<u64>().max(1));
+        let mut groups = Vec::new();
+        let mut wasted = 0u64;
+        for (size, files) in candidates {
+            let mut by_hash: HashMap<String, Vec<String>> = HashMap::new();
+            for f in files {
+                job.checkpoint()?;
+                let mut h = blake3::Hasher::new();
+                if let Ok(mut file) = std::fs::File::open(&f) {
+                    let mut buf = vec![0u8; 1 << 20];
+                    while let Ok(n) = file.read(&mut buf) {
+                        if n == 0 {
+                            break;
+                        }
+                        h.update(&buf[..n]);
+                    }
+                }
+                job.add_done(size);
+                let rel = f.strip_prefix(&r.full).unwrap().to_string_lossy().to_string();
+                by_hash.entry(h.finalize().to_hex().to_string()).or_default().push(format!("{}/{}", r.vpath(), rel));
+            }
+            for (_, paths) in by_hash.into_iter().filter(|(_, p)| p.len() > 1) {
+                wasted += size * (paths.len() as u64 - 1);
+                groups.push(json!({"size": size, "paths": paths}));
+            }
+        }
+        groups.sort_by(|a, b| b["size"].as_u64().cmp(&a["size"].as_u64()));
+        let count: usize = groups.iter().map(|g| g["paths"].as_array().map(|a| a.len()).unwrap_or(0)).sum();
+        Ok(Some(json!({"groups": groups, "wasted": wasted, "files": count})))
+    });
+    Ok(Json(json!({"job": job.id})))
+}

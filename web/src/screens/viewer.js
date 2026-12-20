@@ -1,0 +1,421 @@
+// Viewers: picture (crop and resize only), SVG, sound, video, PDF, drawings (DXF and DWG) and archives.
+import { get, post, url } from "../api.js";
+import { t } from "../i18n.js";
+import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, toast, ask } from "../ui.js";
+import { nameOf, parentOf, canEdit, canUpload, changed } from "../state.js";
+import { go, isTablet, toggleFullscreen } from "../main.js";
+import { guarded, fail, download, prettyPath, shareLink } from "../actions.js";
+import { archiveScreen } from "./archive.js";
+
+const header = (title, sub, right) =>
+  h("div", { class: "pad" }, h("div", { class: "row-flex" },
+    ibtn(t("Back"), "chevron-left", () => (history.length > 1 ? history.back() : go("files")), { tone: 0 }),
+    h("div", { class: "grow" }, h("h1", { class: "title small", style: { fontSize: "20px", overflowWrap: "anywhere" } }, title), sub ? h("span", { class: "muted", style: { fontSize: "13px" } }, sub) : null),
+    right, ibtn(t("Full screen"), "expand", toggleFullscreen)));
+
+export function viewerScreen(path) {
+  const root = h("div", { class: "screen" }, h("div", { class: "empty" }, t("Opening…")));
+  let cleanup = () => {};
+  guarded(() => get("stat", { path }))
+    .then((e) => {
+      const s = { ...e, path };
+      const view = { image: imageViewer, svg: svgViewer, sound: soundViewer, video: videoViewer, pdf: pdfViewer, drawing: drawingViewer, zip: (x) => ({ el: archiveScreen(x) }) }[e.kind];
+      if (!view) return go(`files/${parentOf(path)}`);
+      const v = view(s);
+      cleanup = v.cleanup || cleanup;
+      root.replaceWith(v.el);
+    })
+    .catch((e) => root.replaceChildren(h("div", { class: "empty", style: { height: "100%", justifyContent: "center" } }, icon("warning", 48, 0.3), t(e.message), btn(t("Back"), () => history.back(), "primary"))));
+  return { el: root, cleanup: () => cleanup() };
+}
+
+// ---------- picture: crop and resize ----------
+const RATIOS = [["Free crop", 0], ["Square", 1], ["4:3", 4 / 3], ["16:9", 16 / 9], ["9:16", 9 / 16]];
+
+function imageViewer(e) {
+  const root = h("div", { class: "screen" });
+  const st = { mode: "view", ratio: 0, ratioName: "Free crop", w: 0, h: 0, nw: 0, nh: 0, lock: true, crop: null, info: null };
+  const img = h("img", { src: url("raw", { path: e.path }), alt: e.name, draggable: "false" });
+  const stage = h("div", { class: "viewer-stage", style: { height: isTablet() ? "min(60vh, 560px)" : "270px" } }, img);
+  const box = h("div", { class: "cropbox", style: { display: "none" } });
+  ["33.3%", "66.6%"].forEach((p) => { box.append(h("div", { class: "g", style: { left: p, top: 0, bottom: 0, width: "1px" } }), h("div", { class: "g", style: { top: p, left: 0, right: 0, height: "1px" } })); });
+  const corners = [["left", "top"], ["right", "top"], ["left", "bottom"], ["right", "bottom"]].map(([a, b]) => {
+    const c = h("div", { class: "h", "data-c": a[0] + b[0], style: { [a]: "-5px", [b]: "-5px", [`border${a === "left" ? "Right" : "Left"}`]: "none", [`border${b === "top" ? "Bottom" : "Top"}`]: "none", cursor: a === b ? "nwse-resize" : "nesw-resize" } });
+    box.append(c);
+    return c;
+  });
+  stage.append(box);
+  const panel = h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } });
+  const canSave = canUpload(e.path);
+
+  const imgRect = () => {
+    const r = img.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+  };
+  const placeBox = () => {
+    if (!st.crop) return (box.style.display = "none");
+    const r = imgRect();
+    Object.assign(box.style, { display: "block", left: r.x + st.crop.x * r.w + "px", top: r.y + st.crop.y * r.h + "px", width: st.crop.w * r.w + "px", height: st.crop.h * r.h + "px" });
+  };
+  const setRatio = (name, ratio) => {
+    st.ratio = ratio;
+    st.ratioName = name;
+    // Largest centred frame of that shape (crop is kept in fractions of the picture).
+    const ar = st.info.width / st.info.height;
+    let w = 1, hh = 1;
+    if (ratio) { if (ratio > ar) hh = ar / ratio; else w = ratio / ar; }
+    w *= 0.9; hh *= 0.9;
+    st.crop = { x: (1 - w) / 2, y: (1 - hh) / 2, w, h: hh };
+    placeBox();
+    updateSize();
+  };
+  // Dragging the frame or its corners.
+  let drag = null;
+  box.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault();
+    box.setPointerCapture(ev.pointerId);
+    drag = { c: ev.target.dataset.c || "move", x: ev.clientX, y: ev.clientY, start: { ...st.crop } };
+  });
+  box.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    const r = imgRect();
+    const dx = (ev.clientX - drag.x) / r.w, dy = (ev.clientY - drag.y) / r.h;
+    let { x, y, w, h: hh } = drag.start;
+    const min = 0.05;
+    if (drag.c === "move") { x = Math.min(Math.max(0, x + dx), 1 - w); y = Math.min(Math.max(0, y + dy), 1 - hh); }
+    else {
+      if (drag.c.includes("l")) { const nx = Math.min(Math.max(0, x + dx), x + w - min); w += x - nx; x = nx; }
+      if (drag.c.includes("r")) w = Math.min(Math.max(min, w + dx), 1 - x);
+      if (drag.c.includes("t")) { const ny = Math.min(Math.max(0, y + dy), y + hh - min); hh += y - ny; y = ny; }
+      if (drag.c.includes("b")) hh = Math.min(Math.max(min, hh + dy), 1 - y);
+      if (st.ratio) {
+        const ar = st.info.width / st.info.height;
+        hh = Math.min((w * ar) / st.ratio, 1 - y);
+        w = (hh * st.ratio) / ar;
+      }
+    }
+    st.crop = { x, y, w, h: hh };
+    placeBox();
+    updateSize();
+  });
+  box.addEventListener("pointerup", () => (drag = null));
+  window.addEventListener("resize", placeBox);
+
+  const wIn = h("input", { type: "number", min: 1, max: 20000, "aria-label": t("Width in pixels") });
+  const hIn = h("input", { type: "number", min: 1, max: 20000, "aria-label": t("Height in pixels") });
+  const est = h("div", { class: "muted", style: { fontSize: "13px" } });
+  const cropPx = () => st.crop ? { x: Math.round(st.crop.x * st.info.width), y: Math.round(st.crop.y * st.info.height), w: Math.round(st.crop.w * st.info.width), h: Math.round(st.crop.h * st.info.height) } : null;
+  function updateSize(keep) {
+    const c = cropPx();
+    const bw = c ? c.w : st.info.width, bh = c ? c.h : st.info.height;
+    if (!keep) { st.nw = bw; st.nh = bh; }
+    wIn.value = st.nw;
+    hIn.value = st.nh;
+    const ratio = (st.nw * st.nh) / (st.info.width * st.info.height);
+    est.textContent = t("About {size} after saving", { size: bytes(Math.max(10000, e.size * ratio)) });
+  }
+  wIn.oninput = () => { st.nw = +wIn.value || 1; if (st.lock) { const c = cropPx(); st.nh = Math.round((st.nw * (c ? c.h : st.info.height)) / (c ? c.w : st.info.width)); } updateSize(true); };
+  hIn.oninput = () => { st.nh = +hIn.value || 1; if (st.lock) { const c = cropPx(); st.nw = Math.round((st.nh * (c ? c.w : st.info.width)) / (c ? c.h : st.info.height)); } updateSize(true); };
+  const preset = (f) => { const c = cropPx(); const bw = c ? c.w : st.info.width, bh = c ? c.h : st.info.height; const s = f(bw, bh); st.nw = Math.max(1, Math.round(bw * s)); st.nh = Math.max(1, Math.round(bh * s)); updateSize(true); };
+
+  async function saveAs(mode) {
+    if (mode === "replace" && !(await ask(t("Replace the original?"), t("The original goes to the recycle bin, so you can still get it back."), [{ label: t("Replace original"), value: true, cls: "primary" }, { label: t("Cancel"), value: false }]))) return;
+    try {
+      const r = await post("image/edit", { path: e.path, crop: st.mode === "crop" ? cropPx() : null, width: st.nw, height: st.nh, save: mode });
+      toast(mode === "replace" ? t("Saved.") : t("Saved as {name}.", { name: nameOf(r.path) }));
+      changed();
+      go(`view/${r.path}`);
+    } catch (er) { fail(er); }
+  }
+
+  function drawPanel() {
+    st.mode === "crop" ? (st.crop || setRatio(st.ratioName, st.ratio)) : ((st.crop = null), placeBox());
+    if (st.mode !== "crop") updateSize(st.mode === "resize");
+    panel.replaceChildren(
+      canSave ? h("div", { class: "seg" }, chip(t("Crop"), st.mode === "crop", () => { st.mode = st.mode === "crop" ? "view" : "crop"; drawPanel(); }, "crop"),
+        chip(t("Resize"), st.mode === "resize", () => { st.mode = st.mode === "resize" ? "view" : "resize"; if (st.mode === "resize") updateSize(); drawPanel(); }, "expand")) : null,
+      st.mode === "crop" ? h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Crop shape")),
+        h("div", { class: "row-flex", style: { gap: "8px" } }, RATIOS.map(([n, r]) => chip(t(n), st.ratioName === n, () => { setRatio(n, r); drawPanel(); }, null, "grow")))) : null,
+      st.mode !== "view" ? h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("New size")),
+        h("div", { class: "row-flex", style: { alignItems: "flex-end", gap: "8px" } }, h("label", { class: "field flex" }, t("Width"), wIn),
+          h("button", { class: "ibtn " + (st.lock ? "on" : ""), "aria-pressed": st.lock ? "true" : "false", "aria-label": t("Keep the shape when changing size"), title: t("Keep the shape"), onclick: () => { st.lock = !st.lock; drawPanel(); } }, icon(st.lock ? "link" : "link-off", 20)),
+          h("label", { class: "field flex" }, t("Height"), hIn)),
+        h("div", { class: "row-flex", style: { gap: "8px" } }, chip(t("Half size"), false, () => preset(() => 0.5), null, "grow sm"), chip("Full HD", false, () => preset((w, hh) => Math.min(1, 1920 / Math.max(w, hh))), null, "grow sm"),
+          chip(t("Small for web"), false, () => preset((w, hh) => Math.min(1, 1200 / Math.max(w, hh))), null, "grow sm")), est) : null,
+      st.mode !== "view" ? h("div", { class: "row-flex", style: { marginTop: "6px" } }, canEdit(e.path) ? btn(t("Replace original"), () => saveAs("replace"), "big flex") : null, btn(t("Save as copy"), () => saveAs("copy"), "primary big flex"))
+        : h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "big flex", "download"), canEdit(e.path) ? btn(t("Share"), () => shareLink(e.path), "big flex", "share") : null));
+  }
+
+  get("image/info", { path: e.path }).then((info) => {
+    st.info = info;
+    root.querySelector(".sub-line").textContent = `${info.width} × ${info.height} · ${bytes(info.size)}`;
+    drawPanel();
+  }).catch(fail);
+  img.onload = placeBox;
+  const head = header(e.name, "", null);
+  head.querySelector(".muted")?.remove();
+  head.querySelector(".grow").append(h("span", { class: "muted sub-line", style: { fontSize: "13px" } }, bytes(e.size)));
+  root.append(head, h("div", { class: "scroll", style: { padding: "14px 20px 30px", display: "flex", flexDirection: "column", gap: "14px", maxWidth: "760px", width: "100%", marginInline: "auto" } }, stage, panel));
+  return { el: root, cleanup: () => window.removeEventListener("resize", placeBox) };
+}
+
+// ---------- SVG ----------
+function svgViewer(e) {
+  const st = { zoom: "fit", dark: false, code: null };
+  const root = h("div", { class: "screen" });
+  const area = h("div", { class: "checker", style: { height: isTablet() ? "60vh" : "260px", borderRadius: "14px", display: "flex", alignItems: "center", justifyContent: "center", overflow: "auto" } });
+  const img = h("img", { src: url("raw", { path: e.path }), alt: e.name, style: { maxWidth: "90%", maxHeight: "90%" } });
+  area.append(img);
+  const codeBox = h("pre", { style: { display: "none", margin: 0, padding: "12px", borderRadius: "12px", background: "var(--bg)", fontFamily: "var(--mono)", fontSize: "12px", maxHeight: "40vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" } });
+  const chips = h("div", { class: "row-flex", style: { gap: "8px" } });
+  const draw = () => {
+    area.classList.toggle("dark", st.dark);
+    Object.assign(img.style, st.zoom === "fit" ? { maxWidth: "90%", maxHeight: "90%", width: "", height: "" } : { maxWidth: "none", maxHeight: "none", width: img.naturalWidth * 2 + "px" });
+    codeBox.style.display = st.code ? "block" : "none";
+    chips.replaceChildren(chip(t("Fit"), st.zoom === "fit", () => { st.zoom = "fit"; draw(); }, null, "grow sm"), chip("200%", st.zoom === "2", () => { st.zoom = "2"; draw(); }, null, "grow sm"),
+      chip(t("Dark back"), st.dark, () => { st.dark = !st.dark; draw(); }, null, "grow sm"),
+      chip(t("See code"), !!st.code, async () => { if (st.code) st.code = null; else { st.code = (await get("text", { path: e.path })).content; codeBox.textContent = st.code; } draw(); }, null, "grow sm"));
+  };
+  draw();
+  root.append(header(e.name, t("{size} · a drawing, sharp at any size", { size: bytes(e.size) }), null),
+    h("div", { class: "scroll", style: { padding: "14px 20px 30px", maxWidth: "760px", width: "100%", marginInline: "auto" } },
+      h("section", { class: "card", style: { padding: "14px" } }, area, chips, codeBox,
+        h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex", "download"), btn(t("Edit code"), () => go(`edit/${e.path}`), "flex", "file-code")))));
+  return { el: root };
+}
+
+// ---------- sound ----------
+function soundViewer(e) {
+  const root = h("div", { class: "screen" });
+  const audio = h("audio", { src: url("raw", { path: e.path }), preload: "metadata" });
+  const bars = 48;
+  const wave = h("div", { class: "wave", role: "slider", "aria-label": t("Position"), tabindex: "0" });
+  let peaks = Array.from({ length: bars }, (_, i) => 0.25 + 0.75 * Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.21)));
+  const timeL = h("span"), timeR = h("span", { style: { marginInlineStart: "auto" } });
+  const playBtn = h("button", { "aria-label": t("Play"), style: { width: "64px", height: "64px", borderRadius: "32px", border: 0, background: "var(--accent)", color: "#1E1C18", display: "flex", alignItems: "center", justifyContent: "center" } }, icon("play", 28));
+  const fmt = (s) => (isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
+  const draw = () => {
+    const p = audio.duration ? audio.currentTime / audio.duration : 0;
+    wave.replaceChildren(...peaks.map((v, i) => h("div", { class: i / bars < p ? "p" : "", style: { height: Math.round(8 + v * 46) + "px" } })));
+    wave.setAttribute("aria-valuenow", Math.round(p * 100));
+    timeL.textContent = fmt(audio.currentTime);
+    timeR.textContent = fmt(audio.duration);
+    playBtn.replaceChildren(icon(audio.paused ? "play" : "pause", 28));
+    playBtn.setAttribute("aria-label", audio.paused ? t("Play") : t("Pause"));
+  };
+  ["timeupdate", "play", "pause", "loadedmetadata", "ended"].forEach((ev) => audio.addEventListener(ev, draw));
+  playBtn.onclick = () => (audio.paused ? audio.play() : audio.pause());
+  wave.onclick = (ev) => { const r = wave.getBoundingClientRect(); let x = (ev.clientX - r.left) / r.width; if (document.dir === "rtl") x = 1 - x; audio.currentTime = x * (audio.duration || 0); };
+  wave.onkeydown = (ev) => { if (ev.key === "ArrowRight") audio.currentTime += 5; if (ev.key === "ArrowLeft") audio.currentTime -= 5; };
+  // The real shape of the sound, for files small enough to read quickly.
+  if (e.size < 25e6 && window.AudioContext) {
+    fetch(url("raw", { path: e.path })).then((r) => r.arrayBuffer()).then((b) => new AudioContext().decodeAudioData(b)).then((buf) => {
+      const d = buf.getChannelData(0), step = Math.floor(d.length / bars);
+      peaks = Array.from({ length: bars }, (_, i) => { let m = 0; for (let j = i * step; j < (i + 1) * step; j += 64) m = Math.max(m, Math.abs(d[j])); return m; });
+      const max = Math.max(...peaks, 0.01);
+      peaks = peaks.map((v) => 0.12 + (0.88 * v) / max);
+      draw();
+    }).catch(() => {});
+  }
+  const speeds = [1, 1.25, 1.5, 2, 0.75];
+  const speedBtn = btn("1×", () => { const i = (speeds.indexOf(audio.playbackRate) + 1) % speeds.length; audio.playbackRate = speeds[i]; speedBtn.lastChild.textContent = speeds[i] + "×"; }, "sm");
+  const repeatBtn = ibtn(t("Repeat"), "refresh", () => { audio.loop = !audio.loop; repeatBtn.classList.toggle("on", audio.loop); });
+  const inMedia = e.path.startsWith("media/");
+  const speaker = btn(t("Play on a speaker"), async () => {
+    if (!inMedia) return toast(t("Move it into Media to play it on a speaker."), { bad: true });
+    try {
+      const r = await get("speakers");
+      if (!r.speakers.length) return toast(t("No speakers found in Home Assistant."), { bad: true });
+      const pick = await ask(t("Play on which speaker?"), null, r.speakers.map((s) => ({ label: s.name, value: s.id, icon: "speaker" })));
+      if (pick) { await post("speaker", { path: e.path, entity_id: pick }); toast(t("Playing on the speaker.")); }
+    } catch (er) { fail(er); }
+  }, "sm dark grow", "speaker");
+  draw();
+  root.append(header(e.name, prettyPath(parentOf(e.path)) + " · " + bytes(e.size), null),
+    h("div", { class: "scroll", style: { padding: "14px 20px 30px", maxWidth: "620px", width: "100%", marginInline: "auto" } },
+      h("section", { class: "card" },
+        h("div", { class: "row-flex", style: { gap: "12px" } }, tile("sound"), h("div", { class: "grow" }, h("div", { style: { fontSize: "15px", fontWeight: 600, overflowWrap: "anywhere" } }, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(e.path)) + " · " + bytes(e.size)))),
+        wave, h("div", { class: "row-flex muted", style: { fontSize: "13px" } }, timeL, timeR),
+        h("div", { class: "row-flex", style: { justifyContent: "center", gap: "18px" } },
+          ibtn(t("Back 5 seconds"), "skip-previous", () => (audio.currentTime -= 5), { class: "round" }), playBtn, ibtn(t("Forward 5 seconds"), "skip-next", () => (audio.currentTime += 5), { class: "round" })),
+        h("div", { class: "row-flex", style: { gap: "8px" } }, speedBtn, repeatBtn, speaker), audio)));
+  return { el: root, cleanup: () => audio.pause() };
+}
+
+// ---------- video ----------
+function videoViewer(e) {
+  const v = h("video", { src: url("raw", { path: e.path }), controls: true, playsinline: true, preload: "metadata", style: { width: "100%", maxHeight: "70vh", borderRadius: "14px", background: "#000" } });
+  const root = h("div", { class: "screen" }, header(e.name, bytes(e.size), null),
+    h("div", { class: "scroll", style: { padding: "14px 20px 30px", maxWidth: "980px", width: "100%", marginInline: "auto" } },
+      h("section", { class: "card", style: { padding: "12px" } }, v,
+        h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex", "download"), canEdit(e.path) ? btn(t("Share"), () => shareLink(e.path), "flex", "share") : null))));
+  return { el: root, cleanup: () => v.pause() };
+}
+
+// ---------- PDF ----------
+function pdfViewer(e) {
+  const root = h("div", { class: "screen" });
+  const pages = h("div", { style: { padding: "14px 12px 100px" } });
+  const info = h("span", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, t("Opening…"));
+  let doc = null, scale = 1.25, current = 1;
+  const render = async () => {
+    pages.replaceChildren();
+    for (let n = 1; n <= doc.numPages; n++) {
+      const c = h("canvas", { class: "pdfpage", "data-page": n, "aria-label": t("Page {n}", { n }) });
+      pages.append(c);
+    }
+    const obs = new IntersectionObserver((list) => list.forEach(async (en) => {
+      if (!en.isIntersecting) return;
+      const c = en.target;
+      const n = +c.dataset.page;
+      current = n;
+      info.textContent = t("Page {a} of {b}", { a: n, b: doc.numPages });
+      if (c.dataset.done) return;
+      c.dataset.done = "1";
+      const page = await doc.getPage(n);
+      const vp = page.getViewport({ scale: scale * (window.devicePixelRatio || 1) });
+      c.width = vp.width;
+      c.height = vp.height;
+      c.style.width = vp.width / (window.devicePixelRatio || 1) + "px";
+      await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    }), { root: pages.parentElement, rootMargin: "400px" });
+    pages.querySelectorAll("canvas").forEach((c) => obs.observe(c));
+  };
+  const jumpTo = (n) => pages.querySelector(`[data-page="${Math.min(Math.max(1, n), doc.numPages)}"]`)?.scrollIntoView({ behavior: "smooth" });
+  const find = async () => {
+    const q = await import("../ui.js").then((u) => u.askText(t("Find in PDF"), t("Words"), "", t("Find")));
+    if (!q || !doc) return;
+    for (let n = current; n <= doc.numPages; n++) {
+      const tc = await (await doc.getPage(n)).getTextContent();
+      if (tc.items.map((i) => i.str).join(" ").toLowerCase().includes(q.toLowerCase())) return jumpTo(n), toast(t("Found on page {n}.", { n }));
+    }
+    toast(t("Not found after this page."));
+  };
+  root.append(header(e.name, bytes(e.size), ibtn(t("Download"), "download", () => download(e.path))),
+    h("div", { class: "row-flex wrap", style: { padding: "10px 20px 0", gap: "8px" } }, info, h("div", { class: "grow" }),
+      ibtn(t("Previous page"), "chevron-left", () => jumpTo(current - 1), { tone: 0 }), ibtn(t("Next page"), "chevron-right", () => jumpTo(current + 1), { tone: 0 }),
+      ibtn(t("Smaller"), "minus", () => { scale = Math.max(0.5, scale - 0.25); render(); }), ibtn(t("Bigger"), "plus", () => { scale = Math.min(4, scale + 0.25); render(); }),
+      ibtn(t("Find in PDF"), "search", find)),
+    h("div", { class: "scroll" }, pages));
+  import("pdfjs-dist").then(async (pdfjs) => {
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdf.worker.min.mjs", location.href.split("#")[0]).toString();
+    doc = await pdfjs.getDocument({ url: url("raw", { path: e.path }), isEvalSupported: false, enableXfa: false }).promise;
+    info.textContent = t("Page {a} of {b}", { a: 1, b: doc.numPages });
+    render();
+  }).catch((er) => { info.textContent = t("This PDF can't be shown."); console.warn(er); });
+  return { el: root, cleanup: () => { try { doc?.loadingTask?.destroy?.(); } catch {} } };
+}
+
+// ---------- drawings: DXF in full, DWG by its saved preview ----------
+function drawingViewer(e) {
+  const root = h("div", { class: "screen" });
+  const isDxf = e.name.toLowerCase().endsWith(".dxf");
+  const area = h("div", { style: { position: "relative", height: isTablet() ? "62vh" : "300px", borderRadius: "12px", background: "#13263D", overflow: "hidden", touchAction: "none" } });
+  const chips = h("div", { class: "row-flex", style: { gap: "8px" } });
+  const note = h("div", { class: "muted", style: { fontSize: "13px" } });
+  const st = { layers: new Map(), measure: false, pts: [], vb: null, full: null, svg: null };
+
+  const fit = () => { if (st.svg && st.full) { st.vb = { ...st.full }; setVb(); } };
+  const setVb = () => st.svg.setAttribute("viewBox", `${st.vb.x} ${st.vb.y} ${st.vb.w} ${st.vb.h}`);
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+
+  async function dxf() {
+    const text = (await get("text", { path: e.path })).content;
+    const DxfParser = (await import("dxf-parser")).default;
+    const d = new DxfParser().parseSync(text);
+    const svg = el("svg", { width: "100%", height: "100%", "aria-label": e.name, role: "img", preserveAspectRatio: "xMidYMid meet" });
+    const g = el("g", { transform: "scale(1,-1)", fill: "none", stroke: "#9FC3E8", "stroke-width": "1", "vector-effect": "non-scaling-stroke" });
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const grow = (x, y) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); };
+    const groups = new Map();
+    const layerG = (name) => { if (!groups.has(name)) { const lg = el("g", { "data-layer": name }); groups.set(name, lg); g.append(lg); } return groups.get(name); };
+    for (const en of d.entities || []) {
+      const lg = layerG(en.layer || "0");
+      const s = { "vector-effect": "non-scaling-stroke" };
+      if (en.type === "LINE" && en.vertices?.length >= 2) {
+        const [a, b] = en.vertices; grow(a.x, a.y); grow(b.x, b.y);
+        lg.append(el("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, ...s }));
+      } else if ((en.type === "LWPOLYLINE" || en.type === "POLYLINE") && en.vertices?.length) {
+        en.vertices.forEach((v) => grow(v.x, v.y));
+        const pts = en.vertices.map((v) => `${v.x},${v.y}`).join(" ");
+        lg.append(el(en.shape ? "polygon" : "polyline", { points: pts, ...s }));
+      } else if (en.type === "CIRCLE") {
+        grow(en.center.x - en.radius, en.center.y - en.radius); grow(en.center.x + en.radius, en.center.y + en.radius);
+        lg.append(el("circle", { cx: en.center.x, cy: en.center.y, r: en.radius, ...s }));
+      } else if (en.type === "ARC") {
+        const a0 = en.startAngle, a1 = en.endAngle, r = en.radius, c = en.center;
+        const p0 = [c.x + r * Math.cos(a0), c.y + r * Math.sin(a0)], p1 = [c.x + r * Math.cos(a1), c.y + r * Math.sin(a1)];
+        let sweep = a1 - a0; if (sweep < 0) sweep += Math.PI * 2;
+        grow(c.x - r, c.y - r); grow(c.x + r, c.y + r);
+        lg.append(el("path", { d: `M${p0[0]},${p0[1]} A${r},${r} 0 ${sweep > Math.PI ? 1 : 0} 1 ${p1[0]},${p1[1]}`, ...s }));
+      } else if ((en.type === "TEXT" || en.type === "MTEXT") && en.text != null && (en.startPoint || en.position)) {
+        const p = en.startPoint || en.position;
+        grow(p.x, p.y);
+        const tx = el("text", { x: p.x, y: -p.y, transform: "scale(1,-1)", fill: "#F2B84B", stroke: "none", "font-size": en.textHeight || en.height || 2.5, "font-family": "Inter, sans-serif" });
+        tx.textContent = String(en.text).replace(/\\P/g, " ").replace(/\{|\}|\\[A-Za-z][^;]*;/g, "");
+        lg.append(tx);
+      }
+    }
+    if (!isFinite(minX)) throw new Error(t("This drawing has nothing that can be shown here."));
+    svg.append(g);
+    const pad = Math.max(maxX - minX, maxY - minY) * 0.04;
+    st.full = { x: minX - pad, y: -maxY - pad, w: maxX - minX + pad * 2, h: maxY - minY + pad * 2 };
+    st.svg = svg;
+    st.groups = groups;
+    groups.forEach((_, k) => st.layers.set(k, true));
+    area.replaceChildren(svg);
+    fit();
+    // Pan and zoom.
+    let pan = null;
+    svg.addEventListener("wheel", (ev) => { ev.preventDefault(); const f = ev.deltaY > 0 ? 1.15 : 1 / 1.15; const r = svg.getBoundingClientRect(); const mx = st.vb.x + ((ev.clientX - r.left) / r.width) * st.vb.w, my = st.vb.y + ((ev.clientY - r.top) / r.height) * st.vb.h; st.vb = { x: mx - (mx - st.vb.x) * f, y: my - (my - st.vb.y) * f, w: st.vb.w * f, h: st.vb.h * f }; setVb(); }, { passive: false });
+    svg.addEventListener("pointerdown", (ev) => {
+      if (st.measure) return measureAt(ev);
+      pan = { x: ev.clientX, y: ev.clientY, vb: { ...st.vb } };
+      svg.setPointerCapture(ev.pointerId);
+    });
+    svg.addEventListener("pointermove", (ev) => { if (!pan) return; const r = svg.getBoundingClientRect(); st.vb = { ...pan.vb, x: pan.vb.x - ((ev.clientX - pan.x) / r.width) * pan.vb.w, y: pan.vb.y - ((ev.clientY - pan.y) / r.height) * pan.vb.h }; setVb(); });
+    svg.addEventListener("pointerup", () => (pan = null));
+    note.textContent = t("{n} layers · drag to move, scroll or pinch to zoom", { n: groups.size });
+  }
+
+  function measureAt(ev) {
+    const r = st.svg.getBoundingClientRect();
+    const x = st.vb.x + ((ev.clientX - r.left) / r.width) * st.vb.w, y = -(st.vb.y + ((ev.clientY - r.top) / r.height) * st.vb.h);
+    st.pts.push([x, y]);
+    if (st.pts.length === 2) {
+      const [[a, b], [c, d]] = st.pts;
+      const dist = Math.hypot(c - a, d - b);
+      note.textContent = t("Distance: {d} drawing units", { d: dist.toFixed(2) });
+      const ln = el("line", { x1: a, y1: b, x2: c, y2: d, stroke: "#F2B84B", "stroke-width": 2, "vector-effect": "non-scaling-stroke", "stroke-dasharray": "6 4" });
+      st.svg.querySelector("g").append(ln);
+      st.pts = [];
+    } else note.textContent = t("Now tap the second point.");
+  }
+
+  function layersSheet() {
+    sheet(() => [sheetTitle(t("Layers")), [...st.layers.keys()].sort().map((k) => {
+      const cb = h("input", { type: "checkbox", checked: st.layers.get(k) });
+      cb.onchange = () => { st.layers.set(k, cb.checked); st.groups.get(k).style.display = cb.checked ? "" : "none"; };
+      return h("label", { class: "row-flex", style: { minHeight: "40px", fontSize: "15px" } }, cb, k);
+    })]);
+  }
+
+  const drawChips = () => chips.replaceChildren(
+    isDxf ? chip(t("Layers"), false, layersSheet, "layers", "grow sm") : null,
+    isDxf ? chip(t("Measure"), st.measure, () => { st.measure = !st.measure; st.pts = []; note.textContent = st.measure ? t("Tap the first point.") : ""; drawChips(); }, "ruler", "grow sm") : null,
+    isDxf ? chip(t("Fit"), false, fit, "expand", "grow sm") : null);
+
+  if (isDxf) dxf().catch((er) => { area.replaceChildren(h("div", { class: "empty", style: { color: "#fff" } }, t(er.message))); });
+  else {
+    const img = h("img", { src: url("dwg_preview", { path: e.path }), alt: e.name, style: { width: "100%", height: "100%", objectFit: "contain", background: "#fff" } });
+    img.onerror = () => area.replaceChildren(h("div", { class: "empty", style: { color: "#E7E1D4" } }, icon("file-drawing", 48, 0.3), t("This drawing has no saved preview. Save it again in AutoCAD to add one.")));
+    area.append(img);
+    note.textContent = t("DWG files show the preview AutoCAD saves inside them. Save as DXF to see every line and layer here.");
+  }
+  drawChips();
+  root.append(header(e.name, bytes(e.size), ibtn(t("Download"), "download", () => download(e.path))),
+    h("div", { class: "scroll", style: { padding: "14px 20px 30px", maxWidth: "1100px", width: "100%", marginInline: "auto" } },
+      h("section", { class: "card", style: { padding: "12px", gap: "10px" } }, area, note, chips)));
+  return { el: root };
+}
