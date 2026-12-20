@@ -1,7 +1,7 @@
 // Recycle bin (the Bin mockup).
 import { get, post } from "../api.js";
 import { t } from "../i18n.js";
-import { h, btn, tile, bytes, ago, ask, toast } from "../ui.js";
+import { h, btn, tile, bytes, ago, ask, toast, swap } from "../ui.js";
 import { changed } from "../state.js";
 import { tabbar } from "../main.js";
 import { fail, prettyPath } from "../actions.js";
@@ -11,7 +11,7 @@ export function binScreen() {
   let data = null;
   const draw = () => {
     const items = data?.items || [];
-    root.replaceChildren(
+    swap(root,
       h("div", { class: "pad" },
         h("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("h1", { class: "title small" }, t("Recycle bin")),
           h("span", { class: "muted", style: { fontSize: "13px" } }, t("Files stay {n} days, then go for good", { n: data?.days ?? 30 }))),

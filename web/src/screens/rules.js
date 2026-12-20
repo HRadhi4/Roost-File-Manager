@@ -1,7 +1,7 @@
 // Rules that run on their own: keep a folder tidy, or send new files to a server.
 import { get, post, del } from "../api.js";
 import { t, tResult } from "../i18n.js";
-import { h, icon, ibtn, chip, btn, toggle, tile, bytes, ago, toast, ask } from "../ui.js";
+import { h, icon, ibtn, chip, btn, toggle, tile, bytes, ago, toast, ask, swap } from "../ui.js";
 import { tabbar, go } from "../main.js";
 import { fail, setRow, prettyPath } from "../actions.js";
 import { track } from "../jobs.js";
@@ -28,7 +28,7 @@ export function rulesScreen(tail) {
   const root = h("div", { class: "screen" });
   let data = null;
   const draw = () => {
-    root.replaceChildren(
+    swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => go("settings"), { tone: 0 }),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Rules"))),
         btn(t("New rule"), () => go("rules/new"), "primary", "plus"))),
@@ -75,7 +75,7 @@ function ruleForm(id) {
     placeSel.onchange = () => { st.place = placeSel.value; st.remote_folder = ""; draw(); };
     const name = h("input", { value: st.name, placeholder: t("Camera pictures"), maxlength: 80 });
     name.oninput = () => (st.name = name.value);
-    root.replaceChildren(
+    swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => go("rules"), { tone: 0 }),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, id ? t("Change rule") : t("New rule"))))),
       h("div", { class: "scroll", style: { padding: "14px 20px 40px", display: "flex", flexDirection: "column", gap: "12px", maxWidth: "560px", width: "100%", marginInline: "auto" } },

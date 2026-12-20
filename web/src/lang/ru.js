@@ -639,5 +639,17 @@ export const RU = {
 "The server did not answer.": "Сервер не ответил.",
 "This kind of archive can't be opened.": "Такой архив открыть нельзя.",
 "Unknown kind of place.": "Неизвестный тип места.",
-"Something in that request wasn't right. Please try again.": "В запросе что-то не так. Попробуйте ещё раз."
+"Something in that request wasn't right. Please try again.": "В запросе что-то не так. Попробуйте ещё раз.",
+"View": "Вид",
+"Side by side": "Рядом",
+"Two folders next to each other, to drag files across": "Две папки рядом, чтобы перетаскивать файлы между ними",
+"Your setup and YAML files": "Ваши настройки и файлы YAML",
+"Files other apps can use": "Файлы, доступные другим приложениям",
+"Files that other apps keep": "Файлы, которые хранят другие приложения",
+"Security certificates (look only)": "Сертификаты безопасности (только просмотр)",
+"Tip: use ··· › Add to favourites on any folder to keep it on this page.": "Совет: нажмите ··· › Добавить в избранное у любой папки, чтобы она была на этой странице.",
+"Home Assistant": "Home Assistant",
+"Shared": "Общая папка",
+"Apps' files": "Файлы приложений",
+"Certificates": "Сертификаты"
 };

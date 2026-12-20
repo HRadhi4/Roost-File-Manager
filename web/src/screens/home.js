@@ -1,11 +1,11 @@
-// The Files home: places, favourites, recent files and storage (the Favourites mockup).
+// The Files home: your folders first, then favourites, recent files and storage.
 import { get } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, chip, tile, bytes, ago } from "../ui.js";
+import { h, icon, ibtn, tile, bytes, ago } from "../ui.js";
 import { S, rootLabel } from "../state.js";
 import { go, tabbar, isTablet, toggleFullscreen } from "../main.js";
 import { openEntry, prettyPath, toggleFav } from "../actions.js";
-import { placeIcon } from "./browse.js";
+import { placeIcon, PLACE_NOTE } from "./browse.js";
 
 const KIND_LABEL = { pictures: "Pictures", videos: "Videos", sounds: "Sounds", documents: "Documents", archives: "Archives", drawings: "Drawings", code: "Code", other: "Other files" };
 const KIND_COLOR = { pictures: "var(--k-image)", videos: "var(--k-video)", sounds: "var(--k-sound)", documents: "var(--k-lock)", archives: "var(--k-zip)", drawings: "var(--k-drawing)", code: "var(--k-file)", other: "var(--k-folder)" };
@@ -43,22 +43,25 @@ export function homeScreen() {
   const favTile = (f) => h("button", { class: "gtile", style: { border: "1px solid var(--line)", padding: "12px" }, onclick: () => go(`files/${f.path}`), oncontextmenu: (e) => { e.preventDefault(); toggleFav(f.path); } },
     tile(f.path.includes("/") ? kindFor(f.path) : "folder", 40, 20),
     h("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("span", { class: "n" }, f.label || rootLabel(f.path)), h("span", { class: "m", style: { fontSize: "12px" } }, prettyPath(f.path.split("/").slice(0, -1).join("/")) || rootLabel(f.path))));
+  // Your folders come first: one big tile per place, with a plain line saying what is in it.
+  const placeTile = (r) => h("button", { class: "ptile", onclick: () => go(`files/${r.id}`) },
+    h("div", { class: `tile k-place p-${r.id}`, style: { width: "48px", height: "48px" } }, icon(placeIcon(r.id), 26, 0.3)),
+    h("div", { class: "txt" }, h("span", { class: "n" }, t(r.label)), PLACE_NOTE[r.id] ? h("span", { class: "m" }, t(PLACE_NOTE[r.id])) : null));
   root.append(
     h("div", { class: "pad" },
       h("div", { class: "row-flex" }, h("h1", { class: "title grow" }, t("Files")), tablet ? ibtn(t("Full screen"), "expand", toggleFullscreen) : null),
-      search,
-      h("div", { class: "chips" }, roots.map((r) => chip(t(r.label), false, () => go(`files/${r.id}`), placeIcon(r.id))))),
-    h("div", { class: "scroll", style: { padding: "14px 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } },
-      h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+      search),
+    h("div", { class: "scroll", style: { padding: tablet ? "4px 28px 120px" : "4px 20px 110px", display: "flex", flexDirection: "column", gap: "22px" } },
+      h("section", { class: "places" }, roots.map(placeTile)),
+      favs.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
         h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Favourites"))),
-        favs.length
-          ? h("div", { style: { display: "grid", gridTemplateColumns: `repeat(${tablet ? 4 : 2}, minmax(0,1fr))`, gap: "10px" } }, favs.map(favTile))
-          : h("div", { class: "muted", style: { fontSize: "14px" } }, t("Use ··· › Add to favourites on any folder to keep it here."))),
+        h("div", { style: { display: "grid", gridTemplateColumns: `repeat(${tablet ? 4 : 2}, minmax(0,1fr))`, gap: "10px" } }, favs.map(favTile))) : null,
       recent.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } },
         h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Recent")), h("a", { href: "#recent", style: { fontSize: "14px", fontWeight: 600, textDecoration: "none" } }, t("See all"))),
         recent.map((r) => h("div", { class: "frow", style: { paddingInline: "0" }, onclick: () => openRecent(r.path) }, tile(kindFor(r.path)),
           h("div", { class: "grow" }, h("div", { class: "name" }, r.path.split("/").pop()), h("div", { class: "meta" }, `${t(r.what)} ${ago(r.at)}`))))) : null,
-      storage),
+      storage,
+      favs.length ? null : h("div", { class: "muted", style: { fontSize: "13px" } }, t("Tip: use ··· › Add to favourites on any folder to keep it on this page."))),
     tabbar("files"));
   return { el: root };
 }

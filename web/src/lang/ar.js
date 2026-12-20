@@ -641,5 +641,17 @@ export const AR = {
 "The server did not answer.": "لم يرد الخادم.",
 "This kind of archive can't be opened.": "لا يمكن فتح هذا النوع من الملفات المضغوطة.",
 "Unknown kind of place.": "نوع مكان غير معروف.",
-"Something in that request wasn't right. Please try again.": "حدث خطأ في هذا الطلب. حاول مرة أخرى."
+"Something in that request wasn't right. Please try again.": "حدث خطأ في هذا الطلب. حاول مرة أخرى.",
+"View": "عرض",
+"Side by side": "جنبًا إلى جنب",
+"Two folders next to each other, to drag files across": "مجلدان متجاوران لسحب الملفات بينهما",
+"Your setup and YAML files": "إعداداتك وملفات YAML",
+"Files other apps can use": "ملفات يمكن للتطبيقات الأخرى استخدامها",
+"Files that other apps keep": "ملفات تحفظها التطبيقات الأخرى",
+"Security certificates (look only)": "شهادات الأمان (للعرض فقط)",
+"Tip: use ··· › Add to favourites on any folder to keep it on this page.": "نصيحة: استخدم ··· › أضف إلى المفضلة على أي مجلد لإبقائه في هذه الصفحة.",
+"Home Assistant": "Home Assistant",
+"Shared": "المجلد المشترك",
+"Apps' files": "ملفات التطبيقات",
+"Certificates": "الشهادات"
 };

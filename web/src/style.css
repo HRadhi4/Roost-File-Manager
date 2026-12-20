@@ -56,6 +56,10 @@ svg { flex-shrink: 0; display: block; }
 .screen { height: 100%; display: flex; flex-direction: column; overflow: hidden; position: relative; }
 .pad { padding: 22px 20px 0; display: flex; flex-direction: column; gap: 14px; }
 .tablet .pad { padding: 24px 28px 0; gap: 16px; }
+/* Room between a screen's top buttons and what scrolls under them. */
+.screen > .pad { padding-bottom: 16px; }
+.tablet .screen > .pad { padding-bottom: 20px; }
+.scroll { padding-top: 2px; }
 .scroll { flex: 1 1 auto; overflow: auto; min-height: 0; padding-bottom: 104px; }
 
 h1.title { margin: 0; font-family: var(--head); font-size: 28px; font-weight: 600; letter-spacing: -0.3px; }
@@ -271,3 +275,16 @@ input.num { width: 96px; height: 40px; border-radius: 12px; border: 1px solid va
 
 /* Back and forward arrows point the other way in right-to-left languages. */
 [dir="rtl"] svg.dir-icon { transform: scaleX(-1); }
+
+/* Files home: one big tile per place. */
+.places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tablet .places { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ptile { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-align: start; cursor: pointer; min-width: 0; }
+.ptile:hover { border-color: var(--accent); }
+.ptile .txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ptile .n { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.ptile .m { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.p-config { color: var(--k-file); background: var(--k-file-bg); } .p-media { color: var(--k-image); background: var(--k-image-bg); }
+.p-share { color: var(--k-folder); background: var(--k-folder-bg); } .p-backups { color: var(--k-zip); background: var(--k-zip-bg); }
+.p-apps { color: var(--k-video); background: var(--k-video-bg); } .p-ssl { color: var(--k-lock); background: var(--k-lock-bg); }
+@media (max-width: 420px) { .places { grid-template-columns: 1fr; } }

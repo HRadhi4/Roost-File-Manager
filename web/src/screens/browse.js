@@ -2,7 +2,7 @@
 // two panes side by side, drag and drop, and keyboard shortcuts.
 import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle } from "../ui.js";
+import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle, swap } from "../ui.js";
 import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel } from "../state.js";
 import { go, tabbar, isTablet, toggleFullscreen, savePrefs } from "../main.js";
 import {
@@ -13,7 +13,9 @@ import { uploadSheet, dropTarget } from "../upload.js";
 import { archivePanel } from "./archive.js";
 import { remotePane } from "./network.js";
 
-const PLACE_ICONS = { config: "cube", media: "image", share: "folder", backups: "save", apps: "settings", ssl: "lock" };
+const PLACE_ICONS = { config: "home-config", media: "media", share: "folder-shared", backups: "backup", apps: "folder-apps", ssl: "certificate" };
+/** One plain line under each place, saying what is in it. */
+export const PLACE_NOTE = { config: "Your setup and YAML files", media: "Pictures, videos and sounds", share: "Files other apps can use", backups: "Home Assistant backups", apps: "Files that other apps keep", ssl: "Security certificates (look only)" };
 export const placeIcon = (id) => PLACE_ICONS[id] || "folder";
 
 function sortEntries(list) {
@@ -39,17 +41,20 @@ function thumbOr(e, size) {
 
 /** Sort and view choices. */
 function viewSheet() {
-  sheet((close) => {
+  // Each choice shows at once in the sheet and in the folder behind it; the sheet stays open.
+  sheet((close, redraw) => {
     const tablet = isTablet();
     const key = tablet ? "tablet_view" : "view";
     const cur = S.prefs[key] || (tablet ? "grid" : "list");
-    const set = (patch) => { savePrefs(patch).then(changed); close(); };
+    const set = (patch) => { const saved = savePrefs(patch); redraw(); changed(); saved.then(changed); };
     return [
       sheetTitle(t("Sort and view")),
       h("div", { class: "seg" }, chip(t("List"), cur === "list", () => set({ [key]: "list" }), "menu"), chip(t("Grid"), cur === "grid", () => set({ [key]: "grid" }), "grid")),
       h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Sort by")),
       h("div", { class: "row-flex", style: { gap: "8px" } }, [["name", t("Name")], ["date", t("Newest")], ["size", t("Biggest")]].map(([v, l]) => chip(l, (S.prefs.sort || "name") === v, () => set({ sort: v }), null, "grow"))),
       h("div", { class: "setrow" }, h("div", { class: "grow t" }, t("Show hidden files")), toggle(!!S.prefs.show_hidden, t("Show hidden files"), (v) => set({ show_hidden: v }))),
+      tablet ? h("div", { class: "setrow" }, icon("two-panes", 20), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("span", { class: "t" }, t("Side by side")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Two folders next to each other, to drag files across"))),
+        toggle(!!S.prefs.two_panes, t("Side by side"), (v) => set({ two_panes: v }))) : null,
     ];
   });
 }
@@ -126,9 +131,15 @@ export function handleDrop(ev, destPath) {
 }
 
 // ---------- the screen ----------
+// The last listing of each folder, so going back to it or redrawing it shows it at once.
+const seen = new Map();
+const seenKey = (path) => `${path}|${S.prefs.show_hidden ? 1 : 0}`;
+
 export function browseScreen(path) {
   const tablet = isTablet();
   const st = { entries: [], dir: path, level: "none", free: 0, total: 0, loading: true, error: null, focus: null };
+  const before = seen.get(seenKey(path));
+  if (before) Object.assign(st, before, { loading: false });
   const root = h("div", { class: "screen" });
   const ctrl = new AbortController();
 
@@ -159,7 +170,10 @@ export function browseScreen(path) {
   async function load() {
     try {
       const r = await get("list", { path, hidden: S.prefs.show_hidden ? "true" : "false" });
-      Object.assign(st, { entries: r.entries, level: r.level, free: r.free, total: r.total, loading: false, error: null, name: r.name });
+      const fresh = { entries: r.entries, level: r.level, free: r.free, total: r.total, name: r.name };
+      seen.set(seenKey(path), fresh);
+      if (seen.size > 40) seen.delete(seen.keys().next().value);
+      Object.assign(st, fresh, { loading: false, error: null });
       if (st.focus) st.focus = r.entries.find((e) => e.path === st.focus.path) || null;
     } catch (e) {
       st.loading = false;
@@ -178,7 +192,7 @@ export function browseScreen(path) {
         return i < parts.length - 1 ? [h("a", { onclick: () => go(`files/${to}`), href: `#files/${encodeURI(to)}` }, label), icon(chev, 14, 0)] : h("b", null, label);
       }));
     const searchBox = h("label", { class: "search", style: tablet ? { width: "300px" } : null }, icon("search", 20),
-      h("input", { placeholder: tablet ? t("Search names, or words inside files") : t("Search files and folders"), "aria-label": t("Search"),
+      h("input", { placeholder: t("Search files and folders"), "aria-label": t("Search"),
         onkeydown: (e) => e.key === "Enter" && e.target.value.trim() && go(`search/${encodeURIComponent(e.target.value.trim())}?${encodeURIComponent(path)}`) }));
     const places = h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), parts[0] === r.id, () => go(`files/${r.id}`), placeIcon(r.id))));
     const used = st.total ? Math.round(((st.total - st.free) / st.total) * 100) : 0;
@@ -187,16 +201,16 @@ export function browseScreen(path) {
         h("div", { class: "row-flex", style: { gap: "12px" } },
           h("h1", { class: "title" }, t("Files")), h("div", { style: { marginInlineStart: "8px" } }, crumbs), h("div", { class: "grow" }),
           searchBox,
-          ibtn(t("Sort and view"), "sliders", viewSheet),
-          ibtn(t("Two panes"), "two-panes", () => savePrefs({ two_panes: !S.prefs.two_panes }).then(changed), { class: S.prefs.two_panes ? "on" : "" }),
-          canUpload(path) ? ibtn(t("New folder"), "folder-add", () => newFolder(path)) : null,
+          // Words next to the icons, so nobody has to guess what a button does.
+          btn(t("View"), viewSheet, "", "sort"),
+          canUpload(path) ? btn(t("New folder"), () => newFolder(path), "", "folder-add") : null,
           canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null,
           ibtn(t("Full screen"), "expand", toggleFullscreen)),
         h("div", { class: "row-flex", style: { gap: "8px" } }, h("div", { class: "chips grow" }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${rootLabel(parts[0])} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)));
     }
     return h("div", { class: "pad" },
       h("div", { class: "row-flex", style: { gap: "8px" } }, h("h1", { class: "title grow" }, t("Files")),
-        ibtn(t("Sort and view"), "grid", viewSheet),
+        ibtn(t("Sort and view"), "sort", viewSheet),
         ibtn(S.selecting ? t("Stop choosing") : t("Select files"), "select-box", () => { S.selecting = !S.selecting; if (!S.selecting) S.selection.clear(); draw(); }, { class: S.selecting ? "on" : "" })),
       searchBox, places,
       h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
@@ -261,7 +275,7 @@ export function browseScreen(path) {
             h("div", { class: "grow scroll", style: { alignSelf: "stretch" } }, list), sidePanel())
         : h("div", { class: "scroll" }, list);
     }
-    root.replaceChildren(
+    swap(root,
       header(), body,
       !tablet && canUpload(path) && !S.selecting && !S.clipboard ? h("button", { class: "fab", onclick: () => uploadSheet(path) }, icon("upload", 22, 0.25), t("Upload")) : null,
       selectionBar(), pasteBar(), tabbar("files"));

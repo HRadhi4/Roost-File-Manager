@@ -1,7 +1,7 @@
 // Settings (the Settings mockup): look and language for everyone; people, folders and safety for admins.
 import { get, post } from "../api.js";
 import { t, LANG_NAMES, getLang } from "../i18n.js";
-import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago, ask } from "../ui.js";
+import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago, ask, swap } from "../ui.js";
 import { S, changed } from "../state.js";
 import { tabbar, savePrefs, isTablet, toggleFullscreen, go } from "../main.js";
 import { fail, setRow, prettyPath } from "../actions.js";
@@ -150,11 +150,11 @@ export function settingsScreen() {
 
   async function activeLinks() {
     try {
-      const r = await get("shares");
-      sheet((close) => [
+      let r = await get("shares");
+      sheet((close, redraw) => [
         sheetTitle(t("Active links"), t("{n} links", { n: r.shares.length })),
         r.shares.map((s) => h("div", { class: "row-flex" }, h("div", { class: "grow" }, h("div", { style: { fontWeight: 600 } }, s.name), h("div", { class: "muted", style: { fontSize: "13px" } }, t("By {who} · {n} downloads · ends {when}", { who: s.by, n: s.downloads, when: new Date(s.expires * 1000).toLocaleString() }))),
-          btn(t("Stop"), () => import("../api.js").then((a) => a.del(`shares/${s.id}`)).then(() => { close(); activeLinks(); }), "sm danger"))),
+          btn(t("Stop"), () => import("../api.js").then((a) => a.del(`shares/${s.id}`)).then(() => get("shares")).then((n) => { r = n; redraw(); }).catch(fail), "sm danger"))),
         r.shares.length ? btn(t("Stop all"), () => import("../api.js").then((a) => a.del("shares/all")).then(close), "danger") : h("div", { class: "muted" }, t("No links are active.")),
       ]);
     } catch (e) { fail(e); }
@@ -177,7 +177,7 @@ export function settingsScreen() {
     const left = [look(), adminData ? people() : null, adminData ? automations() : null];
     const right = adminData ? [folders(), safety(), shares()] : [];
     const about = h("div", { class: "muted", style: { fontSize: "12px", textAlign: "center" } }, `Roost File Manager ${S.me.version}`);
-    root.replaceChildren(
+    swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex" },
         h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Settings")), h("span", { class: "muted", style: { fontSize: "13px" } }, "Roost File Manager")),
         ibtn(t("Full screen"), "expand", toggleFullscreen))),

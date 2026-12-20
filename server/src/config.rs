@@ -76,12 +76,13 @@ impl Config {
 
 fn app_roots() -> Vec<Root> {
     let list = [
-        ("config", "Config", "/homeassistant", true),
+        // Plain names: what a person would call each place.
+        ("config", "Home Assistant", "/homeassistant", true),
         ("media", "Media", "/media", true),
-        ("share", "Share folder", "/share", true),
+        ("share", "Shared", "/share", true),
         ("backups", "Backups", "/backup", true),
-        ("apps", "App settings", "/addon_configs", true),
-        ("ssl", "SSL", "/ssl", false),
+        ("apps", "Apps' files", "/addon_configs", true),
+        ("ssl", "Certificates", "/ssl", false),
     ];
     list.iter()
         .filter(|(_, _, p, _)| std::path::Path::new(p).is_dir())
@@ -104,10 +105,14 @@ fn env_roots(spec: &str) -> Vec<Root> {
         };
         let mut label = id.replace(['-', '_'], " ");
         if let Some(f) = label.get_mut(0..1) { f.make_ascii_uppercase(); }
-        // "share" is a folder, not the verb, so it gets the word every language translates as a folder.
-        if label == "Share" {
-            label = "Share folder".into();
-        }
+        // The usual folders get the same plain names as in the App ("share" is a folder, not the verb).
+        label = match label.as_str() {
+            "Share" => "Shared".into(),
+            "Config" => "Home Assistant".into(),
+            "Ssl" => "Certificates".into(),
+            "Apps" => "Apps' files".into(),
+            _ => label,
+        };
         out.push(Root { id, label, path: PathBuf::from(path.trim()), writable });
     }
     out

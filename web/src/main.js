@@ -52,7 +52,7 @@ function route() {
 export const TABS = [
   ["files", "Files", "folder"],
   ["recent", "Recent", "history"],
-  ["network", "Network", "router"],
+  ["network", "Network", "network-drive"],
   ["bin", "Bin", "bin"],
   ["settings", "Settings", "settings"],
 ];
@@ -79,6 +79,9 @@ export function render() {
   document.body.classList.toggle("tablet", tablet);
   app.classList.toggle("tablet", tablet);
   current?.cleanup?.();
+  // Redrawing the same page (after a change) keeps where you had scrolled to.
+  const samePage = lastRoute === location.hash;
+  const tops = samePage ? [...app.querySelectorAll(".screen .scroll")].map((el) => el.scrollTop) : [];
   if (lastRoute !== location.hash) {
     // Choosing doesn't carry over to another folder.
     if (route().tail !== lastRoute.replace(/^#\/?[^/]*\/?/, "")) { S.selection.clear(); S.selecting = false; }
@@ -99,8 +102,10 @@ export function render() {
     default: screen = homeScreen();
   }
   current = screen;
-  const keep = [...app.querySelectorAll(".toast")];
+  // Messages and open windows stay up: a choice made in a window updates the screen behind it.
+  const keep = [...app.querySelectorAll(samePage ? ":scope > .toast, :scope > .sheet-wrap" : ":scope > .toast")];
   app.replaceChildren(screen.el, ...keep);
+  if (tops.length) [...screen.el.querySelectorAll(".scroll")].forEach((el, i) => { if (tops[i]) el.scrollTop = tops[i]; });
 }
 
 subscribe(() => render());

@@ -639,5 +639,17 @@ export const ES = {
 "The server did not answer.": "El servidor no respondió.",
 "This kind of archive can't be opened.": "Este tipo de archivo comprimido no se puede abrir.",
 "Unknown kind of place.": "Tipo de lugar desconocido.",
-"Something in that request wasn't right. Please try again.": "Algo en esa petición no estaba bien. Inténtalo de nuevo."
+"Something in that request wasn't right. Please try again.": "Algo en esa petición no estaba bien. Inténtalo de nuevo.",
+"View": "Ver",
+"Side by side": "Lado a lado",
+"Two folders next to each other, to drag files across": "Dos carpetas una junto a otra, para arrastrar archivos entre ellas",
+"Your setup and YAML files": "Tu configuración y archivos YAML",
+"Files other apps can use": "Archivos que pueden usar otras apps",
+"Files that other apps keep": "Archivos que guardan otras apps",
+"Security certificates (look only)": "Certificados de seguridad (solo ver)",
+"Tip: use ··· › Add to favourites on any folder to keep it on this page.": "Consejo: usa ··· › Añadir a favoritos en cualquier carpeta para tenerla en esta página.",
+"Home Assistant": "Home Assistant",
+"Shared": "Compartida",
+"Apps' files": "Archivos de apps",
+"Certificates": "Certificados"
 };

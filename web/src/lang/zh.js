@@ -639,5 +639,17 @@ export const ZH = {
 "The server did not answer.": "服务器没有响应。",
 "This kind of archive can't be opened.": "无法打开这种压缩包。",
 "Unknown kind of place.": "未知的位置类型。",
-"Something in that request wasn't right. Please try again.": "这个请求有问题，请重试。"
+"Something in that request wasn't right. Please try again.": "这个请求有问题，请重试。",
+"View": "视图",
+"Side by side": "并排",
+"Two folders next to each other, to drag files across": "两个文件夹并排显示，方便在它们之间拖动文件",
+"Your setup and YAML files": "你的设置和 YAML 文件",
+"Files other apps can use": "其他应用可以使用的文件",
+"Files that other apps keep": "其他应用保存的文件",
+"Security certificates (look only)": "安全证书（仅查看）",
+"Tip: use ··· › Add to favourites on any folder to keep it on this page.": "提示：在任意文件夹上使用 ··· › 加入收藏，即可把它放在这一页。",
+"Home Assistant": "Home Assistant",
+"Shared": "共享",
+"Apps' files": "应用文件",
+"Certificates": "证书"
 };

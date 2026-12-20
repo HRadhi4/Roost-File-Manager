@@ -2,7 +2,7 @@
 // browsing them, and the second pane in two-pane mode.
 import { get, post, del } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, chip, btn, toggle, tile, bytes, when, sheet, sheetTitle, toast, ask } from "../ui.js";
+import { h, icon, ibtn, chip, btn, toggle, tile, bytes, when, sheet, sheetTitle, toast, ask, swap } from "../ui.js";
 import { S, changed, rootLabel, parentOf } from "../state.js";
 import { tabbar, go } from "../main.js";
 import { fail, setRow, prettyPath } from "../actions.js";
@@ -22,7 +22,7 @@ export function networkScreen(tail) {
   }
   const root = h("div", { class: "screen" });
   const draw = (d) => {
-    root.replaceChildren(
+    swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex" }, h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Network")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Servers and shared folders"))),
         d?.admin ? btn(t("Connect"), () => go("network/new"), "primary", "plus") : null)),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } },
@@ -55,7 +55,7 @@ function formScreen(id) {
       return h("label", { class: "field" + (extra.flex ? " flex" : "") }, label, i);
     };
     const testOut = h("div");
-    root.replaceChildren(
+    swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => go("network"), { tone: 0 }),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Connect a place")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("An FTP or SFTP server"))))),
       h("div", { class: "scroll", style: { padding: "14px 20px 40px", display: "flex", flexDirection: "column", gap: "12px", maxWidth: "560px", width: "100%", marginInline: "auto" } },
@@ -99,7 +99,7 @@ function remoteScreen(id, path) {
   const open = (e) => (e.dir ? go(`network/${id}/${path ? path + "/" : ""}${e.name}`) : null);
   const draw = () => {
     const items = st.entries || [];
-    root.replaceChildren(
+    swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => (path ? go(`network/${id}/${parentOf(path)}`) : go("network")), { tone: 0 }),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, st.place?.name || t("Network")), h("span", { class: "muted", style: { fontSize: "13px" } }, "/" + path)),
         ibtn(t("New folder"), "folder-add", async () => {

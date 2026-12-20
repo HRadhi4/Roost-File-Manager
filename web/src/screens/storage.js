@@ -1,7 +1,7 @@
 // Storage map (the Storage mockup): what fills the drive, the biggest files, and copies of the same file.
 import { get, post } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle } from "../ui.js";
+import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, swap } from "../ui.js";
 import { S, rootLabel } from "../state.js";
 import { tabbar, go } from "../main.js";
 import { openEntry, fail, prettyPath, deletePaths } from "../actions.js";
@@ -31,7 +31,7 @@ export function storageScreen(rootId) {
         blocks.append(block(big, 0, 5), col);
       } else blocks.append(free);
     }
-    root.replaceChildren(
+    swap(root,
       h("div", { class: "pad" },
         h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => history.back(), { tone: 0 }),
           h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Storage map")), h("span", { class: "muted", style: { fontSize: "13px" } }, data ? `${rootLabel(id)} · ${bytes(data.total)}` : rootLabel(id)))),

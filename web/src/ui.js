@@ -85,7 +85,7 @@ export const toggle = (on, label, onchange) => {
 
 export const KIND_ICON = {
   folder: "folder", file: "file", image: "image", svg: "image", video: "file-video", sound: "file-sound", zip: "file-zip",
-  pdf: "file-pdf", code: "file-code", drawing: "file-drawing", lock: "lock", nas: "server",
+  pdf: "file-pdf", code: "file-code", drawing: "file-drawing", lock: "lock", nas: "network-drive",
 };
 
 export const tile = (kind, size = 44, isz = 22, ic) =>
@@ -127,7 +127,23 @@ export function ago(ts) {
 let root;
 export const setRoot = (el) => (root = el);
 
-/** A half-height sheet from the bottom (a centred card on tablets). Returns a close function. */
+/** Redraw a screen without losing your place: every scrolling part keeps where it was. */
+export function swap(root, ...kids) {
+  const tops = [...root.querySelectorAll(".scroll")].map((el) => el.scrollTop);
+  const focused = document.activeElement?.getAttribute?.("aria-label");
+  root.replaceChildren(...kids);
+  [...root.querySelectorAll(".scroll")].forEach((el, i) => { if (tops[i]) el.scrollTop = tops[i]; });
+  if (focused && root.contains(document.activeElement) === false) {
+    // Keep the keyboard on the same control when it is drawn again.
+    const again = [...root.querySelectorAll("[aria-label]")].find((el) => el.getAttribute("aria-label") === focused && el.tagName === "BUTTON");
+    if (again && !document.querySelector(".sheet-wrap")) again.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * A half-height sheet from the bottom (a centred card on tablets). Returns a close function.
+ * build(close, redraw): call redraw() to show a choice inside the sheet without closing it.
+ */
 export function sheet(build, opts = {}) {
   const wrap = h("div", { class: "sheet-wrap", role: "dialog", "aria-modal": "true" });
   const close = () => {
@@ -139,7 +155,9 @@ export function sheet(build, opts = {}) {
   const box = h("section", { class: "sheet", style: opts.height ? { minHeight: opts.height } : null }, h("div", { class: "handle" }));
   wrap.append(box);
   wrap.addEventListener("pointerdown", (e) => e.target === wrap && close());
-  add(box, [build(close)]);
+  const handle = box.firstChild;
+  const redraw = () => { box.replaceChildren(handle); add(box, [build(close, redraw)]); };
+  add(box, [build(close, redraw)]);
   root.append(wrap);
   document.addEventListener("keydown", onKey);
   setTimeout(() => box.querySelector("input:not([type=checkbox]),button.primary,button")?.focus(), 30);
