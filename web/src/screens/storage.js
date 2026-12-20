@@ -1,53 +1,114 @@
-// Storage map (the Storage mockup): what fills the drive, the biggest files, and copies of the same file.
+// Storage map: what takes the space, as a plain ranked list you can step into, the biggest files with
+// their usual menu, and copies of the same file.
 import { get, post } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, swap } from "../ui.js";
-import { S, rootLabel } from "../state.js";
-import { tabbar, go } from "../main.js";
-import { openEntry, fail, prettyPath, deletePaths } from "../actions.js";
+import { S, rootLabel, parentOf } from "../state.js";
+import { tabbar, go, isTablet } from "../main.js";
+import { fail, prettyPath, deletePaths, moreSheet } from "../actions.js";
 import { track } from "../jobs.js";
+import { placeIcon } from "./browse.js";
 
-const COLORS = ["zip", "image", "video", "folder", "code", "sound", "drawing", "file"];
+// The last answer for each folder, so stepping back up shows it at once.
+const seen = new Map();
 
-export function storageScreen(rootId) {
-  const id = rootId || S.me.roots[0]?.id;
+export function storageScreen(tail) {
+  const path = tail || S.me.roots[0]?.id || "";
+  const placeId = path.split("/")[0];
+  const tablet = isTablet();
   const root = h("div", { class: "screen" });
-  let data = null;
-  const draw = () => {
-    const blocks = h("div", { class: "tmap" });
-    if (data) {
-      const groups = data.groups.slice(0, 6);
-      const big = groups[0];
-      const rest = groups.slice(1);
-      const block = (g, i, flex) => h("button", { class: `tblock k-${COLORS[i % COLORS.length]}`, style: { flex: `${flex} 1 0` }, onclick: () => go(`files/${g.path}`) },
-        icon("folder", 20, 0.3), h("div", { style: { display: "flex", flexDirection: "column" } }, h("span", { class: "n" }, g.name === "(files here)" ? t("Files here") : g.name), h("span", { class: "s" }, bytes(g.size))));
-      const free = h("div", { class: "tfree", style: { flex: `${Math.max(1, data.free)} 1 0` } }, h("span", { style: { fontSize: "14px", fontWeight: 600 } }, t("Free")), h("span", { class: "muted", style: { fontSize: "12px" } }, bytes(data.free)));
-      if (big) {
-        const col = h("div", { style: { flex: "6 1 0", display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 } }, free);
-        for (let i = 0; i < rest.length; i += 2) {
-          col.append(h("div", { style: { flex: `${rest[i].size + (rest[i + 1]?.size || 0)} 1 0`, display: "flex", gap: "6px", minHeight: "40px" } },
-            block(rest[i], i + 1, rest[i].size), rest[i + 1] ? block(rest[i + 1], i + 2, rest[i + 1].size) : null));
-        }
-        blocks.append(block(big, 0, 5), col);
-      } else blocks.append(free);
-    }
+  let data = seen.get(path) || null;
+  const pct = (n, of) => (of > 0 ? Math.max(0.5, Math.min(100, (n / of) * 100)) : 0);
+  const share = (n, of) => { if (!(of > 0)) return ""; const v = (n / of) * 100; return n > 0 && v < 1 ? "<1%" : `${Math.round(v)}%`; };
+
+  /** Where you are inside the map: each part goes back up. */
+  function crumbs() {
+    const parts = path.split("/");
+    return h("nav", { class: "crumbs", "aria-label": t("Where you are") },
+      parts.map((p, i) => {
+        const to = parts.slice(0, i + 1).join("/");
+        const label = i === 0 ? rootLabel(p) : p;
+        return i < parts.length - 1 ? [h("a", { href: `#storage/${encodeURI(to)}` }, label), icon("chevron-right", 14, 0)] : h("b", null, label);
+      }));
+  }
+
+  /** The drive in one bar: this folder, everything else on the drive, and what is free. */
+  function summary() {
+    const other = Math.max(0, data.total - data.free - data.used);
+    return h("section", { class: "card smap-sum" },
+      h("div", { class: "big" }, t("{name} uses {size}", { name: path.includes("/") ? data.name : rootLabel(placeId), size: bytes(data.used) })),
+      h("div", { class: "muted" }, t("{files} files · {free} free on the drive", { files: data.files.toLocaleString(document.documentElement.lang), free: bytes(data.free) })),
+      h("div", { class: "kbar", role: "img", "aria-label": t("{used} of {total} used", { used: bytes(data.total - data.free), total: bytes(data.total) }) },
+        h("div", { style: { width: `${pct(data.used, data.total)}%`, background: "var(--accent)" } }),
+        h("div", { style: { width: `${pct(other, data.total)}%`, background: "var(--muted)" } })),
+      h("div", { class: "klegend" },
+        h("span", null, h("i", { style: { background: "var(--accent)" } }), `${t("This folder")} `, h("b", null, bytes(data.used))),
+        h("span", null, h("i", { style: { background: "var(--muted)" } }), `${t("Everything else")} `, h("b", null, bytes(other))),
+        h("span", null, h("i", { class: "free" }), `${t("Free")} `, h("b", null, bytes(data.free)))),
+      data.partial ? h("div", { class: "note warn" }, icon("info", 18), t("This folder is very big, so only part of it was measured.")) : null);
+  }
+
+  /** Folders by size, biggest first. Tap one to look inside it here; the folder button opens it. */
+  function folders() {
+    const rows = data.groups.filter((g) => g.size > 0);
+    const top = rows[0]?.size || 1;
+    return h("section", { class: "card smap-list" },
+      h("h2", { class: "sub" }, t("What takes the space")),
+      rows.length ? rows.map((g) => {
+        const here = g.name === "(files here)";
+        const name = here ? t("Files in this folder") : g.name;
+        return h("div", { class: "srow" },
+          h("button", { class: "grow sbody", disabled: here, onclick: () => go(`storage/${g.path}`), "aria-label": here ? name : t("Look inside {name}", { name }) },
+            tile(here ? "file" : "folder", 40, 20),
+            h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "5px", minWidth: 0 } },
+              h("div", { class: "row-flex", style: { gap: "8px" } }, h("span", { class: "name grow" }, name), h("b", { class: "sz" }, bytes(g.size)), h("span", { class: "muted pc" }, share(g.size, data.used))),
+              h("div", { class: "sbar" }, h("div", { style: { width: `${pct(g.size, top)}%` } })))),
+          ibtn(t("Open {name}", { name }), "folder", () => go(`files/${g.path}`), { class: "bare" }));
+      }) : h("div", { class: "muted" }, t("This folder is empty.")),
+      data.more ? h("div", { class: "muted", style: { fontSize: "13px" } }, t("+{n} more", { n: data.more })) : null);
+  }
+
+  /** The biggest files, each with its usual menu (open its folder, download, delete…). */
+  function biggest() {
+    return h("section", { class: "card smap-list" },
+      h("h2", { class: "sub" }, t("Biggest files")),
+      data.biggest.length ? data.biggest.slice(0, 12).map((f) => {
+        const e = { ...f, dir: false };
+        return h("div", { class: "srow" },
+          h("button", { class: "grow sbody", onclick: () => moreSheet(e, ""), "aria-label": t("More for {name}", { name: f.name }) },
+            tile(f.kind, 40, 20),
+            h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } },
+              h("span", { class: "name" }, f.name), h("span", { class: "muted meta" }, prettyPath(f.where))),
+            h("b", { class: "sz" }, bytes(f.size))));
+      }) : h("div", { class: "muted" }, t("No files here.")));
+  }
+
+  function copies() {
+    return h("section", { class: "card", style: { padding: "14px" } }, h("div", { class: "row-flex", style: { gap: "12px" } },
+      tile("folder", 44, 22, "copy"),
+      h("div", { class: "grow" }, h("div", { style: { fontSize: "15px", fontWeight: 600 } }, t("Copies of the same file")), h("div", { class: "muted", style: { fontSize: "13px" } }, t("Find files saved more than once"))),
+      btn(t("Look"), findCopies, "sm")));
+  }
+
+  function draw() {
+    let body;
+    if (!data) body = h("div", { class: "empty" }, t("Measuring…"));
+    else if (tablet) {
+      body = h("div", { class: "smap-cols" },
+        h("div", { class: "col" }, summary(), folders()),
+        h("div", { class: "col" }, biggest(), copies()));
+    } else body = [summary(), folders(), biggest(), copies()];
     swap(root,
       h("div", { class: "pad" },
-        h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => history.back(), { tone: 0 }),
-          h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Storage map")), h("span", { class: "muted", style: { fontSize: "13px" } }, data ? `${rootLabel(id)} · ${bytes(data.total)}` : rootLabel(id)))),
-        h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), r.id === id, () => go(`storage/${r.id}`))))),
-      h("div", { class: "scroll", style: { padding: "14px 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } },
-        data ? blocks : h("div", { class: "empty" }, t("Measuring…")),
-        data ? h("div", null, h("h2", { class: "sub" }, t("Biggest files")),
-          h("div", { class: "rows", style: { margin: "0 -20px" } }, data.biggest.slice(0, 8).map((f) => h("div", { class: "frow", onclick: () => openEntry({ ...f, dir: false }) }, tile(f.kind),
-            h("div", { class: "grow" }, h("div", { class: "name" }, f.name), h("div", { class: "meta" }, prettyPath(f.where))), h("span", { style: { fontSize: "14px", fontWeight: 600 } }, bytes(f.size)))))) : null,
-        h("section", { class: "card", style: { padding: "14px" } }, h("div", { class: "row-flex", style: { gap: "12px" } },
-          h("div", { class: "tile k-folder" }, icon("copy", 22)),
-          h("div", { class: "grow" }, h("div", { style: { fontSize: "15px", fontWeight: 600 } }, t("Copies of the same file")), h("div", { class: "muted", style: { fontSize: "13px" } }, t("Find files saved more than once"))),
-          btn(t("Look"), findCopies, "sm")))),
+        h("div", { class: "row-flex", style: { gap: "10px" } },
+          ibtn(t("Back"), "arrow-left", () => (path.includes("/") ? go(`storage/${parentOf(path)}`) : history.length > 1 ? history.back() : go("files")), { class: "bare" }),
+          h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } }, h("h1", { class: "title small" }, t("Storage map")), crumbs())),
+        h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), r.id === placeId, () => go(`storage/${r.id}`), placeIcon(r.id))))),
+      h("div", { class: "scroll", style: { padding: tablet ? "0 28px 120px" : "0 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } }, body),
       tabbar("files"));
-  };
-  const findCopies = () => post("duplicates", { root: id }).then((r) => track(r.job, { onDone: showCopies, doneMsg: t("Finished looking for copies.") })).catch(fail);
+  }
+
+  const findCopies = () => post("duplicates", { root: placeId }).then((r) => track(r.job, { onDone: showCopies, doneMsg: t("Finished looking for copies.") })).catch(fail);
   const showCopies = (res) =>
     sheet(() => [
       sheetTitle(t("{size} in copies", { size: bytes(res.wasted) }), t("{n} files are saved more than once", { n: res.files })),
@@ -56,7 +117,11 @@ export function storageScreen(rootId) {
         g.paths.map((p, i) => h("div", { class: "row-flex", style: { fontSize: "13px" } }, h("span", { class: "grow", style: { overflowWrap: "anywhere" } }, prettyPath(p)),
           i > 0 ? btn(t("Delete"), () => deletePaths([p]), "sm danger") : h("span", { class: "badge" }, t("Keep")))))) : h("div", { class: "empty" }, t("No copies found.")),
     ]);
+
   draw();
-  get("storage", { root: id }).then((d) => { data = d; draw(); }).catch(fail);
-  return { el: root };
+  const ctrl = new AbortController();
+  get("storage", { root: path }, { signal: ctrl.signal })
+    .then((d) => { data = d; seen.set(path, d); if (seen.size > 30) seen.delete(seen.keys().next().value); draw(); })
+    .catch((e) => { fail(e); if (!data) go("files"); });
+  return { el: root, cleanup: () => ctrl.abort() };
 }

@@ -687,5 +687,15 @@ export const ZH = {
 "None found in the folders you can open.": "在你能打开的文件夹中没有找到。",
 "By type": "按类型",
 "{folders}, {files}": "{folders}，{files}",
-"Leave full screen": "退出全屏"
+"Leave full screen": "退出全屏",
+"{name} uses {size}": "{name} 占用 {size}",
+"{files} files · {free} free on the drive": "{files} 个文件 · 磁盘剩余 {free}",
+"This folder": "此文件夹",
+"Everything else": "其他所有内容",
+"This folder is very big, so only part of it was measured.": "这个文件夹很大，只测量了其中一部分。",
+"What takes the space": "什么占用了空间",
+"Files in this folder": "此文件夹中的文件",
+"Look inside {name}": "查看 {name} 内部",
+"Open {name}": "打开 {name}",
+"No files here.": "这里没有文件。"
 };

@@ -92,12 +92,13 @@ export const tile = (kind, size = 44, isz = 22, ic) =>
   h("div", { class: `tile k-${kind}`, style: { width: size + "px", height: size + "px" } }, icon(ic || KIND_ICON[kind] || "file", isz, 0.3));
 
 export function bytes(n) {
-  if (!n) return "0 " + t("bytes");
+  if (!n) return "\u2066" + "0 " + t("bytes") + "\u2069";
   const u = ["bytes", "KB", "MB", "GB", "TB"];
   let i = 0;
   let f = n;
   while (f >= 1000 && i < 4) { f /= 1000; i++; }
-  return i === 0 ? `${n} ${t("bytes")}` : `${f >= 100 ? f.toFixed(0) : f.toFixed(1)} ${u[i]}`;
+  // Wrapped in invisible isolate marks, so "3.1 MB" stays in that order inside Arabic text.
+  return "\u2066" + (i === 0 ? `${n} ${t("bytes")}` : `${f >= 100 ? f.toFixed(0) : f.toFixed(1)} ${u[i]}`) + "\u2069";
 }
 
 export function when(ts) {

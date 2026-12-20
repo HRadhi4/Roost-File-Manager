@@ -687,5 +687,15 @@ export const RU = {
 "None found in the folders you can open.": "В папках, которые вы можете открыть, ничего не найдено.",
 "By type": "По типу",
 "{folders}, {files}": "{folders}, {files}",
-"Leave full screen": "Выйти из полноэкранного режима"
+"Leave full screen": "Выйти из полноэкранного режима",
+"{name} uses {size}": "{name} занимает {size}",
+"{files} files · {free} free on the drive": "Файлов: {files} · свободно на диске: {free}",
+"This folder": "Эта папка",
+"Everything else": "Всё остальное",
+"This folder is very big, so only part of it was measured.": "Папка очень большая, поэтому измерена только её часть.",
+"What takes the space": "Что занимает место",
+"Files in this folder": "Файлы в этой папке",
+"Look inside {name}": "Заглянуть в {name}",
+"Open {name}": "Открыть {name}",
+"No files here.": "Здесь нет файлов."
 };

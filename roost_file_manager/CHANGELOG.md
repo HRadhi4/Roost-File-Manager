@@ -1,5 +1,10 @@
 # Changelog
 
+## Coming next
+
+- A clearer Storage map: how much this folder uses next to the whole drive, what takes the space as a ranked list you can step into, and the biggest files with their usual menu. Nothing is cut off any more.
+- Sizes keep their order in Arabic ("3.1 MB", not "MB 3.1").
+
 ## 0.5.0
 
 - Home Assistant now shows the App in the store (one folder setting used an old name).

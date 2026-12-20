@@ -185,6 +185,7 @@ fn find_in_file(p: &std::path::Path, needle: &str) -> Option<(usize, String)> {
 
 #[derive(Deserialize)]
 pub struct StorageQ {
+    /// A place ("media") or any folder inside one ("media/camera").
     root: String,
 }
 
@@ -196,10 +197,19 @@ pub async fn storage(State(app): State<Arc<App>>, user: User, Query(q): Query<St
         let mut groups: HashMap<String, u64> = HashMap::new();
         let mut biggest: Vec<(u64, String)> = Vec::new();
         let mut used = 0u64;
+        let mut files = 0u64;
+        let mut partial = false;
+        let started = Instant::now();
         for e in walkdir::WalkDir::new(&r.full).follow_links(false).into_iter().flatten() {
+            // A huge folder answers with what was measured so far instead of keeping you waiting.
+            if started.elapsed() > Duration::from_secs(25) {
+                partial = true;
+                break;
+            }
             if !e.file_type().is_file() {
                 continue;
             }
+            files += 1;
             let len = e.metadata().map(|m| m.len()).unwrap_or(0);
             used += len;
             let rel = e.path().strip_prefix(&r.full).unwrap().to_string_lossy().to_string();
@@ -218,8 +228,10 @@ pub async fn storage(State(app): State<Arc<App>>, user: User, Query(q): Query<St
         biggest.truncate(20);
         let mut g: Vec<_> = groups.into_iter().collect();
         g.sort_by(|a, b| b.1.cmp(&a.1));
+        let more = g.len().saturating_sub(60);
+        g.truncate(60);
         json!({
-            "free": free, "total": total, "used": used,
+            "free": free, "total": total, "used": used, "files": files, "partial": partial, "more": more, "name": r.name(),
             "groups": g.iter().map(|(n, s)| json!({"name": n, "size": s, "path": if n == "(files here)" { r.vpath() } else { format!("{}/{}", r.vpath(), n) }})).collect::<Vec<_>>(),
             "biggest": biggest.iter().map(|(s, p)| json!({"path": format!("{}/{}", r.vpath(), p), "name": p.rsplit('/').next().unwrap_or(p), "size": s, "where": parent_of(&format!("{}/{}", r.vpath(), p)), "kind": util::kind_of(p, false)})).collect::<Vec<_>>(),
         })

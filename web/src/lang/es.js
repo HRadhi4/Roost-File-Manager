@@ -687,5 +687,15 @@ export const ES = {
 "None found in the folders you can open.": "No se encontró nada en las carpetas que puedes abrir.",
 "By type": "Por tipo",
 "{folders}, {files}": "{folders}, {files}",
-"Leave full screen": "Salir de pantalla completa"
+"Leave full screen": "Salir de pantalla completa",
+"{name} uses {size}": "{name} usa {size}",
+"{files} files · {free} free on the drive": "{files} archivos · {free} libres en el disco",
+"This folder": "Esta carpeta",
+"Everything else": "Todo lo demás",
+"This folder is very big, so only part of it was measured.": "Esta carpeta es muy grande, así que solo se midió una parte.",
+"What takes the space": "Qué ocupa el espacio",
+"Files in this folder": "Archivos en esta carpeta",
+"Look inside {name}": "Ver dentro de {name}",
+"Open {name}": "Abrir {name}",
+"No files here.": "No hay archivos aquí."
 };

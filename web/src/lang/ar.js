@@ -689,5 +689,15 @@ export const AR = {
 "None found in the folders you can open.": "لم يُعثر على شيء في المجلدات التي يمكنك فتحها.",
 "By type": "حسب النوع",
 "{folders}, {files}": "{folders}، {files}",
-"Leave full screen": "الخروج من ملء الشاشة"
+"Leave full screen": "الخروج من ملء الشاشة",
+"{name} uses {size}": "{name} يستخدم {size}",
+"{files} files · {free} free on the drive": "{files} ملف · {free} متاحة على القرص",
+"This folder": "هذا المجلد",
+"Everything else": "كل شيء آخر",
+"This folder is very big, so only part of it was measured.": "هذا المجلد كبير جدًا، لذلك قيس جزء منه فقط.",
+"What takes the space": "ما الذي يشغل المساحة",
+"Files in this folder": "ملفات في هذا المجلد",
+"Look inside {name}": "انظر داخل {name}",
+"Open {name}": "فتح {name}",
+"No files here.": "لا توجد ملفات هنا."
 };
