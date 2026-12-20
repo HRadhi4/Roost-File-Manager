@@ -1,10 +1,15 @@
 name: Release
 
-# Pushing a version tag (v0.1.0) builds the images Home Assistant installs (amd64 and aarch64)
-# and then publishes the GitHub release with its notes from CHANGELOG.md.
+# A new version number in roost_file_manager/config.yaml makes a new release: the images Home Assistant
+# installs (amd64 and aarch64) are built, then the GitHub release is published with its notes from
+# CHANGELOG.md. Nothing happens when that version was already released.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths:
+      - roost_file_manager/config.yaml
+      - CHANGELOG.md
+      - .github/workflows/release.yml
   workflow_dispatch:
 
 permissions:
@@ -12,7 +17,25 @@ permissions:
   packages: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Is this version new?
+        id: v
+        run: |
+          v=$(grep -E '^version:' roost_file_manager/config.yaml | tr -d '"' | awk '{print $2}')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+
   image:
+    needs: check
+    if: needs.check.outputs.new == 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -48,16 +71,18 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
 
   release:
-    needs: image
+    needs: [check, image]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Notes for this version
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="${{ needs.check.outputs.version }}"
           awk -v v="$v" '$0 ~ "^## "v"$" {on=1; next} /^## / && on {exit} on' CHANGELOG.md > notes.md
           test -s notes.md
       - uses: softprops/action-gh-release@v2
         with:
-          name: ${{ github.ref_name }}
+          tag_name: v${{ needs.check.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: v${{ needs.check.outputs.version }}
           body_path: notes.md
