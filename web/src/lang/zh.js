@@ -686,5 +686,6 @@ export const ZH = {
 "Looking through your folders…": "正在查找你的文件夹…",
 "None found in the folders you can open.": "在你能打开的文件夹中没有找到。",
 "By type": "按类型",
-"{folders}, {files}": "{folders}，{files}"
+"{folders}, {files}": "{folders}，{files}",
+"Leave full screen": "退出全屏"
 };

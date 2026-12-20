@@ -686,5 +686,6 @@ export const RU = {
 "Looking through your folders…": "Ищем в ваших папках…",
 "None found in the folders you can open.": "В папках, которые вы можете открыть, ничего не найдено.",
 "By type": "По типу",
-"{folders}, {files}": "{folders}, {files}"
+"{folders}, {files}": "{folders}, {files}",
+"Leave full screen": "Выйти из полноэкранного режима"
 };

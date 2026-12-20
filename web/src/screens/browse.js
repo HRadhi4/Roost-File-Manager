@@ -4,7 +4,7 @@ import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle, swap } from "../ui.js";
 import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel } from "../state.js";
-import { go, tabbar, isTablet, toggleFullscreen, savePrefs } from "../main.js";
+import { go, tabbar, isTablet, fullBtn, savePrefs } from "../main.js";
 import {
   openEntry, moreSheet, deletePaths, copyPaths, paste, makeArchive, renameMany, renameOne, shareLink, download,
   newFolder, prettyPath, fail, details, newMenu, hidePaths, lockWithPassword, sendToServer,
@@ -213,7 +213,7 @@ export function browseScreen(path) {
           btn(t("View"), viewSheet, "", "sort"),
           canUpload(path) || S.me.user.admin ? btn(t("New"), () => newMenu(path), "", "plus") : null,
           canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null,
-          ibtn(t("Full screen"), "expand", toggleFullscreen)),
+          fullBtn()),
         h("div", { class: "row-flex", style: { gap: "8px" } }, h("div", { class: "chips grow" }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${counts()} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)));
     }
     return h("div", { class: "pad" },
@@ -241,23 +241,33 @@ export function browseScreen(path) {
       list.slice(Math.min(...idx), Math.max(...idx) + 1).forEach((e) => S.selection.add(e.path));
       draw();
     };
-    const b = (label, ic, fn, show = true) => show ? h("button", { onclick: fn, "aria-label": label }, icon(ic, 22), label) : null;
-    return h("div", { class: "selbar", role: "toolbar", "aria-label": t("Chosen items") },
-      h("span", { class: "count" }, t("{n} chosen", { n })),
-      b(t("All"), "select-box", all),
-      b(t("Swap"), "swap", invert, n > 0),
-      b(t("Between"), "selection", range, n >= 2),
-      b(t("Copy"), "copy", () => copyPaths(paths, "copy"), n > 0),
-      b(t("Move"), "move", () => copyPaths(paths, "move"), n > 0 && canEdit(path)),
-      b(t("Rename"), "pencil", () => (n === 1 ? renameOne(paths[0]) : renameMany(paths)), n > 0 && canEdit(path)),
-      b(t("ZIP"), "file-zip", () => makeArchive(paths, path), n > 0 && canUpload(path)),
-      b(t("Share"), "share", () => shareLink(paths[0]), n === 1 && canEdit(path)),
-      b(t("Download"), "download", () => paths.forEach((p) => download(p)), n > 0),
-      b(t("Hide"), "eye-off", () => hidePaths(paths, true), n > 0 && canEdit(path)),
-      b(t("Lock"), "lock", () => lockWithPassword(paths, path), n > 0 && canUpload(path)),
-      b(t("Send"), "network-drive", () => sendToServer(paths), n > 0 && S.me.user.admin),
-      b(t("Delete"), "bin", () => deletePaths(paths), n > 0 && canEdit(path)),
-      b(t("Done"), "close", () => { S.selection.clear(); S.selecting = false; draw(); }));
+    // Everything you can do with what is chosen: [label, icon, do it, shown?, main on phones?]
+    const acts = [
+      [t("All"), "select-box", all, true, false],
+      [t("Swap"), "swap", invert, n > 0, false],
+      [t("Between"), "selection", range, n >= 2, false],
+      [t("Copy"), "copy", () => copyPaths(paths, "copy"), n > 0, true],
+      [t("Move"), "move", () => copyPaths(paths, "move"), n > 0 && canEdit(path), true],
+      [t("Rename"), "pencil", () => (n === 1 ? renameOne(paths[0]) : renameMany(paths)), n > 0 && canEdit(path), false],
+      [t("ZIP"), "file-zip", () => makeArchive(paths, path), n > 0 && canUpload(path), false],
+      [t("Share"), "share", () => shareLink(paths[0]), n === 1 && canEdit(path), false],
+      [t("Download"), "download", () => paths.forEach((p) => download(p)), n > 0, false],
+      [t("Hide"), "eye-off", () => hidePaths(paths, true), n > 0 && canEdit(path), false],
+      [t("Lock"), "lock", () => lockWithPassword(paths, path), n > 0 && canUpload(path), false],
+      [t("Send"), "network-drive", () => sendToServer(paths), n > 0 && S.me.user.admin, false],
+      [t("Delete"), "bin", () => deletePaths(paths), n > 0 && canEdit(path), true],
+    ].filter((a) => a[3]);
+    const b = ([label, ic, fn]) => h("button", { onclick: fn, "aria-label": label }, icon(ic, 22), label);
+    const done = b([t("Done"), "close", () => { S.selection.clear(); S.selecting = false; draw(); }]);
+    // A phone has room for a few buttons only: the rest wait under More, so nothing is cut off at the edge.
+    const main = tablet ? acts : acts.filter((a) => a[4]);
+    const rest = tablet ? [] : acts.filter((a) => !a[4]);
+    const more = rest.length ? b([t("More"), "more", () => sheet((close) => [
+      sheetTitle(t("{n} chosen", { n })),
+      h("div", { class: "actgrid" }, rest.map(([label, ic, fn]) => h("button", { onclick: () => { close(); fn(); } }, icon(ic, 24), h("span", null, label)))),
+    ])]) : null;
+    return h("div", { class: "selbar" + (tablet ? "" : " fit"), role: "toolbar", "aria-label": t("Chosen items") },
+      h("span", { class: "count" }, t("{n} chosen", { n })), main.map(b), more, done);
   }
 
   function pasteBar() {

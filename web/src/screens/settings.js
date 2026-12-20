@@ -3,7 +3,7 @@ import { get, post } from "../api.js";
 import { t, LANG_NAMES, getLang } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago, ask, swap } from "../ui.js";
 import { S, changed } from "../state.js";
-import { tabbar, savePrefs, isTablet, toggleFullscreen, go } from "../main.js";
+import { tabbar, savePrefs, isTablet, fullBtn, go } from "../main.js";
 import { fail, setRow, prettyPath } from "../actions.js";
 import { pickLocalFolder } from "./network.js";
 
@@ -180,7 +180,7 @@ export function settingsScreen() {
     swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex" },
         h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Settings")), h("span", { class: "muted", style: { fontSize: "13px" } }, "Roost File Manager")),
-        ibtn(t("Full screen"), "expand", toggleFullscreen))),
+        fullBtn())),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px" } },
         tablet && adminData ? h("div", { class: "cols" }, h("div", null, left), h("div", null, right)) : h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } }, left, right),
         h("div", { style: { marginTop: "14px" } }, about)),

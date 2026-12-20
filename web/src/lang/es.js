@@ -686,5 +686,6 @@ export const ES = {
 "Looking through your folders…": "Buscando en tus carpetas…",
 "None found in the folders you can open.": "No se encontró nada en las carpetas que puedes abrir.",
 "By type": "Por tipo",
-"{folders}, {files}": "{folders}, {files}"
+"{folders}, {files}": "{folders}, {files}",
+"Leave full screen": "Salir de pantalla completa"
 };

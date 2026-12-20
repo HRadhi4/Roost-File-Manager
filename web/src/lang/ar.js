@@ -688,5 +688,6 @@ export const AR = {
 "Looking through your folders…": "جارٍ البحث في مجلداتك…",
 "None found in the folders you can open.": "لم يُعثر على شيء في المجلدات التي يمكنك فتحها.",
 "By type": "حسب النوع",
-"{folders}, {files}": "{folders}، {files}"
+"{folders}, {files}": "{folders}، {files}",
+"Leave full screen": "الخروج من ملء الشاشة"
 };

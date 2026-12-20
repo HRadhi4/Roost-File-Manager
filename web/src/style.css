@@ -295,3 +295,12 @@ input.num { width: 96px; height: 40px; border-radius: 12px; border: 1px solid va
 .ktile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; font-size: 14px; font-weight: 600; text-align: center; min-width: 0; }
 .ktile span { overflow-wrap: anywhere; }
 .ktile:hover { border-color: var(--accent); }
+
+/* Phone selection bar: the buttons share the width, so none is cut off at the edge. */
+.selbar.fit { overflow: hidden; }
+.selbar.fit .count { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.selbar.fit button { min-width: 0; flex: 0 1 58px; padding: 0 2px; }
+/* The More window: every other action as a big tile. */
+.actgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.actgrid button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; text-align: center; }
+.actgrid button span { overflow-wrap: anywhere; }

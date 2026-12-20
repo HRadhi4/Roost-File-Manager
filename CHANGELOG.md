@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.5.0
 
 - Home Assistant now shows the App in the store (one folder setting used an old name).
 - The App's logo is the folder icon, so it reads well in dark mode too. The integration has dark-mode logos.
@@ -14,6 +14,9 @@
 - New: one New button for a folder, an empty file or a server connection.
 - New: Hide and show files, Lock with a password (7z, AES-256), Send to a server, and Open its folder.
 - New: Swap and Between when choosing files, and "16 folders, 924 files" under each folder.
+- On phones the choosing bar keeps Copy, Move and Delete in reach; everything else is under More, so nothing is cut off.
+- The full screen button shows whether you are in full screen and takes you out again.
+- New icons in the Roost pack, drawn the pack's way: Home Assistant files, media, shared folder, backups, app folder, certificate, network drive and sort.
 
 ## 0.4.0
 

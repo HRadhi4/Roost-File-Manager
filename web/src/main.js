@@ -124,10 +124,30 @@ window.addEventListener("resize", () => {
 export function toggleFullscreen() {
   const d = document;
   if (d.fullscreenElement) return d.exitFullscreen();
+  if (document.body.classList.contains("kiosk")) { document.body.classList.remove("kiosk"); return showFullState(); }
   const el = d.documentElement;
-  if (el.requestFullscreen) el.requestFullscreen().catch(() => document.body.classList.toggle("kiosk"));
-  else document.body.classList.toggle("kiosk");
+  const kiosk = () => { document.body.classList.add("kiosk"); showFullState(); };
+  if (el.requestFullscreen) el.requestFullscreen().catch(kiosk);
+  else kiosk();
 }
+const isFull = () => !!document.fullscreenElement || document.body.classList.contains("kiosk");
+
+/** The full screen button: it shows "make it bigger" or "make it smaller", whichever fits right now. */
+export function fullBtn() {
+  const b = h("button", { class: "ibtn fsbtn", onclick: toggleFullscreen });
+  paintFull(b);
+  return b;
+}
+function paintFull(b) {
+  const full = isFull();
+  const label = full ? t("Leave full screen") : t("Full screen");
+  b.setAttribute("aria-label", label);
+  b.title = label;
+  b.setAttribute("aria-pressed", full ? "true" : "false");
+  b.replaceChildren(icon(full ? "collapse" : "expand", 20));
+}
+function showFullState() { document.querySelectorAll(".fsbtn").forEach(paintFull); }
+document.addEventListener("fullscreenchange", showFullState);
 
 // ---------- start ----------
 async function start() {

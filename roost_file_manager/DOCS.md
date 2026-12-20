@@ -7,18 +7,18 @@ A friendly, safe file manager for Home Assistant.
 After installing, press **Start** and switch on **Show in sidebar**. Open **Files** from the sidebar.
 
 - **Admins** can do everything.
-- **Other people** see nothing until an admin gives them access in **Settings › Who can use it**. For each place choose *Look only*, *Look and upload* or *Everything*. Config can at most be *Look only* for people who aren't admins.
+- **Other people** see nothing until an admin gives them access in **Settings › Who can use it**. For each place choose *Look only*, *Look and upload* or *Everything*. Home Assistant can at most be *Look only* for people who aren't admins.
 
 ## Places
 
 | Place | What it is |
 |---|---|
-| Config | Your Home Assistant configuration (`/config`). |
+| Home Assistant | Your setup and YAML files (`/config`). |
 | Media | Pictures, videos and sounds. Sounds here can be played on your speakers. |
-| Share | Folders shared with other Apps. |
+| Shared | Files other Apps can use (`/share`). |
 | Backups | Home Assistant backups. |
-| App settings | Settings folders of other Apps. |
-| SSL | Certificates, look only and protected. |
+| Apps' files | Files that other Apps keep (`/addon_configs`). |
+| Certificates | Security certificates (`/ssl`), look only and protected. |
 
 An admin can switch any place off in **Settings › Folders it can reach**.
 
@@ -36,7 +36,7 @@ DWG and DXF drawings open in full: blocks (doors, furniture, symbols), dimension
 
 ## Protected files
 
-`secrets.yaml`, keys (`.key`, `.pem`, `.p12`), Home Assistant's sign-in files and everything in SSL are protected. Only admins can open them, after typing their Home Assistant password (and code, if two-step sign-in is on). They stay open for 10 minutes, and each opening is written in the activity log.
+`secrets.yaml`, keys (`.key`, `.pem`, `.p12`), Home Assistant's sign-in files and everything in Certificates are protected. Only admins can open them, after typing their Home Assistant password (and code, if two-step sign-in is on). They stay open for 10 minutes, and each opening is written in the activity log.
 
 ## Share links
 
