@@ -1,13 +1,14 @@
-name: Release images
+name: Release
 
-# A published GitHub release builds the images Home Assistant installs (amd64 and aarch64).
+# Pushing a version tag (v0.1.0) builds the images Home Assistant installs (amd64 and aarch64)
+# and then publishes the GitHub release with its notes from CHANGELOG.md.
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
@@ -36,6 +37,7 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           push: true
+          provenance: false
           build-args: |
             BUILD_VERSION=${{ steps.v.outputs.version }}
             BUILD_ARCH=${{ matrix.arch }}
@@ -44,3 +46,18 @@ jobs:
             ghcr.io/hradhi4/${{ matrix.arch }}-roost-file-manager:latest
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+
+  release:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Notes for this version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '$0 ~ "^## "v"$" {on=1; next} /^## / && on {exit} on' CHANGELOG.md > notes.md
+          test -s notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          body_path: notes.md
