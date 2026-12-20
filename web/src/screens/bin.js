@@ -2,19 +2,21 @@
 import { get, post } from "../api.js";
 import { t } from "../i18n.js";
 import { h, btn, tile, bytes, ago, ask, toast, swap } from "../ui.js";
-import { changed } from "../state.js";
-import { tabbar } from "../main.js";
+import { tabbar, backBtn } from "../main.js";
 import { fail, prettyPath } from "../actions.js";
+
+// The last bin seen, shown straight away while it is checked again.
+let lastBin = null;
 
 export function binScreen() {
   const root = h("div", { class: "screen" });
-  let data = null;
+  let data = lastBin;
   const draw = () => {
     const items = data?.items || [];
     swap(root,
       h("div", { class: "pad" },
-        h("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("h1", { class: "title small" }, t("Recycle bin")),
-          h("span", { class: "muted", style: { fontSize: "13px" } }, t("Files stay {n} days, then go for good", { n: data?.days ?? 30 }))),
+        h("div", { class: "row-flex", style: { gap: "10px" } }, backBtn(), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("h1", { class: "title small" }, t("Recycle bin")),
+          h("span", { class: "muted", style: { fontSize: "13px" } }, t("Files stay {n} days, then go for good", { n: data?.days ?? 30 })))),
         data ? h("div", { style: { fontSize: "14px", fontWeight: 600 } }, (items.length === 1 ? t("1 item · {size}", { size: bytes(data.total) }) : t("{n} items · {size}", { n: items.length, size: bytes(data.total) }))) : null),
       h("div", { class: "scroll", style: { paddingBottom: "170px" } }, h("div", { class: "rows" },
         !data ? h("div", { class: "empty" }, t("Opening…"))
@@ -31,8 +33,8 @@ export function binScreen() {
         }, "big flex danger", "bin")) : null,
       tabbar("bin"));
   };
-  const restore = (ids) => post("bin/restore", ids ? { ids } : { all: true }).then((r) => { toast(t("{n} put back.", { n: r.restored.length })); load(); changed(); }).catch(fail);
-  const load = () => get("bin").then((d) => { data = d; draw(); }).catch(fail);
+  const restore = (ids) => post("bin/restore", ids ? { ids } : { all: true }).then((r) => { toast(t("{n} put back.", { n: r.restored.length })); load(); }).catch(fail);
+  const load = () => get("bin").then((d) => { const same = data && JSON.stringify(data) === JSON.stringify(d); data = lastBin = d; if (!same) draw(); }).catch(fail);
   draw();
   load();
   return { el: root };

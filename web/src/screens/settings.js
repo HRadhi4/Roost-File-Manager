@@ -4,7 +4,7 @@ import { t, LANG_NAMES, getLang } from "../i18n.js";
 import { ftpCard } from "./ftp.js";
 import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago, ask, swap } from "../ui.js";
 import { S, changed } from "../state.js";
-import { tabbar, savePrefs, isTablet, go } from "../main.js";
+import { tabbar, savePrefs, isTablet, go, backBtn } from "../main.js";
 import { fail, setRow, prettyPath } from "../actions.js";
 import { pickLocalFolder } from "./network.js";
 
@@ -27,7 +27,7 @@ export function settingsScreen() {
   }
 
   const themeOpt = (value, label, a, b) =>
-    h("button", { class: `theme-opt ${S.prefs.theme === value ? "on" : ""}`, "aria-pressed": S.prefs.theme === value ? "true" : "false", onclick: () => savePrefs({ theme: value }).then(draw) },
+    h("button", { class: `theme-opt ${S.prefs.theme === value ? "on" : ""}`, "aria-pressed": S.prefs.theme === value ? "true" : "false", onclick: () => { savePrefs({ theme: value }); draw(); } },
       h("div", { class: "pv", "aria-hidden": "true", style: { background: a } }, h("div", { style: { height: "6px", width: "60%", borderRadius: "3px", background: b } }), h("div", { style: { height: "14px", borderRadius: "4px", background: b, opacity: 0.35 } })),
       label);
 
@@ -183,7 +183,7 @@ export function settingsScreen() {
     const right = adminData ? [folders(), safety(), shares(), ftpBox] : [];
     const about = h("div", { class: "muted", style: { fontSize: "12px", textAlign: "center" } }, `Roost File Manager ${S.me.version}`);
     swap(root,
-      h("div", { class: "pad" }, h("div", { class: "row-flex" },
+      h("div", { class: "pad" }, h("div", { class: "row-flex", style: { gap: "10px" } }, backBtn(),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Settings")), h("span", { class: "muted", style: { fontSize: "13px" } }, "Roost File Manager")))),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px" } },
         tablet && adminData ? h("div", { class: "cols" }, h("div", null, left), h("div", null, right)) : h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } }, left, right),

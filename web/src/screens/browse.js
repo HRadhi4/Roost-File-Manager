@@ -46,7 +46,12 @@ function viewSheet() {
     const tablet = isTablet();
     const key = tablet ? "tablet_view" : "view";
     const cur = S.prefs[key] || (tablet ? "grid" : "list");
-    const set = (patch) => { const saved = savePrefs(patch); redraw(); changed(); saved.then(changed); };
+    // One redraw per choice: the screen behind changes at once; it only redraws again if saving changed something.
+    const set = (patch) => {
+      const saved = savePrefs(patch);
+      redraw(); changed();
+      saved.then(() => { if (Object.keys(patch).some((k) => S.prefs[k] !== patch[k])) { redraw(); changed(); } });
+    };
     return [
       sheetTitle(t("Sort and view")),
       h("div", { class: "seg" }, chip(t("List"), cur === "list", () => set({ [key]: "list" }), "menu"), chip(t("Grid"), cur === "grid", () => set({ [key]: "grid" }), "grid")),
@@ -180,8 +185,11 @@ export function browseScreen(path) {
     try {
       const r = await get("list", { path, hidden: S.prefs.show_hidden ? "true" : "false" });
       const fresh = { entries: r.entries, level: r.level, free: r.free, total: r.total, name: r.name };
+      const same = before && !st.error && JSON.stringify(before) === JSON.stringify(fresh);
       seen.set(seenKey(path), fresh);
       if (seen.size > 40) seen.delete(seen.keys().next().value);
+      // Nothing changed since the copy already on screen: don't draw it again.
+      if (same) return;
       Object.assign(st, fresh, { loading: false, error: null });
       if (st.focus) st.focus = r.entries.find((e) => e.path === st.focus.path) || null;
     } catch (e) {

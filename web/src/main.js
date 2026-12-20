@@ -2,7 +2,7 @@
 import "./style.css";
 import { get, post } from "./api.js";
 import { setLang, browserLang, t } from "./i18n.js";
-import { h, icon, setRoot, toast } from "./ui.js";
+import { h, icon, ibtn, setRoot, toast } from "./ui.js";
 import { S, subscribe } from "./state.js";
 import { browseScreen } from "./screens/browse.js";
 import { homeScreen } from "./screens/home.js";
@@ -38,9 +38,20 @@ export async function savePrefs(patch) {
 }
 
 // ---------- routing (the address after # keeps Back working) ----------
-export function go(hash) {
-  if (location.hash !== "#" + hash) location.hash = hash;
-  else render();
+export function go(hash, { replace = false } = {}) {
+  if (location.hash === "#" + hash) return render();
+  // replace: move within one page (like going deeper in the Storage map) without adding a Back step.
+  if (replace) { history.replaceState(history.state, "", "#" + hash); render(); }
+  else location.hash = hash;
+}
+
+/** The Back arrow at the top left of a page. */
+export const backBtn = () => ibtn(t("Back"), "arrow-left", goBack, { class: "bare" });
+
+/** Back: to the page you came from, or to Files when there is none. */
+export function goBack() {
+  if (history.state?.rfm > 0) history.back();
+  else go("files");
 }
 
 function route() {
@@ -113,7 +124,15 @@ export function render() {
 }
 
 subscribe(() => render());
-window.addEventListener("hashchange", render);
+// Each page we open gets a step number, so Back knows whether the page before is one of ours.
+let depth = history.state?.rfm ?? 0;
+if (history.state?.rfm == null) history.replaceState({ ...(history.state || {}), rfm: 0 }, "");
+window.addEventListener("hashchange", () => {
+  if (history.state?.rfm == null) history.replaceState({ ...(history.state || {}), rfm: depth + 1 }, "");
+  depth = history.state.rfm;
+  render();
+});
+window.addEventListener("popstate", () => { depth = history.state?.rfm ?? depth; });
 let lastTablet = isTablet();
 window.addEventListener("resize", () => {
   if (isTablet() !== lastTablet) {

@@ -11,6 +11,9 @@ import { COLLECTIONS } from "./collection.js";
 const KIND_LABEL = { pictures: "Pictures", videos: "Videos", sounds: "Sounds", documents: "Documents", archives: "Archives", drawings: "Drawings", code: "Code", other: "Other files" };
 const KIND_COLOR = { pictures: "var(--k-image)", videos: "var(--k-video)", sounds: "var(--k-sound)", documents: "var(--k-lock)", archives: "var(--k-zip)", drawings: "var(--k-drawing)", code: "var(--k-file)", other: "var(--k-folder)" };
 
+// The last storage numbers, shown straight away (no "Measuring…" flash) while they are checked again.
+let lastKinds = null;
+
 export function homeScreen() {
   const tablet = isTablet();
   const root = h("div", { class: "screen" });
@@ -27,7 +30,7 @@ export function homeScreen() {
   const roots = S.me.roots;
   if (roots.length) {
     const head = (txt) => h("div", { class: "row-flex" }, h("h2", { class: "sub grow" }, t("Storage")), txt ? h("span", { class: "muted", style: { fontSize: "13px" } }, txt) : null);
-    get("storage/kinds").then((d) => {
+    const fill = (d) => {
       const parts = d.kinds.filter((k) => k.size > 0).map((k) => ({ ...k, label: KIND_LABEL[k.kind], color: KIND_COLOR[k.kind] }));
       if (d.system > 0) parts.push({ kind: "system", size: d.system, label: "System and apps", color: "var(--muted)" });
       const pct = (n) => `${d.total ? Math.max(0.6, (n / d.total) * 100) : 0}%`;
@@ -39,7 +42,13 @@ export function homeScreen() {
           parts.map((p) => h("span", null, h("i", { style: { background: p.color } }), `${t(p.label)} `, h("b", null, bytes(p.size)))),
           h("span", null, h("i", { class: "free" }), `${t("Free")} `, h("b", null, bytes(d.free)))),
         h("a", { href: "#storage/" + roots[0].id, style: { fontSize: "14px", fontWeight: 600, textDecoration: "none", alignSelf: "flex-start" } }, t("Storage map")));
-    }).catch(() => storage.replaceChildren(head(), h("a", { href: "#storage/" + roots[0].id, style: { fontWeight: 600, textDecoration: "none" } }, t("Storage map"))));
+    };
+    if (lastKinds) fill(lastKinds);
+    get("storage/kinds").then((d) => {
+      if (lastKinds && JSON.stringify(lastKinds) === JSON.stringify(d)) return;
+      lastKinds = d;
+      fill(d);
+    }).catch(() => lastKinds ? null : () => storage.replaceChildren(head(), h("a", { href: "#storage/" + roots[0].id, style: { fontWeight: 600, textDecoration: "none" } }, t("Storage map"))));
   }
   const favTile = (f) => h("button", { class: "gtile", style: { border: "1px solid var(--line)", padding: "12px" }, onclick: () => go(`files/${f.path}`), oncontextmenu: (e) => { e.preventDefault(); toggleFav(f.path); } },
     tile(f.path.includes("/") ? kindFor(f.path) : "folder", 40, 20),

@@ -11,7 +11,13 @@ export const S = {
 
 const subs = new Set();
 export const subscribe = (f) => subs.add(f);
-export const changed = () => subs.forEach((f) => f());
+// Several changes at once (a job ending and its own follow-up) still redraw the screen only once.
+let pending = false;
+export const changed = () => {
+  if (pending) return;
+  pending = true;
+  queueMicrotask(() => { pending = false; subs.forEach((f) => f()); });
+};
 
 import { t } from "./i18n.js";
 export const rootLabel = (id) => t(S.me?.roots.find((r) => r.id === id)?.label || id);

@@ -53,7 +53,7 @@ export function collectionScreen(kind) {
   draw();
   const ctrl = new AbortController();
   get("collection", { kind }, { signal: ctrl.signal })
-    .then((r) => { Object.assign(st, { items: r.items, total: r.total, truncated: r.truncated }); seen.set(kind, { ...st }); draw(); })
+    .then((r) => { const same = st.items && JSON.stringify(st.items) === JSON.stringify(r.items) && st.total === r.total; Object.assign(st, { items: r.items, total: r.total, truncated: r.truncated }); seen.set(kind, { ...st }); if (!same) draw(); })
     .catch((e) => { if (st.items === null) { st.items = []; draw(); } fail(e); });
   return { el: root, cleanup: () => ctrl.abort() };
 }

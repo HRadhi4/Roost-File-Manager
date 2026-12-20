@@ -1,5 +1,12 @@
 # Changelog
 
+## Coming next
+
+- Choices in View (sort, size, list or grid) change the folder once, without the screen flickering or redrawing several times.
+- Storage map: Back goes up one folder at a time, then back to where you opened it from.
+- Recent, Network, Bin and Settings have a Back button.
+- The start screen, Bin, Storage map and collections show what they last had straight away and only redraw when something really changed.
+
 ## 0.7.0
 
 - Fixed: after an update the browser could keep showing the old screens. Screen files now get new names with every version, so updates always show.

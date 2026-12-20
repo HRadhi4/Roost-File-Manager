@@ -4,7 +4,7 @@ import { get, post } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, swap } from "../ui.js";
 import { S, rootLabel, parentOf } from "../state.js";
-import { tabbar, go, isTablet } from "../main.js";
+import { tabbar, go, goBack, isTablet } from "../main.js";
 import { fail, prettyPath, deletePaths, moreSheet } from "../actions.js";
 import { track } from "../jobs.js";
 import { placeIcon } from "./browse.js";
@@ -28,7 +28,7 @@ export function storageScreen(tail) {
       parts.map((p, i) => {
         const to = parts.slice(0, i + 1).join("/");
         const label = i === 0 ? rootLabel(p) : p;
-        return i < parts.length - 1 ? [h("a", { href: `#storage/${encodeURI(to)}` }, label), icon("chevron-right", 14, 0)] : h("b", null, label);
+        return i < parts.length - 1 ? [h("a", { href: `#storage/${encodeURI(to)}`, onclick: (ev) => { ev.preventDefault(); go(`storage/${to}`, { replace: true }); } }, label), icon("chevron-right", 14, 0)] : h("b", null, label);
       }));
   }
 
@@ -58,7 +58,7 @@ export function storageScreen(tail) {
         const here = g.name === "(files here)";
         const name = here ? t("Files in this folder") : g.name;
         return h("div", { class: "srow" },
-          h("button", { class: "grow sbody", disabled: here, onclick: () => go(`storage/${g.path}`), "aria-label": here ? name : t("Look inside {name}", { name }) },
+          h("button", { class: "grow sbody", disabled: here, onclick: () => go(`storage/${g.path}`, { replace: true }), "aria-label": here ? name : t("Look inside {name}", { name }) },
             tile(here ? "file" : "folder", 40, 20),
             h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "5px", minWidth: 0 } },
               h("div", { class: "row-flex", style: { gap: "8px" } }, h("span", { class: "name grow" }, name), h("b", { class: "sz" }, bytes(g.size)), h("span", { class: "muted pc" }, share(g.size, data.used))),
@@ -101,9 +101,9 @@ export function storageScreen(tail) {
     swap(root,
       h("div", { class: "pad" },
         h("div", { class: "row-flex", style: { gap: "10px" } },
-          ibtn(t("Back"), "arrow-left", () => (path.includes("/") ? go(`storage/${parentOf(path)}`) : history.length > 1 ? history.back() : go("files")), { class: "bare" }),
+          ibtn(t("Back"), "arrow-left", () => (path.includes("/") ? go(`storage/${parentOf(path)}`, { replace: true }) : goBack()), { class: "bare" }),
           h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } }, h("h1", { class: "title small" }, t("Storage map")), crumbs())),
-        h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), r.id === placeId, () => go(`storage/${r.id}`), placeIcon(r.id))))),
+        h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), r.id === placeId, () => go(`storage/${r.id}`, { replace: true }), placeIcon(r.id))))),
       h("div", { class: "scroll", style: { padding: tablet ? "0 28px 120px" : "0 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } }, body),
       tabbar("files"));
   }
@@ -121,7 +121,7 @@ export function storageScreen(tail) {
   draw();
   const ctrl = new AbortController();
   get("storage", { root: path }, { signal: ctrl.signal })
-    .then((d) => { data = d; seen.set(path, d); if (seen.size > 30) seen.delete(seen.keys().next().value); draw(); })
+    .then((d) => { const same = data && JSON.stringify(data) === JSON.stringify(d); data = d; seen.set(path, d); if (seen.size > 30) seen.delete(seen.keys().next().value); if (!same) draw(); })
     .catch((e) => { fail(e); if (!data) go("files"); });
   return { el: root, cleanup: () => ctrl.abort() };
 }

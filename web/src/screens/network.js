@@ -4,7 +4,7 @@ import { get, post, del } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, toggle, tile, bytes, when, sheet, sheetTitle, toast, ask, swap } from "../ui.js";
 import { S, changed, rootLabel, parentOf } from "../state.js";
-import { tabbar, go } from "../main.js";
+import { tabbar, go, backBtn } from "../main.js";
 import { fail, setRow, prettyPath } from "../actions.js";
 import { track } from "../jobs.js";
 
@@ -23,7 +23,7 @@ export function networkScreen(tail) {
   const root = h("div", { class: "screen" });
   const draw = (d) => {
     swap(root,
-      h("div", { class: "pad" }, h("div", { class: "row-flex" }, h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Network")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Servers and shared folders"))),
+      h("div", { class: "pad" }, h("div", { class: "row-flex", style: { gap: "10px" } }, backBtn(), h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Network")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Servers and shared folders"))),
         d?.admin ? btn(t("Connect"), () => go("network/new"), "primary", "plus") : null)),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } },
         !d ? h("div", { class: "empty" }, t("Opening…")) : [
