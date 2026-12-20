@@ -264,11 +264,19 @@ pub async fn check(State(app): State<Arc<App>>, user: User, Json(q): Json<CheckQ
 pub struct EntQ {
     #[serde(default)]
     q: String,
+    /// Everything at once (for the editor's checks), with the action names too.
+    #[serde(default)]
+    all: bool,
 }
 
 pub async fn entities(State(app): State<Arc<App>>, user: User, Query(q): Query<EntQ>) -> ApiResult<Json<Value>> {
     let all = app.ha.entities(user.token.as_deref()).await.unwrap_or_default();
     let needle = q.q.to_lowercase();
+    if q.all {
+        let services = app.ha.services(user.token.as_deref()).await.unwrap_or_default();
+        let list: Vec<_> = all.into_iter().take(20_000).collect();
+        return Ok(Json(json!({"entities": list, "services": services})));
+    }
     let list: Vec<_> = all.into_iter().filter(|e| needle.is_empty() || e.id.contains(&needle) || e.name.to_lowercase().contains(&needle)).take(200).collect();
     Ok(Json(json!({"entities": list})))
 }

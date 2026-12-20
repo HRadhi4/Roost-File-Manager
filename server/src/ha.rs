@@ -22,6 +22,8 @@ pub struct HaUser {
 pub struct Entity {
     pub id: String,
     pub name: String,
+    /// Its state right now, with the unit when there is one ("21.5 °C").
+    pub state: String,
 }
 
 pub enum PasswordCheck {
@@ -37,6 +39,7 @@ pub struct Ha {
     service_token: Option<String>,
     users: Mutex<Option<(Instant, Vec<HaUser>)>>,
     states: Mutex<Option<(Instant, Vec<Entity>)>>,
+    services: Mutex<Option<(Instant, Vec<String>)>>,
 }
 
 impl Ha {
@@ -49,6 +52,7 @@ impl Ha {
             service_token: token,
             users: Mutex::new(None),
             states: Mutex::new(None),
+            services: Mutex::new(None),
         }
     }
 
@@ -148,6 +152,27 @@ impl Ha {
     }
 
     /// Every device and helper, for suggestions in the code editor (cached 30 seconds).
+    /// Every action name Home Assistant knows ("light.turn_on"), kept for five minutes.
+    pub async fn services(&self, token: Option<&str>) -> Result<Vec<String>> {
+        if let Some((at, list)) = self.services.lock().unwrap().as_ref() {
+            if at.elapsed() < Duration::from_secs(300) {
+                return Ok(list.clone());
+            }
+        }
+        let token = token.map(String::from).or_else(|| self.service_token.clone()).ok_or_else(|| anyhow!("no token"))?;
+        let v: Value = self.http.get(self.api_url("services")).bearer_auth(token).send().await?.error_for_status()?.json().await?;
+        let mut list = Vec::new();
+        for d in v.as_array().into_iter().flatten() {
+            let Some(domain) = d["domain"].as_str() else { continue };
+            for name in d["services"].as_object().into_iter().flat_map(|o| o.keys()) {
+                list.push(format!("{domain}.{name}"));
+            }
+        }
+        list.sort();
+        *self.services.lock().unwrap() = Some((Instant::now(), list.clone()));
+        Ok(list)
+    }
+
     pub async fn entities(&self, token: Option<&str>) -> Result<Vec<Entity>> {
         if let Some((at, list)) = self.states.lock().unwrap().as_ref() {
             if at.elapsed() < Duration::from_secs(30) {
@@ -163,7 +188,11 @@ impl Ha {
                     .filter_map(|s| {
                         let id = s["entity_id"].as_str()?.to_string();
                         let name = s["attributes"]["friendly_name"].as_str().unwrap_or(&id).to_string();
-                        Some(Entity { id, name })
+                        let mut state: String = s["state"].as_str().unwrap_or("").chars().take(60).collect();
+                        if let Some(u) = s["attributes"]["unit_of_measurement"].as_str() {
+                            state = format!("{state} {u}");
+                        }
+                        Some(Entity { id, name, state })
                     })
                     .collect()
             })

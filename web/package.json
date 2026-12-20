@@ -32,5 +32,8 @@
     "dxf-parser": "^1.1.2",
     "esbuild": "^0.28.2",
     "pdfjs-dist": "^6.5.438"
+  },
+  "dependencies": {
+    "@replit/codemirror-indentation-markers": "^6.5.3"
   }
 }

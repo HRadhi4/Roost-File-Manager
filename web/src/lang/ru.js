@@ -697,5 +697,21 @@ export const RU = {
 "Files in this folder": "Файлы в этой папке",
 "Look inside {name}": "Заглянуть в {name}",
 "Open {name}": "Открыть {name}",
-"No files here.": "Здесь нет файлов."
+"No files here.": "Здесь нет файлов.",
+"Chosen text": "Выбранный текст",
+"Cut": "Вырезать",
+"Paste": "Вставить",
+"Select more": "Выделить больше",
+"Comment": "Закомментировать",
+"Indent less": "Уменьшить отступ",
+"Indent more": "Увеличить отступ",
+"Now: {state}": "Сейчас: {state}",
+"Home Assistant has no action called {name}. Did you mean {fix}?": "В Home Assistant нет действия {name}. Возможно, вы имели в виду {fix}?",
+"Home Assistant has no action called {name}.": "В Home Assistant нет действия {name}.",
+"There's no device called {name}. Did you mean {fix}?": "Нет устройства {name}. Возможно, вы имели в виду {fix}?",
+"There's no device called {name}.": "Нет устройства {name}.",
+"Go to line": "Перейти к строке",
+"Previous problem": "Предыдущая проблема",
+"Next problem": "Следующая проблема",
+"Select": "Выделить"
 };

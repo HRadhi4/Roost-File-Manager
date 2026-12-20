@@ -319,3 +319,12 @@ input.num { width: 96px; height: 40px; border-radius: 12px; border: 1px solid va
 .sbar > div { height: 100%; border-radius: 6px; background: var(--accent); }
 .smap-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .smap-cols .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* Editor typing keys: one row on phones that scrolls sideways, cursor keys first. */
+body:not(.tablet) .keys { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; padding: 0 12px 14px; scrollbar-width: none; }
+body:not(.tablet) .keys::-webkit-scrollbar { display: none; }
+.keys button { flex-shrink: 0; }
+.keys button.nav { font-family: var(--font); background: var(--soft); }
+/* On phones a problem's message sits on its own row under the line, instead of wrapping into the code. */
+.cm-lensrow { padding: 2px 6px 6px; line-height: 18px; }
+.cm-lensrow .cm-lens { display: inline-block; margin: 0; }

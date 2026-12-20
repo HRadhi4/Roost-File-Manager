@@ -697,5 +697,21 @@ export const ZH = {
 "Files in this folder": "此文件夹中的文件",
 "Look inside {name}": "查看 {name} 内部",
 "Open {name}": "打开 {name}",
-"No files here.": "这里没有文件。"
+"No files here.": "这里没有文件。",
+"Chosen text": "选中的文字",
+"Cut": "剪切",
+"Paste": "粘贴",
+"Select more": "选择更多",
+"Comment": "注释",
+"Indent less": "减少缩进",
+"Indent more": "增加缩进",
+"Now: {state}": "现在：{state}",
+"Home Assistant has no action called {name}. Did you mean {fix}?": "Home Assistant 中没有名为 {name} 的动作。你是想用 {fix} 吗？",
+"Home Assistant has no action called {name}.": "Home Assistant 中没有名为 {name} 的动作。",
+"There's no device called {name}. Did you mean {fix}?": "没有名为 {name} 的设备。你是想用 {fix} 吗？",
+"There's no device called {name}.": "没有名为 {name} 的设备。",
+"Go to line": "跳到某行",
+"Previous problem": "上一个问题",
+"Next problem": "下一个问题",
+"Select": "选择"
 };

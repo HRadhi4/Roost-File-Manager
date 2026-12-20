@@ -697,5 +697,21 @@ export const ES = {
 "Files in this folder": "Archivos en esta carpeta",
 "Look inside {name}": "Ver dentro de {name}",
 "Open {name}": "Abrir {name}",
-"No files here.": "No hay archivos aquí."
+"No files here.": "No hay archivos aquí.",
+"Chosen text": "Texto elegido",
+"Cut": "Cortar",
+"Paste": "Pegar",
+"Select more": "Elegir más",
+"Comment": "Comentar",
+"Indent less": "Menos sangría",
+"Indent more": "Más sangría",
+"Now: {state}": "Ahora: {state}",
+"Home Assistant has no action called {name}. Did you mean {fix}?": "Home Assistant no tiene ninguna acción llamada {name}. ¿Querías decir {fix}?",
+"Home Assistant has no action called {name}.": "Home Assistant no tiene ninguna acción llamada {name}.",
+"There's no device called {name}. Did you mean {fix}?": "No hay ningún dispositivo llamado {name}. ¿Querías decir {fix}?",
+"There's no device called {name}.": "No hay ningún dispositivo llamado {name}.",
+"Go to line": "Ir a la línea",
+"Previous problem": "Problema anterior",
+"Next problem": "Problema siguiente",
+"Select": "Elegir"
 };

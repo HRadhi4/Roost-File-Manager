@@ -699,5 +699,21 @@ export const AR = {
 "Files in this folder": "ملفات في هذا المجلد",
 "Look inside {name}": "انظر داخل {name}",
 "Open {name}": "فتح {name}",
-"No files here.": "لا توجد ملفات هنا."
+"No files here.": "لا توجد ملفات هنا.",
+"Chosen text": "النص المحدد",
+"Cut": "قص",
+"Paste": "لصق",
+"Select more": "تحديد المزيد",
+"Comment": "تعليق",
+"Indent less": "إزاحة أقل",
+"Indent more": "إزاحة أكثر",
+"Now: {state}": "الآن: {state}",
+"Home Assistant has no action called {name}. Did you mean {fix}?": "لا يوجد في Home Assistant إجراء باسم {name}. هل تقصد {fix}؟",
+"Home Assistant has no action called {name}.": "لا يوجد في Home Assistant إجراء باسم {name}.",
+"There's no device called {name}. Did you mean {fix}?": "لا يوجد جهاز باسم {name}. هل تقصد {fix}؟",
+"There's no device called {name}.": "لا يوجد جهاز باسم {name}.",
+"Go to line": "الانتقال إلى سطر",
+"Previous problem": "المشكلة السابقة",
+"Next problem": "المشكلة التالية",
+"Select": "تحديد"
 };

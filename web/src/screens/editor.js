@@ -7,11 +7,13 @@ import { go, isTablet, fullBtn } from "../main.js";
 import { guarded, fail, prettyPath } from "../actions.js";
 
 import { EditorState, Compartment } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo, undoDepth, redoDepth } from "@codemirror/commands";
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, crosshairCursor, highlightTrailingWhitespace } from "@codemirror/view";
+import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo, undoDepth, redoDepth, selectLine, cursorCharLeft, cursorCharRight } from "@codemirror/commands";
 import { indentUnit, syntaxHighlighting, HighlightStyle, bracketMatching, foldGutter, indentOnInput, StreamLanguage } from "@codemirror/language";
-import { searchKeymap, openSearchPanel, highlightSelectionMatches } from "@codemirror/search";
-import { linter, lintGutter, forceLinting } from "@codemirror/lint";
+import { searchKeymap, openSearchPanel, highlightSelectionMatches, gotoLine } from "@codemirror/search";
+import { linter, lintGutter, forceLinting, nextDiagnostic, previousDiagnostic } from "@codemirror/lint";
+import { indentationMarkers } from "@replit/codemirror-indentation-markers";
+import { lensField, setLens, selectMore, selectionBarField, unknownDevices, deviceHover, actionCompletion } from "./editor-help.js";
 import { autocompletion, completionKeymap, closeBrackets } from "@codemirror/autocomplete";
 import { tags } from "@lezer/highlight";
 import { yaml } from "@codemirror/lang-yaml";
@@ -54,6 +56,17 @@ const theme = EditorView.theme({
   ".cm-diagnosticAction": { background: "var(--on-bg)", color: "var(--on-fg)", borderRadius: "16px", padding: "4px 12px", border: 0, fontWeight: 600, marginInlineStart: "10px" },
   ".cm-lintRange-error": { backgroundImage: "none", textDecoration: "underline wavy #B4432E", textUnderlineOffset: "3px" },
   ".cm-panels": { background: "var(--bg)", color: "var(--ink)", borderColor: "var(--line)" },
+  // A problem written at the end of its line, so you see it without looking anywhere else.
+  ".cm-lens": { fontFamily: "var(--font)", fontSize: "12.5px", marginInlineStart: "18px", padding: "1px 8px", borderRadius: "8px", whiteSpace: "pre-wrap" },
+  ".cm-lens-error": { color: "var(--bad-fg)", background: "var(--bad-bg)" },
+  ".cm-lens-warning": { color: "var(--k-folder)", background: "var(--warn-bg)" },
+  ".cm-trailingSpace": { backgroundColor: "rgba(180,67,46,0.25)" },
+  ".cm-tooltip.cm-tooltip-hover, .cm-tooltip:has(.cm-selbar)": { borderRadius: "14px" },
+  ".cm-selbar": { display: "flex", gap: "2px", padding: "4px", background: "var(--on-bg)", color: "var(--on-fg)", borderRadius: "14px", flexWrap: "wrap", maxWidth: "min(92vw, 560px)" },
+  ".cm-selbtn": { display: "flex", alignItems: "center", gap: "6px", border: 0, background: "transparent", color: "inherit", padding: "8px 10px", borderRadius: "10px", fontFamily: "var(--font)", fontSize: "13px", fontWeight: 600, cursor: "pointer" },
+  ".cm-selbtn:hover": { background: "rgba(255,255,255,0.12)" },
+  ".cm-devinfo": { display: "flex", flexDirection: "column", gap: "2px", padding: "10px 12px", fontFamily: "var(--font)", fontSize: "13px" },
+  ".cm-devinfo .st": { color: "var(--k-zip)", fontWeight: 600 },
   ".cm-panel.cm-search input, .cm-panel.cm-search button": { fontFamily: "var(--font)", borderRadius: "8px", border: "1px solid var(--line)", background: "var(--card)", color: "var(--ink)", padding: "4px 8px" },
 });
 
@@ -66,6 +79,15 @@ const PIECES = {
   Note: `# `,
 };
 
+// Every device and action Home Assistant knows, for the checks and suggestions (kept while the App is open).
+let knownCache = null;
+let known = null;
+function loadKnown() {
+  if (!knownCache) knownCache = get("entities", { all: "true" }).then((r) => (known = { entities: r.entities || [], services: r.services || [] })).catch(() => (known = { entities: [], services: [] }));
+  return knownCache;
+}
+const getKnown = () => known;
+
 let entitiesCache = null;
 async function entities() {
   if (!entitiesCache) entitiesCache = get("entities").then((r) => r.entities).catch(() => []);
@@ -73,6 +95,9 @@ async function entities() {
 }
 
 function entityCompletion(ctx) {
+  // After "action:" the action names are suggested instead (see actionCompletion).
+  const lineStart = ctx.state.doc.lineAt(ctx.pos).from;
+  if (/\b(action|service)\s*:\s*[a-z_.0-9]*$/.test(ctx.state.sliceDoc(lineStart, ctx.pos))) return null;
   const word = ctx.matchBefore(/[a-z_]+\.[a-z0-9_]*/) || (ctx.matchBefore(/entity_id:\s*[a-z0-9_]*$/) ? ctx.matchBefore(/[a-z0-9_]*/) : null);
   if (!word || (word.from === word.to && !ctx.explicit)) return null;
   return entities().then((list) => ({
@@ -95,9 +120,22 @@ export function editorScreen(path) {
   const lintSource = linter(async (v) => {
     if (!["yaml", "yml", "json"].includes(ext)) return [];
     try {
-      const r = await post("text/check", { name, content: v.state.doc.toString() });
+      const text = v.state.doc.toString();
+      const r = await post("text/check", { name, content: text });
+      // Devices and actions that Home Assistant doesn't have (YAML only).
+      if (["yaml", "yml"].includes(ext)) await loadKnown();
+      const extra = ["yaml", "yml"].includes(ext) ? unknownDevices(text, known).map((d) => ({
+        line: d.line, col: d.col, level: "warning", fix: d.fix, name: d.name,
+        message: d.kind === "action"
+          ? (d.fix ? t("Home Assistant has no action called {name}. Did you mean {fix}?", { name: d.name, fix: d.fix[1] }) : t("Home Assistant has no action called {name}.", { name: d.name }))
+          : (d.fix ? t("There's no device called {name}. Did you mean {fix}?", { name: d.name, fix: d.fix[1] }) : t("There's no device called {name}.", { name: d.name })),
+      })) : [];
+      // The server also checks device names: keep one message per device, the one that suggests the right name.
+      const server = r.problems.filter((p) => !extra.some((d) => d.line === p.line && p.message.includes(d.name)));
+      r.problems = [...server, ...extra].sort((a, b) => a.line - b.line);
       st.problems = r.problems;
       drawSide();
+      v.dispatch({ effects: setLens.of(r.problems.map((p) => ({ line: p.line, level: p.level, text: t(p.message) }))) });
       return r.problems.filter((p) => p.line <= v.state.doc.lines).map((p) => {
         const line = v.state.doc.line(p.line);
         const from = Math.min(line.from + Math.max(0, p.col - 1), line.to);
@@ -135,8 +173,10 @@ export function editorScreen(path) {
   function drawSide() {
     const errs = st.problems.filter((p) => p.level === "error").length;
     const warns = st.problems.length - errs;
-    problemPill.replaceChildren(icon(errs ? "warning" : "check", 18), errs === 1 ? t("1 problem") : errs ? t("{n} problems", { n: errs }) : warns === 1 ? t("1 note") : warns ? t("{n} notes", { n: warns }) : t("No problems"));
-    problemPill.style.cssText = errs ? "height:46px;background:var(--bad-bg);color:var(--bad-fg);border-color:var(--bad-line)" : "height:46px;background:var(--ok-bg);color:var(--ok-fg);border-color:transparent";
+    problemPill.replaceChildren(icon(errs || warns ? "warning" : "check", 18), errs === 1 ? t("1 problem") : errs ? t("{n} problems", { n: errs }) : warns === 1 ? t("1 note") : warns ? t("{n} notes", { n: warns }) : t("No problems"));
+    problemPill.style.cssText = errs ? "height:46px;background:var(--bad-bg);color:var(--bad-fg);border-color:var(--bad-line)"
+      : warns ? "height:46px;background:var(--warn-bg);color:var(--k-folder);border-color:transparent"
+      : "height:46px;background:var(--ok-bg);color:var(--ok-fg);border-color:transparent";
     problemPill.onclick = () => (tablet ? null : sheet(() => [sheetTitle(t("Problems")), problemList()]));
     if (!tablet) return;
     const pieces = h("div", { class: "row-flex wrap", style: { gap: "8px" } }, Object.keys(PIECES).map((k) => h("button", { class: "piece", onclick: () => insertPiece(k), disabled: st.readOnly }, icon("plus", 14, 0), t(k))));
@@ -235,7 +275,12 @@ export function editorScreen(path) {
 
   const tools = () => h("div", { class: "seg hide-kiosk", style: { gap: "2px" } },
     [[t("Undo"), "undo", () => { undo(view); view.focus(); }], [t("Redo"), "redo", () => { redo(view); view.focus(); }], [t("Find and replace"), "search", () => openSearchPanel(view)],
+      [t("Select more"), "expand", () => selectMore(view)], [t("Go to line"), "arrow-right", () => gotoLine(view)],
       [t("Tidy spacing"), "menu", tidy], [t("Compare with older copy"), "compare", olderVersions]].map(([l, ic, fn]) => ibtn(l, ic, fn, { class: "bare" })));
+  // Jump between problems, like F8 in VS Code.
+  const problemNav = () => h("div", { class: "seg", style: { gap: "2px" } },
+    ibtn(t("Previous problem"), "chevron-up", () => { previousDiagnostic(view); view.focus(); }, { class: "bare" }),
+    ibtn(t("Next problem"), "chevron-down", () => { nextDiagnostic(view); view.focus(); }, { class: "bare" }));
 
   async function load() {
     try {
@@ -256,9 +301,16 @@ export function editorScreen(path) {
       doc: st.file.content,
       extensions: [
         lineNumbers(), foldGutter(), highlightActiveLine(), highlightActiveLineGutter(), drawSelection(), history(), indentOnInput(), bracketMatching(), closeBrackets(),
+        // Like VS Code: several cursors (Alt+click, Ctrl+D), box selection (Alt+drag), guides for each level of indentation,
+        // spaces left at line ends shown in red, problems on their own line, and a small bar over chosen text.
+        EditorState.allowMultipleSelections.of(true), rectangularSelection(), crosshairCursor(), highlightTrailingWhitespace(),
+        indentationMarkers({ thickness: 1, colors: { light: "#E2DACB", dark: "#3A352E", activeLight: "#C9A35A", activeDark: "#8A6A2C" } }),
+        lensField, selectionBarField, deviceHover(getKnown),
         highlightSelectionMatches(), indentUnit.of("  "), EditorState.tabSize.of(2), syntaxHighlighting(roostHighlight), theme, ...langExt,
-        lintGutter(), lintSource, autocompletion({ override: [entityCompletion], icons: false }),
-        keymap.of([{ key: "Mod-s", run: () => { save(); return true; } }, ...completionKeymap, ...searchKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap]),
+        lintGutter(), lintSource, autocompletion({ override: [actionCompletion(getKnown), entityCompletion], icons: false }),
+        keymap.of([{ key: "Mod-s", run: () => { save(); return true; } },
+          { key: "Mod-l", run: selectLine }, { key: "Mod-g", run: gotoLine }, { key: "F8", run: nextDiagnostic }, { key: "Shift-F8", run: previousDiagnostic },
+          { key: "Shift-Alt-ArrowRight", run: (v) => selectMore(v) }, ...completionKeymap, ...searchKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap]),
         ro.of(EditorState.readOnly.of(st.readOnly)), merge.of([]),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ "aria-label": t("Text of {name}", { name }), spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
@@ -277,13 +329,16 @@ export function editorScreen(path) {
       h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(path)) + " · " + t("a copy is kept before every save")));
     const yamlish = ["yaml", "yml", "json"].includes(ext);
     const head = tablet
-      ? h("div", { class: "row-flex", style: { gap: "10px" } }, ibtn(t("Back to files"), "chevron-left", back, { tone: 0 }), title, tools(), yamlish ? problemPill : null,
+      ? h("div", { class: "row-flex", style: { gap: "10px" } }, ibtn(t("Back to files"), "chevron-left", back, { tone: 0 }), title, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null,
           !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null, fullBtn())
       : h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
           h("div", { class: "row-flex", style: { gap: "10px", alignItems: "flex-start" } }, ibtn(t("Back to files"), "chevron-left", back, { tone: 0 }), title, !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null),
-          h("div", { class: "row-flex wrap", style: { gap: "8px" } }, tools(), yamlish ? problemPill : null));
+          h("div", { class: "row-flex wrap", style: { gap: "8px" } }, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null));
     const keys = h("div", { class: "keys hide-kiosk", "aria-label": t("Typing helpers") },
-      ["Tab", "-", ":", '"', "'", "#", "{ }", "[ ]", "|", "Enter"].map((k) => h("button", { onmousedown: (e) => e.preventDefault(), onclick: () => insertKey(k) }, k)),
+      // Pressing these keeps the phone's keyboard open (the button never takes the focus).
+      [["←", () => { cursorCharLeft(view); view.focus(); }], ["→", () => { cursorCharRight(view); view.focus(); }], [t("Select"), () => selectMore(view)]]
+        .map(([k, fn]) => h("button", { class: "nav", onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), onclick: fn }, k)),
+      ["Tab", "-", ":", '"', "'", "#", "{ }", "[ ]", "|", "Enter"].map((k) => h("button", { onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), onclick: () => insertKey(k) }, k)),
       !tablet && ["yaml", "yml"].includes(ext) ? h("button", { style: { fontFamily: "var(--font)" }, onclick: () => sheet((c) => [sheetTitle(t("Add a ready piece")), h("div", { class: "row-flex wrap", style: { gap: "8px" } }, Object.keys(PIECES).map((k) => h("button", { class: "piece", onclick: () => { c(); insertPiece(k); } }, icon("plus", 14, 0), t(k))))]) }, "+ " + t("Piece")) : null);
     root.replaceChildren(
       h("div", { class: "pad", style: tablet ? null : { paddingBottom: "10px" } }, head),
@@ -307,6 +362,7 @@ export function editorScreen(path) {
   const beforeUnload = (e) => { if (st.dirty) { e.preventDefault(); e.returnValue = ""; } };
   window.addEventListener("beforeunload", beforeUnload);
   root.append(h("div", { class: "empty" }, t("Opening…")));
+  if (["yaml", "yml"].includes(ext)) loadKnown();
   load();
   return { el: root, cleanup: () => { window.removeEventListener("beforeunload", beforeUnload); try { view?.destroy(); } catch {} } };
 }

@@ -2,6 +2,11 @@
 
 ## Coming next
 
+- The code editor works like VS Code and is easier: a small bar over chosen text (copy, cut, paste, select more, comment, indent), Select more (word, line, block, all), several cursors (Alt+click, Ctrl+D), move lines (Alt+↑/↓), Ctrl+/ to comment, Ctrl+L, Ctrl+G and F8.
+- Problems are written on their own line in plain words, with arrows to jump between them.
+- The editor checks that devices and actions exist ("There's no device called light.kitchn. Did you mean light.kitchen?") with a one-tap Fix it, shows a device's name and state when you point at it, and suggests action names as you type.
+- Indentation guides and red marks for spaces left at the end of a line.
+- On phones the typing keys keep the keyboard open, scroll in one row and add ← → and Select.
 - A clearer Storage map: how much this folder uses next to the whole drive, what takes the space as a ranked list you can step into, and the biggest files with their usual menu. Nothing is cut off any more.
 - On phones, holding a file only starts choosing; the … menu no longer pops up on top of it.
 - Sizes keep their order in Arabic ("3.1 MB", not "MB 3.1").
