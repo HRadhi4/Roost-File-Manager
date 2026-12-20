@@ -1,7 +1,7 @@
 // The easy code editor (the Editor mockup).
 import { get, post } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago } from "../ui.js";
+import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago, nameText } from "../ui.js";
 import { nameOf, parentOf } from "../state.js";
 import { go, isTablet } from "../main.js";
 import { helpBtn } from "../help.js";
@@ -332,7 +332,7 @@ export function editorScreen(path) {
     codeWrap.append(status);
     const subLine = () => h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(path)) + " · " + t("a copy is kept before every save"));
     const title = h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } },
-      h("div", { class: "row-flex wrap", style: { gap: "8px" } }, h("h1", { class: "title small", style: { fontSize: "22px", overflowWrap: "anywhere" } }, name), badge,
+      h("div", { class: "row-flex wrap", style: { gap: "8px" } }, h("h1", { class: "title small", style: { fontSize: "22px", overflowWrap: "break-word", minWidth: 0 } }, nameText(name)), badge,
         st.readOnly ? h("span", { class: "badge" }, t("Look only")) : null),
       // On a phone the line under the name gets the full width (below), so it isn't squeezed.
       tablet ? subLine() : null);

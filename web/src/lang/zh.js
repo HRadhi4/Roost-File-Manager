@@ -811,5 +811,7 @@ export const ZH = {
 "Reload": "重新加载",
 "Roost File Manager was updated.": "Roost File Manager 已更新。",
 "Roost File Manager is starting. One moment…": "Roost File Manager 正在启动，请稍候…",
-"Can't reach Roost File Manager. It may be restarting: try again in a moment.": "无法连接 Roost File Manager。它可能正在重启：请稍后再试。"
+"Can't reach Roost File Manager. It may be restarting: try again in a moment.": "无法连接 Roost File Manager。它可能正在重启：请稍后再试。",
+"Photos": "照片",
+"Music": "音乐"
 };

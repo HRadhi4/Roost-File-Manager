@@ -2,6 +2,8 @@
 
 ## Coming next
 
+- Arabic, Spanish, Russian and Chinese: the Photos and Music tiles in By type were still in English. The translation check now also looks inside these lists.
+- Code editor on phones: a long file name breaks at the dot (automations. / yaml), never in the middle of a word.
 - Code editor on phones: the line under the file name gets the full width instead of a narrow column, and the ⓘ help sits with the other tools.
 - "All good" in the editor's Problems card is green, not error-coloured.
 - Tablets: the side panel for a chosen file stops above the bars, so its Delete button is never covered.

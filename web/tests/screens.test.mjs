@@ -12,6 +12,9 @@ const { ICONS } = await import("../src/icons.js");
 
 test("every word on screen is translated in every language", () => {
   const keys = new Set([...src.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]));
+  // Words kept in lists and translated later with t(label): the By type names and the page help lines.
+  for (const m of src.matchAll(/\[\s*"[a-z]+",\s*"([^"]+)",\s*"[a-z-]+",\s*"[a-z]+"\s*\]/g)) keys.add(m[1]);
+  for (const m of src.matchAll(/\[\s*"[a-z-]+",\s*"([A-Z][^"]{20,})"\s*\]/g)) keys.add(m[1]);
   for (const [code, words] of Object.entries(LANGS)) {
     const missing = [...keys].filter((k) => !(k in words));
     assert.deepEqual(missing, [], `add these to src/lang/${code}.js`);

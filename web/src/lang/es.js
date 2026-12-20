@@ -811,5 +811,7 @@ export const ES = {
 "Reload": "Recargar",
 "Roost File Manager was updated.": "Roost File Manager se ha actualizado.",
 "Roost File Manager is starting. One moment…": "Roost File Manager se está iniciando. Un momento…",
-"Can't reach Roost File Manager. It may be restarting: try again in a moment.": "No se puede conectar con Roost File Manager. Puede que se esté reiniciando: inténtalo de nuevo en un momento."
+"Can't reach Roost File Manager. It may be restarting: try again in a moment.": "No se puede conectar con Roost File Manager. Puede que se esté reiniciando: inténtalo de nuevo en un momento.",
+"Photos": "Fotos",
+"Music": "Música"
 };
