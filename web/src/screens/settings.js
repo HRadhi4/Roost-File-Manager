@@ -3,7 +3,7 @@ import { get, post } from "../api.js";
 import { t, LANG_NAMES, getLang } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago, ask, swap } from "../ui.js";
 import { S, changed } from "../state.js";
-import { tabbar, savePrefs, isTablet, fullBtn, go } from "../main.js";
+import { tabbar, savePrefs, isTablet, go } from "../main.js";
 import { fail, setRow, prettyPath } from "../actions.js";
 import { pickLocalFolder } from "./network.js";
 
@@ -36,7 +36,7 @@ export function settingsScreen() {
     lang.value = S.prefs.lang || getLang();
     lang.onchange = () => savePrefs({ lang: lang.value }).then(changed);
     return h("section", { class: "card" }, h("h2", { class: "sub" }, t("Look")),
-      h("div", { class: "row-flex", style: { gap: "10px" } },
+      h("div", { class: "even-row" },
         themeOpt("light", t("Light"), "#F6F3EC", "#1E1C18"), themeOpt("dark", t("Dark"), "#151412", "#F3EEE4"), themeOpt("system", t("System"), "linear-gradient(90deg,#F6F3EC 50%,#151412 50%)", "#C27A12")),
       h("div", { class: "muted", style: { fontSize: "13px" } }, t("System follows your phone or computer, day and night.")),
       h("div", { class: "row-flex", style: { gap: "12px" } }, h("span", { class: "grow", style: { fontSize: "15px", fontWeight: 600 } }, t("Language")), lang));
@@ -179,8 +179,7 @@ export function settingsScreen() {
     const about = h("div", { class: "muted", style: { fontSize: "12px", textAlign: "center" } }, `Roost File Manager ${S.me.version}`);
     swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex" },
-        h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Settings")), h("span", { class: "muted", style: { fontSize: "13px" } }, "Roost File Manager")),
-        fullBtn())),
+        h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Settings")), h("span", { class: "muted", style: { fontSize: "13px" } }, "Roost File Manager")))),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px" } },
         tablet && adminData ? h("div", { class: "cols" }, h("div", null, left), h("div", null, right)) : h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } }, left, right),
         h("div", { style: { marginTop: "14px" } }, about)),

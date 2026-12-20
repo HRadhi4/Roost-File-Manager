@@ -106,7 +106,9 @@ export function render() {
   current = screen;
   // Messages and open windows stay up: a choice made in a window updates the screen behind it.
   const keep = [...app.querySelectorAll(samePage ? ":scope > .toast, :scope > .sheet-wrap" : ":scope > .toast")];
-  app.replaceChildren(screen.el, ...keep);
+  // The full screen button sits in the same corner on every screen.
+  app.replaceChildren(screen.el, fsCorner, ...keep);
+  showFullState();
   if (tops.length) [...screen.el.querySelectorAll(".scroll")].forEach((el, i) => { if (tops[i]) el.scrollTop = tops[i]; });
 }
 
@@ -147,6 +149,7 @@ function paintFull(b) {
   b.replaceChildren(icon(full ? "collapse" : "expand", 20));
 }
 function showFullState() { document.querySelectorAll(".fsbtn").forEach(paintFull); }
+const fsCorner = h("div", { class: "fs-corner" }, fullBtn());
 document.addEventListener("fullscreenchange", showFullState);
 
 // ---------- start ----------

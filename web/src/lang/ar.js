@@ -715,5 +715,8 @@ export const AR = {
 "Go to line": "الانتقال إلى سطر",
 "Previous problem": "المشكلة السابقة",
 "Next problem": "المشكلة التالية",
-"Select": "تحديد"
+"Select": "تحديد",
+"Small": "صغير",
+"Medium": "متوسط",
+"Large": "كبير"
 };

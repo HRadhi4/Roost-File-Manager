@@ -3,7 +3,7 @@ import { get } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, tile, bytes, ago } from "../ui.js";
 import { S, rootLabel } from "../state.js";
-import { go, tabbar, isTablet, fullBtn } from "../main.js";
+import { go, tabbar, isTablet } from "../main.js";
 import { openEntry, prettyPath, toggleFav } from "../actions.js";
 import { placeIcon, PLACE_NOTE } from "./browse.js";
 import { COLLECTIONS } from "./collection.js";
@@ -50,7 +50,7 @@ export function homeScreen() {
     h("div", { class: "txt" }, h("span", { class: "n" }, t(r.label)), PLACE_NOTE[r.id] ? h("span", { class: "m" }, t(PLACE_NOTE[r.id])) : null));
   root.append(
     h("div", { class: "pad" },
-      h("div", { class: "row-flex" }, h("h1", { class: "title grow" }, t("Files")), tablet ? fullBtn() : null),
+      h("div", { class: "row-flex" }, h("h1", { class: "title grow" }, t("Files"))),
       search),
     h("div", { class: "scroll", style: { padding: tablet ? "4px 28px 120px" : "4px 20px 110px", display: "flex", flexDirection: "column", gap: "22px" } },
       h("section", { class: "places" }, roots.map(placeTile)),

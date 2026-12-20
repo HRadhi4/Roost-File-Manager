@@ -99,8 +99,15 @@ pub struct Prefs {
     pub show_hidden: bool,
     pub two_panes: bool,
     pub sort: String,
+    /// How big grid tiles are: "small", "medium" or "large".
+    #[serde(default = "medium")]
+    pub grid_size: String,
     pub favourites: Vec<Favourite>,
     pub recent: Vec<Recent>,
+}
+
+fn medium() -> String {
+    "medium".into()
 }
 
 impl Default for Prefs {
@@ -113,6 +120,7 @@ impl Default for Prefs {
             show_hidden: false,
             two_panes: false,
             sort: "name".into(),
+            grid_size: "medium".into(),
             favourites: Vec::new(),
             recent: Vec::new(),
         }

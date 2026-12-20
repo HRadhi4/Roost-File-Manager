@@ -4,7 +4,7 @@ import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle, swap } from "../ui.js";
 import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel } from "../state.js";
-import { go, tabbar, isTablet, fullBtn, savePrefs } from "../main.js";
+import { go, tabbar, isTablet, savePrefs } from "../main.js";
 import {
   openEntry, moreSheet, deletePaths, copyPaths, paste, makeArchive, renameMany, renameOne, shareLink, download,
   newFolder, prettyPath, fail, details, newMenu, hidePaths, lockWithPassword, sendToServer,
@@ -52,6 +52,8 @@ function viewSheet() {
       h("div", { class: "seg" }, chip(t("List"), cur === "list", () => set({ [key]: "list" }), "menu"), chip(t("Grid"), cur === "grid", () => set({ [key]: "grid" }), "grid")),
       h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Sort by")),
       h("div", { class: "row-flex", style: { gap: "8px" } }, [["name", t("Name")], ["date", t("Newest")], ["size", t("Biggest")]].map(([v, l]) => chip(l, (S.prefs.sort || "name") === v, () => set({ sort: v }), null, "grow"))),
+      cur === "grid" ? [h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Size")),
+        h("div", { class: "seg" }, [["small", t("Small")], ["medium", t("Medium")], ["large", t("Large")]].map(([v, l]) => chip(l, (S.prefs.grid_size || "medium") === v, () => set({ grid_size: v }))))] : null,
       h("div", { class: "setrow" }, h("div", { class: "grow t" }, t("Show hidden files")), toggle(!!S.prefs.show_hidden, t("Show hidden files"), (v) => set({ show_hidden: v }))),
       tablet ? h("div", { class: "setrow" }, icon("two-panes", 20), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("span", { class: "t" }, t("Side by side")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Two folders next to each other, to drag files across"))),
         toggle(!!S.prefs.two_panes, t("Side by side"), (v) => set({ two_panes: v }))) : null,
@@ -62,7 +64,7 @@ function viewSheet() {
 // ---------- one file list, used by the main view and each pane ----------
 function fileList(entries, opts) {
   const { onOpen, onSelect, selected, grid, dir, dragGroup } = opts;
-  const wrap = h("div", { class: grid ? "grid" : "rows", role: "list" });
+  const wrap = h("div", { class: grid ? `grid gs-${S.prefs.grid_size || "medium"}` : "rows", role: "list" });
   for (const e of entries) {
     const isSel = selected.has(e.path);
     const start = (ev) => {
@@ -219,8 +221,7 @@ export function browseScreen(path) {
           // Words next to the icons, so nobody has to guess what a button does.
           btn(t("View"), viewSheet, "", "sort"),
           canUpload(path) || S.me.user.admin ? btn(t("New"), () => newMenu(path), "", "plus") : null,
-          canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null,
-          fullBtn()),
+          canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null,),
         h("div", { class: "row-flex", style: { gap: "8px" } }, h("div", { class: "chips grow" }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${counts()} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)));
     }
     return h("div", { class: "pad" },

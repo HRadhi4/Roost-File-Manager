@@ -713,5 +713,8 @@ export const ES = {
 "Go to line": "Ir a la línea",
 "Previous problem": "Problema anterior",
 "Next problem": "Problema siguiente",
-"Select": "Elegir"
+"Select": "Elegir",
+"Small": "Pequeño",
+"Medium": "Mediano",
+"Large": "Grande"
 };

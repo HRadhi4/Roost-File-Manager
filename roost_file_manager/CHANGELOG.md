@@ -2,6 +2,10 @@
 
 ## Coming next
 
+- Grid size: Small, Medium or Large, in View.
+- The full screen button is always in the same top corner, on every screen.
+- The bottom bar gives each tab the same room, so words and icons no longer feel squeezed on phones.
+- Boxes side by side stay the same size in every language (for example Light, Dark and System in Arabic).
 - The code editor works like VS Code and is easier: a small bar over chosen text (copy, cut, paste, select more, comment, indent), Select more (word, line, block, all), several cursors (Alt+click, Ctrl+D), move lines (Alt+↑/↓), Ctrl+/ to comment, Ctrl+L, Ctrl+G and F8.
 - Problems are written on their own line in plain words, with arrows to jump between them.
 - The editor checks that devices and actions exist ("There's no device called light.kitchn. Did you mean light.kitchen?") with a one-tap Fix it, shows a device's name and state when you point at it, and suggests action names as you type.

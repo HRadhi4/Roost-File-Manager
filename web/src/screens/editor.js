@@ -3,7 +3,7 @@ import { get, post } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago } from "../ui.js";
 import { nameOf, parentOf } from "../state.js";
-import { go, isTablet, fullBtn } from "../main.js";
+import { go, isTablet } from "../main.js";
 import { guarded, fail, prettyPath } from "../actions.js";
 
 import { EditorState, Compartment } from "@codemirror/state";
@@ -330,7 +330,7 @@ export function editorScreen(path) {
     const yamlish = ["yaml", "yml", "json"].includes(ext);
     const head = tablet
       ? h("div", { class: "row-flex", style: { gap: "10px" } }, ibtn(t("Back to files"), "chevron-left", back, { tone: 0 }), title, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null,
-          !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null, fullBtn())
+          !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null)
       : h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
           h("div", { class: "row-flex", style: { gap: "10px", alignItems: "flex-start" } }, ibtn(t("Back to files"), "chevron-left", back, { tone: 0 }), title, !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null),
           h("div", { class: "row-flex wrap", style: { gap: "8px" } }, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null));

@@ -621,6 +621,9 @@ pub async fn set_prefs(State(app): State<Arc<App>>, user: User, Json(mut p): Jso
     if !["list", "grid"].contains(&p.tablet_view.as_str()) {
         p.tablet_view = "grid".into();
     }
+    if !["small", "medium", "large"].contains(&p.grid_size.as_str()) {
+        p.grid_size = "medium".into();
+    }
     if !["name", "date", "size"].contains(&p.sort.as_str()) {
         p.sort = "name".into();
     }

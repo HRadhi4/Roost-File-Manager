@@ -713,5 +713,8 @@ export const ZH = {
 "Go to line": "跳到某行",
 "Previous problem": "上一个问题",
 "Next problem": "下一个问题",
-"Select": "选择"
+"Select": "选择",
+"Small": "小",
+"Medium": "中",
+"Large": "大"
 };

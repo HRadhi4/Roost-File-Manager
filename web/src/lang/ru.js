@@ -713,5 +713,8 @@ export const RU = {
 "Go to line": "Перейти к строке",
 "Previous problem": "Предыдущая проблема",
 "Next problem": "Следующая проблема",
-"Select": "Выделить"
+"Select": "Выделить",
+"Small": "Мелкие",
+"Medium": "Средние",
+"Large": "Крупные"
 };
