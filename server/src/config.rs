@@ -78,7 +78,7 @@ fn app_roots() -> Vec<Root> {
     let list = [
         ("config", "Config", "/homeassistant", true),
         ("media", "Media", "/media", true),
-        ("share", "Share", "/share", true),
+        ("share", "Share folder", "/share", true),
         ("backups", "Backups", "/backup", true),
         ("apps", "App settings", "/addon_configs", true),
         ("ssl", "SSL", "/ssl", false),
@@ -104,6 +104,10 @@ fn env_roots(spec: &str) -> Vec<Root> {
         };
         let mut label = id.replace(['-', '_'], " ");
         if let Some(f) = label.get_mut(0..1) { f.make_ascii_uppercase(); }
+        // "share" is a folder, not the verb, so it gets the word every language translates as a folder.
+        if label == "Share" {
+            label = "Share folder".into();
+        }
         out.push(Root { id, label, path: PathBuf::from(path.trim()), writable });
     }
     out

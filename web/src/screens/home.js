@@ -7,7 +7,8 @@ import { go, tabbar, isTablet, toggleFullscreen } from "../main.js";
 import { openEntry, prettyPath, toggleFav } from "../actions.js";
 import { placeIcon } from "./browse.js";
 
-const SEG = ["#1F7A6E", "#2F6DB5", "#8A4FB0", "#C27A12", "#A0457A", "#1F6E8A"];
+const KIND_LABEL = { pictures: "Pictures", videos: "Videos", sounds: "Sounds", documents: "Documents", archives: "Archives", drawings: "Drawings", code: "Code", other: "Other files" };
+const KIND_COLOR = { pictures: "var(--k-image)", videos: "var(--k-video)", sounds: "var(--k-sound)", documents: "var(--k-lock)", archives: "var(--k-zip)", drawings: "var(--k-drawing)", code: "var(--k-file)", other: "var(--k-folder)" };
 
 export function homeScreen() {
   const tablet = isTablet();
@@ -23,16 +24,21 @@ export function homeScreen() {
   };
   const storage = h("section", { class: "card", style: { padding: "14px", gap: "10px" } }, h("h2", { class: "sub" }, t("Storage")), h("div", { class: "muted", style: { fontSize: "13px" } }, t("Measuring…")));
   const roots = S.me.roots;
-  const used = roots.length ? roots[0] : null;
-  if (used) {
-    const total = used.total, free = used.free;
-    storage.replaceChildren(
-      h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Storage")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("{used} of {total} used", { used: bytes(total - free), total: bytes(total) }))),
-      h("div", { style: { display: "flex", height: "10px", borderRadius: "5px", overflow: "hidden", background: "var(--track)", gap: "2px" } },
-        h("div", { style: { width: `${total ? ((total - free) / total) * 100 : 0}%`, background: SEG[0] } })),
-      h("div", { class: "row-flex wrap muted", style: { gap: "12px", fontSize: "12px" } },
-        h("span", null, t("{free} free", { free: bytes(free) })),
-        h("a", { href: "#storage/" + used.id, style: { marginInlineStart: "auto", fontWeight: 600, textDecoration: "none" } }, t("Storage map"))));
+  if (roots.length) {
+    const head = (txt) => h("div", { class: "row-flex" }, h("h2", { class: "sub grow" }, t("Storage")), txt ? h("span", { class: "muted", style: { fontSize: "13px" } }, txt) : null);
+    get("storage/kinds").then((d) => {
+      const parts = d.kinds.filter((k) => k.size > 0).map((k) => ({ ...k, label: KIND_LABEL[k.kind], color: KIND_COLOR[k.kind] }));
+      if (d.system > 0) parts.push({ kind: "system", size: d.system, label: "System and apps", color: "var(--muted)" });
+      const pct = (n) => `${d.total ? Math.max(0.6, (n / d.total) * 100) : 0}%`;
+      storage.replaceChildren(
+        head(t("{used} of {total} used", { used: bytes(d.used), total: bytes(d.total) })),
+        h("div", { class: "kbar", role: "img", "aria-label": t("{used} of {total} used", { used: bytes(d.used), total: bytes(d.total) }) },
+          parts.map((p) => h("div", { title: `${t(p.label)} · ${bytes(p.size)}`, style: { width: pct(p.size), background: p.color } }))),
+        h("div", { class: "klegend" },
+          parts.map((p) => h("span", null, h("i", { style: { background: p.color } }), `${t(p.label)} `, h("b", null, bytes(p.size)))),
+          h("span", null, h("i", { class: "free" }), `${t("Free")} `, h("b", null, bytes(d.free)))),
+        h("a", { href: "#storage/" + roots[0].id, style: { fontSize: "14px", fontWeight: 600, textDecoration: "none", alignSelf: "flex-start" } }, t("Storage map")));
+    }).catch(() => storage.replaceChildren(head(), h("a", { href: "#storage/" + roots[0].id, style: { fontWeight: 600, textDecoration: "none" } }, t("Storage map"))));
   }
   const favTile = (f) => h("button", { class: "gtile", style: { border: "1px solid var(--line)", padding: "12px" }, onclick: () => go(`files/${f.path}`), oncontextmenu: (e) => { e.preventDefault(); toggleFav(f.path); } },
     tile(f.path.includes("/") ? kindFor(f.path) : "folder", 40, 20),

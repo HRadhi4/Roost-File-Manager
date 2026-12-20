@@ -1,7 +1,7 @@
 // What the app remembers while it is open.
 export const S = {
   me: null,
-  prefs: { theme: "system", lang: "en", view: "list", favourites: [], recent: [] },
+  prefs: { theme: "system", lang: "", view: "list", favourites: [], recent: [] },
   /** Copy or cut waiting to be pasted: {op: "copy"|"move", paths: []} */
   clipboard: null,
   selection: new Set(),

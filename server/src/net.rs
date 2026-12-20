@@ -328,6 +328,15 @@ impl Conn {
         Ok(())
     }
 
+    /// How many bytes a remote folder holds (stops looking 12 folders deep).
+    fn tree_bytes(&mut self, path: &str, depth: u32) -> u64 {
+        if depth > 12 {
+            return 0;
+        }
+        let Ok(list) = self.list(path) else { return 0 };
+        list.iter().map(|e| if e.dir { self.tree_bytes(&format!("{}/{}", path.trim_end_matches('/'), e.name), depth + 1) } else { e.size }).sum()
+    }
+
     /// Copy a remote file or folder to a local folder.
     fn get_tree(&mut self, rpath: &str, local: &Path, job: &Job) -> Result<()> {
         let name = rpath.rsplit('/').next().unwrap_or("download");
@@ -564,7 +573,8 @@ pub async fn remote_get(State(app): State<Arc<App>>, user: User, AxPath(id): AxP
             let full = remote_path(&p, rp)?;
             if let Ok(list) = c.list(full.rsplit_once('/').map(|(a, _)| if a.is_empty() { "/" } else { a }).unwrap_or("/")) {
                 if let Some(e) = list.iter().find(|e| full.ends_with(&format!("/{}", e.name))) {
-                    job.add_total(e.size.max(1));
+                    let size = if e.dir { c.tree_bytes(&full, 0) } else { e.size };
+                    job.add_total(size.max(1));
                 }
             }
             c.get_tree(&full, &dest.full, job)?;
@@ -657,4 +667,62 @@ pub async fn remote_act(State(app): State<Arc<App>>, user: User, AxPath(id): AxP
     .map_err(|e| ApiError::bad(format!("The server said: {e}")))?;
     app.log(&user, &format!("network {act}"), "", "");
     Ok(Json(json!({"ok": true})))
+}
+
+#[derive(Deserialize)]
+pub struct CopyQ {
+    /// The server the files are on, and the one they go to.
+    from: String,
+    to: String,
+    paths: Vec<String>,
+    dest: String,
+}
+
+/// Copy between two servers: each file passes through the App (a private folder in its own storage,
+/// emptied as soon as the copy ends, also when it fails).
+pub async fn remote_copy(State(app): State<Arc<App>>, user: User, Json(q): Json<CopyQ>) -> ApiResult<Json<Value>> {
+    admin(&user)?;
+    if q.paths.is_empty() {
+        return Err(ApiError::bad("Choose what to copy."));
+    }
+    let places = app.places.get();
+    for id in [&q.from, &q.to] {
+        if !places.iter().any(|p| &p.id == id) {
+            return Err(ApiError::not_found("That network place is gone."));
+        }
+    }
+    let rt = tokio::runtime::Handle::current();
+    let app2 = app.clone();
+    let n = q.paths.len();
+    let (what, dest_v) = (q.paths.join(", "), q.dest.clone());
+    let job = app.jobs.start("upload", &user.id, &format!("Copying {n} between servers"), move |job| {
+        let tmp = app2.data("tmp").join(format!("net-{}", util::random_id(10)));
+        std::fs::create_dir_all(&tmp)?;
+        let res = (|| -> Result<()> {
+            let (pa, mut a) = connect(&app2, &q.from, "", &rt)?;
+            for rp in &q.paths {
+                let full = remote_path(&pa, rp)?;
+                let parent = full.rsplit_once('/').map(|(p, _)| if p.is_empty() { "/" } else { p }).unwrap_or("/");
+                if let Ok(list) = a.list(parent) {
+                    if let Some(e) = list.iter().find(|e| full.ends_with(&format!("/{}", e.name))) {
+                        // Each byte is moved twice: down from one server, up to the other.
+                        let size = if e.dir { a.tree_bytes(&full, 0) } else { e.size };
+                        job.add_total(size.max(1) * 2);
+                    }
+                }
+                a.get_tree(&full, &tmp, job)?;
+            }
+            drop(a);
+            let (pb, mut b) = connect(&app2, &q.to, "", &rt)?;
+            let dest = remote_path(&pb, &q.dest)?;
+            for e in std::fs::read_dir(&tmp)? {
+                b.put_tree(&e?.path(), &dest, job, &|_| true)?;
+            }
+            Ok(())
+        })();
+        let _ = std::fs::remove_dir_all(&tmp);
+        res.map(|_| None)
+    });
+    app.log(&user, "network copy between", &what, &dest_v);
+    Ok(Json(json!({"job": job.id})))
 }

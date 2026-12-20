@@ -28,7 +28,7 @@ cpSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "dist/pdf.worker.min.
 
 // Fonts, bundled so nothing loads from the internet.
 const fonts = [
-  ["@fontsource/inter", ["inter-latin-400-normal", "inter-latin-500-normal", "inter-latin-600-normal", "inter-latin-ext-400-normal"]],
+  ["@fontsource/inter", ["inter-latin-400-normal", "inter-latin-500-normal", "inter-latin-600-normal", "inter-latin-ext-400-normal", "inter-cyrillic-400-normal", "inter-cyrillic-500-normal", "inter-cyrillic-600-normal"]],
   ["@fontsource/space-grotesk", ["space-grotesk-latin-500-normal", "space-grotesk-latin-600-normal"]],
   ["@fontsource/jetbrains-mono", ["jetbrains-mono-latin-400-normal", "jetbrains-mono-latin-600-normal"]],
   ["@fontsource/ibm-plex-sans-arabic", ["ibm-plex-sans-arabic-arabic-400-normal", "ibm-plex-sans-arabic-arabic-500-normal", "ibm-plex-sans-arabic-arabic-600-normal"]],

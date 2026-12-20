@@ -200,3 +200,83 @@ pub async fn duplicates(State(app): State<Arc<App>>, user: User, Json(q): Json<S
     });
     Ok(Json(json!({"job": job.id})))
 }
+
+/// What fills the drive, by type of file (the Home storage bar). Measured across every place the person
+/// can see, on the same drive only (network shares are left out), and kept for ten minutes.
+pub async fn storage_kinds(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<String, (Instant, Value)>>> = OnceLock::new();
+    let roots: Vec<_> = app.cfg.roots.iter().filter(|r| app.level(&user, &r.id) >= Level::View).filter_map(|r| app.resolve(&r.id).ok()).collect();
+    let first = roots.first().ok_or_else(|| ApiError::forbidden("You don't have access to this place."))?;
+    let key = roots.iter().map(|r| r.root.id.as_str()).collect::<Vec<_>>().join(",");
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some((at, v)) = cache.lock().unwrap().get(&key) {
+        if at.elapsed() < Duration::from_secs(600) {
+            return Ok(Json(v.clone()));
+        }
+    }
+    let (free, total) = util::disk_space(&first.full);
+    let dev = std::fs::metadata(&first.full).map(|m| std::os::unix::fs::MetadataExt::dev(&m)).ok();
+    let v = tokio::task::spawn_blocking(move || {
+        let mut sizes: HashMap<&'static str, u64> = HashMap::new();
+        let mut seen = std::collections::HashSet::new();
+        for r in &roots {
+            let same = std::fs::metadata(&r.full).map(|m| Some(std::os::unix::fs::MetadataExt::dev(&m)) == dev).unwrap_or(false);
+            if !same {
+                continue;
+            }
+            for e in walkdir::WalkDir::new(&r.full).same_file_system(true).follow_links(false).into_iter().flatten() {
+                if !e.file_type().is_file() {
+                    continue;
+                }
+                let Ok(m) = e.metadata() else { continue };
+                // The same file reached from two places is counted once.
+                if m.nlink() > 1 && !seen.insert((std::os::unix::fs::MetadataExt::dev(&m), std::os::unix::fs::MetadataExt::ino(&m))) {
+                    continue;
+                }
+                *sizes.entry(group_of(&e.file_name().to_string_lossy())).or_default() += m.len();
+            }
+        }
+        let counted: u64 = sizes.values().sum();
+        let used = total.saturating_sub(free);
+        let order = ["pictures", "videos", "sounds", "documents", "archives", "drawings", "code", "other"];
+        json!({
+            "free": free, "total": total, "used": used,
+            "system": used.saturating_sub(counted),
+            "kinds": order.iter().map(|k| json!({"kind": k, "size": sizes.get(k).copied().unwrap_or(0)})).collect::<Vec<_>>(),
+        })
+    })
+    .await
+    .map_err(|_| ApiError::internal("Measuring stopped."))?;
+    cache.lock().unwrap().insert(key, (Instant::now(), v.clone()));
+    Ok(Json(v))
+}
+
+use std::os::unix::fs::MetadataExt as _;
+
+fn group_of(name: &str) -> &'static str {
+    match util::kind_of(name, false) {
+        "image" | "svg" => "pictures",
+        "video" => "videos",
+        "sound" => "sounds",
+        "zip" => "archives",
+        "drawing" => "drawings",
+        "code" => "code",
+        "pdf" => "documents",
+        _ => match util::ext(name).as_str() {
+            "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "odt" | "ods" | "odp" | "txt" | "md" | "csv" | "rtf" | "pages" | "numbers" | "key" | "epub" => "documents",
+            _ => "other",
+        },
+    }
+}
+
+#[cfg(test)]
+mod kinds_tests {
+    #[test]
+    fn groups() {
+        assert_eq!(super::group_of("a.JPG"), "pictures");
+        assert_eq!(super::group_of("plan.dwg"), "drawings");
+        assert_eq!(super::group_of("cv.docx"), "documents");
+        assert_eq!(super::group_of("x.bin"), "other");
+    }
+}

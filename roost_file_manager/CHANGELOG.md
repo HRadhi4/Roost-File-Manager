@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- **Spanish, Russian and Chinese**: the whole app in five languages. It follows your phone or computer until you pick one in Settings.
+- **Storage by type**: the Home screen shows what fills the drive (pictures, videos, sounds, documents, archives, drawings, code, other files, and Home Assistant itself), each in its own colour.
+- **Copy between two servers**: choose files on one FTP, FTPS or SFTP server and send them to another, or drag them across in two-pane mode. Files pass through a private folder that is emptied as soon as the copy ends.
+- Copies from a server now show the right progress for whole folders.
+- The Share folder is named as a folder in every language, not as the word "share".
+
 ## 0.1.0
 
 The first release.

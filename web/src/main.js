@@ -1,7 +1,7 @@
 // Roost File Manager: the app frame. Screens live in ./screens.
 import "./style.css";
 import { get, post } from "./api.js";
-import { setLang, t } from "./i18n.js";
+import { setLang, browserLang, t } from "./i18n.js";
 import { h, icon, setRoot, toast } from "./ui.js";
 import { S, subscribe } from "./state.js";
 import { browseScreen } from "./screens/browse.js";
@@ -31,7 +31,7 @@ media.addEventListener("change", applyTheme);
 export async function savePrefs(patch) {
   S.prefs = { ...S.prefs, ...patch };
   applyTheme();
-  setLang(S.prefs.lang);
+  await setLang(S.prefs.lang || browserLang());
   try { S.prefs = await post("prefs", S.prefs); } catch (e) { toast(t(e.message), { bad: true }); }
 }
 
@@ -126,12 +126,12 @@ async function start() {
     const me = await get("me");
     S.me = me;
     S.prefs = me.prefs;
-    setLang(S.prefs.lang);
+    await setLang(S.prefs.lang || browserLang());
     applyTheme();
     startJobWatch();
     render();
   } catch (e) {
-    setLang(navigator.language?.startsWith("ar") ? "ar" : "en");
+    await setLang(browserLang());
     app.replaceChildren(h("div", { class: "empty", style: { height: "100%", justifyContent: "center" } },
       h("div", { class: "big" }, icon("lock", 48, 0.3)), h("h1", { class: "title small" }, t("Roost File Manager")), h("p", null, t(e.message))));
   }

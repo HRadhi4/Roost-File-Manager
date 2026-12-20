@@ -116,12 +116,19 @@ function remoteScreen(id, path) {
         }) : h("div", { class: "empty" }, t("This folder is empty.")))),
       st.sel.size ? h("div", { class: "selbar" }, h("span", { class: "count grow" }, t("{n} chosen", { n: st.sel.size })),
         h("button", { onclick: copyIn }, icon("download", 22), t("Copy to Home Assistant")),
+        (cache?.places.length || 0) > 1 ? h("button", { onclick: copyOther }, icon("server", 22), t("Copy to another server")) : null,
         h("button", { onclick: removeSel }, icon("bin", 22), t("Delete")),
         h("button", { onclick: () => { st.sel.clear(); draw(); } }, icon("close", 22), t("Done"))) : null,
       tabbar("network"));
   };
   const toggleSel = (p) => { st.sel.has(p) ? st.sel.delete(p) : st.sel.add(p); draw(); };
   const copyIn = () => pickLocalFolder((dest) => post(`net/${id}/get`, { paths: [...st.sel], dest }).then((r) => { st.sel.clear(); draw(); track(r.job, { onDone: changed }); }).catch(fail));
+  const copyOther = async () => {
+    const others = (await places()).places.filter((p) => p.id !== id);
+    const to = others.length === 1 ? others[0].id : await ask(t("Copy to which server?"), null, others.map((p) => ({ label: p.name || p.host, value: p.id, icon: "server" })));
+    if (!to) return;
+    pickRemoteFolder(to, (dest) => post("net/copy", { from: id, to, paths: [...st.sel], dest }).then((r) => { st.sel.clear(); draw(); track(r.job); }).catch(fail));
+  };
   const removeSel = async () => {
     if (!(await ask(t("Delete {n} on the server?", { n: st.sel.size }), t("The server has no recycle bin, so this can't be undone."), [{ label: t("Delete"), value: true, cls: "danger" }, { label: t("Cancel"), value: false }]))) return;
     for (const p of st.sel) {
@@ -136,6 +143,25 @@ function remoteScreen(id, path) {
   draw();
   load();
   return { el: root };
+}
+
+/** Choose a folder on a server to copy into. */
+export function pickRemoteFolder(placeId, onPick) {
+  let path = "";
+  sheet((close) => {
+    const box = h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, h("div", { class: "muted" }, t("Connecting…")));
+    const load = async () => {
+      const r = await get(`net/${placeId}/list`, { path });
+      const name = cache?.places.find((p) => p.id === placeId);
+      box.replaceChildren(
+        h("div", { class: "row-flex" }, path ? h("button", { class: "ibtn", "aria-label": t("Up one level"), onclick: () => { path = parentOf(path); load().catch(fail); } }, icon("arrow-up", 20)) : null,
+          h("b", null, `${name?.name || name?.host || t("Server")} · /${path}`)),
+        h("div", { style: { maxHeight: "40vh", overflow: "auto" } }, r.entries.filter((e) => e.dir).map((e) => h("div", { class: "frow", style: { paddingInline: 0 }, onclick: () => { path = (path ? path + "/" : "") + e.name; load().catch(fail); } }, tile("folder"), h("span", { class: "name" }, e.name)))),
+        btn(t("Put it here"), () => { close(); onPick(path); }, "primary big", "download"));
+    };
+    load().catch(fail);
+    return [sheetTitle(t("Where should it go?")), box];
+  });
 }
 
 /** Choose a folder in Home Assistant to copy into. */
@@ -206,8 +232,12 @@ export function remotePane(target, { handleDrop, fileList, sortEntries }) {
     if (isNet()) {
       let data;
       try { data = JSON.parse(ev.dataTransfer.getData("application/x-roost")); } catch { return; }
-      if (data.from !== "local") return toast(t("Copy between two servers isn't possible yet."));
       const id = st.target.split(":")[1];
+      if (data.from?.startsWith("net:")) {
+        const from = data.from.slice(4);
+        if (from === id && data.paths.every((p) => parentOf(p) === st.path)) return;
+        return post("net/copy", { from, to: id, paths: data.paths, dest: st.path }).then((r) => track(r.job, { onDone: load })).catch(fail);
+      }
       post(`net/${id}/put`, { sources: data.paths, dest: st.path }).then((r) => track(r.job, { onDone: load })).catch(fail);
     } else handleDrop(ev, st.target);
   });

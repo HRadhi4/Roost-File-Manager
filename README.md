@@ -21,11 +21,11 @@
 | **Easy code editor** | Colours, line numbers, undo and redo, find and replace. Mistakes are found as you type, in plain words, with a one-tap **Fix it** ("servce" → "service"). Device suggestions from your home. Ready pieces (automation, trigger, condition, action, script). Typing helpers for tablets. Saving is checked first and a copy is kept before every save, with compare and take-back from older copies. |
 | **Viewers** | Pictures with **crop and resize** (save as a copy or replace the original, which goes to the bin), SVG with code view, sound with waveform and **play on a speaker**, video, PDF with find, and drawings (DXF with layers and measuring; DWG shows its saved preview). |
 | **Search** | By name and by words inside files, with quick filters: pictures, drawings, documents, big files, this week. |
-| **Storage map** | What fills each drive, the biggest files, and copies of the same file. |
+| **Storage map** | What fills the drive by type of file on the Home screen, what fills each folder, the biggest files, and copies of the same file. |
 | **Two panes** | On tablets and computers: two folders side by side, or a folder and a server. Drag across to copy (hold Shift to move). |
-| **Network** | FTP, FTPS and SFTP servers. Windows and NAS shares added in Home Assistant's own *Network storage* show up here too. |
+| **Network** | FTP, FTPS and SFTP servers. Copy from one server straight to another. Windows and NAS shares added in Home Assistant's own *Network storage* show up here too. |
 | **Share links** | Send one file to someone for 1 hour, 1 day or 7 days, with an optional 4-number PIN, and a notification when it is downloaded. Off until an admin switches it on. |
-| **Your way** | Light, dark or system look. English and Arabic (right to left). Full screen. Roost icons. |
+| **Your way** | Light, dark or system look. English, Arabic (right to left), Spanish, Russian and Chinese. Full screen. Roost icons. |
 
 <p align="center">
   <img src="docs/screenshots/tablet-zip.png" width="420" alt="Looking inside a ZIP on a tablet">

@@ -71,7 +71,7 @@ export const AR = {
 "Chosen items": "العناصر المختارة",
 "Clear": "مسح",
 "Close": "إغلاق",
-"Code": "الرمز",
+"Code": "الكود",
 "Compare": "مقارنة",
 "Compare with older copy": "قارن بنسخة أقدم",
 "Condition": "شرط",
@@ -81,7 +81,6 @@ export const AR = {
 "Copies of the same file": "نسخ مكررة من نفس الملف",
 "Copy": "نسخ",
 "Copy before saving code": "انسخ قبل حفظ الكود",
-"Copy between two servers isn't possible yet.": "النسخ بين خادمين غير متاح بعد.",
 "Copy link": "انسخ الرابط",
 "Copy to Home Assistant": "انسخ إلى Home Assistant",
 "Couldn't reach Home Assistant to check the password.": "تعذّر الوصول إلى Home Assistant للتحقق من كلمة المرور.",
@@ -543,5 +542,14 @@ export const AR = {
 ,
 "{n} unsafe entries will be skipped (they try to write outside the folder).": "سيتم تخطي {n} عناصر غير آمنة (تحاول الكتابة خارج المجلد)."
 ,
-"1 item · {size}": "عنصر واحد · {size}"
+"1 item · {size}": "عنصر واحد · {size}",
+"Copying {n} between servers": "نسخ {n} بين الخوادم",
+"Copy to another server": "انسخ إلى خادم آخر",
+"Copy to which server?": "إلى أي خادم تنسخ؟",
+"Choose what to copy.": "اختر ما تريد نسخه.",
+"System and apps": "النظام والتطبيقات",
+"Videos": "الفيديوهات",
+"Archives": "الملفات المضغوطة",
+"Other files": "ملفات أخرى",
+"Share folder": "المشاركة"
 };

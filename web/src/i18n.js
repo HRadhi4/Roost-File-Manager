@@ -1,15 +1,34 @@
 // Words on screen. English is the key; other languages map from it.
-import { AR } from "./lang/ar.js";
-
-const LANGS = { ar: AR };
+// Each language is loaded only when it is picked, so the app stays small.
+const LOAD = {
+  ar: () => import("./lang/ar.js").then((m) => m.AR),
+  es: () => import("./lang/es.js").then((m) => m.ES),
+  ru: () => import("./lang/ru.js").then((m) => m.RU),
+  zh: () => import("./lang/zh.js").then((m) => m.ZH),
+};
+/** The languages offered, each named in its own words. */
+export const LANG_NAMES = [["en", "English"], ["ar", "العربية"], ["es", "Español"], ["ru", "Русский"], ["zh", "中文（简体）"]];
+const LANGS = {};
 // A few English words that need a different key because they mean two things.
-const EN = { "Free crop": "Free" };
+const EN = { "Free crop": "Free", "Share folder": "Share" };
 let lang = "en";
 
-export function setLang(l) {
+export async function setLang(l) {
+  if (LOAD[l] && !LANGS[l]) {
+    try { LANGS[l] = await LOAD[l](); } catch { l = "en"; }
+  }
   lang = LANGS[l] ? l : "en";
-  document.documentElement.lang = lang;
+  document.documentElement.lang = lang === "zh" ? "zh-Hans" : lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+}
+
+/** The language the phone or computer is set to, if we have it. */
+export function browserLang() {
+  for (const l of navigator.languages || [navigator.language || "en"]) {
+    const two = String(l).slice(0, 2).toLowerCase();
+    if (two === "en" || LOAD[two]) return two;
+  }
+  return "en";
 }
 
 export const getLang = () => lang;
@@ -29,6 +48,7 @@ export function tJob(title) {
     [/^Making (.+)$/, (m) => t("Making {name}", { name: m[1] })],
     [/^Copying (\d+) from the network$/, (m) => t("Copying {n} from the network", { n: m[1] })],
     [/^Copying (\d+) to the network$/, (m) => t("Copying {n} to the network", { n: m[1] })],
+    [/^Copying (\d+) between servers$/, (m) => t("Copying {n} between servers", { n: m[1] })],
   ];
   for (const [re, f] of pats) {
     const m = re.exec(title);

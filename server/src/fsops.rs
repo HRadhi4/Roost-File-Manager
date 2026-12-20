@@ -565,8 +565,9 @@ pub async fn set_prefs(State(app): State<Arc<App>>, user: User, Json(mut p): Jso
     if !["system", "light", "dark"].contains(&p.theme.as_str()) {
         p.theme = "system".into();
     }
-    if !["en", "ar", "es", "ru", "zh"].contains(&p.lang.as_str()) {
-        p.lang = "en".into();
+    // Empty means "follow the phone or computer".
+    if !["", "en", "ar", "es", "ru", "zh"].contains(&p.lang.as_str()) {
+        p.lang = String::new();
     }
     p.favourites.truncate(50);
     p.recent.truncate(50);

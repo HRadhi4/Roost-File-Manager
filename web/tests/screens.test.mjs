@@ -7,12 +7,20 @@ import { join } from "node:path";
 const files = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? files(join(d, f)) : f.endsWith(".js") ? [join(d, f)] : []));
 const src = files("src").filter((f) => !f.includes("lang/") && !f.endsWith("icons.js")).map((f) => readFileSync(f, "utf8")).join("\n");
 const { AR } = await import("../src/lang/ar.js");
+const LANGS = { ar: AR, es: (await import("../src/lang/es.js")).ES, ru: (await import("../src/lang/ru.js")).RU, zh: (await import("../src/lang/zh.js")).ZH };
 const { ICONS } = await import("../src/icons.js");
 
-test("every word on screen has Arabic", () => {
+test("every word on screen is translated in every language", () => {
   const keys = new Set([...src.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]));
-  const missing = [...keys].filter((k) => !(k in AR));
-  assert.deepEqual(missing, [], "add these to src/lang/ar.js");
+  for (const [code, words] of Object.entries(LANGS)) {
+    const missing = [...keys].filter((k) => !(k in words));
+    assert.deepEqual(missing, [], `add these to src/lang/${code}.js`);
+  }
+});
+
+test("every language has the same words", () => {
+  const en = Object.keys(AR).sort();
+  for (const [code, words] of Object.entries(LANGS)) assert.deepEqual(Object.keys(words).sort(), en, `${code} differs from Arabic`);
 });
 
 test("every icon used is in the pack copy", () => {
@@ -26,11 +34,13 @@ test("nothing is loaded from the internet", () => {
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function/.test(src), "no HTML strings or eval");
 });
 
-test("placeholders match between English and Arabic", () => {
-  for (const [en, ar] of Object.entries(AR)) {
-    const a = [...en.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
-    const b = [...ar.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
-    if (en.includes("{items}")) continue;
-    assert.equal(b, a, `placeholders differ for: ${en}`);
+test("placeholders match between English and every language", () => {
+  for (const [code, words] of Object.entries(LANGS)) {
+    for (const [en, tr] of Object.entries(words)) {
+      if (en.includes("{items}")) continue;
+      const a = [...en.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+      const b = [...tr.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+      assert.equal(b, a, `${code}: placeholders differ for: ${en}`);
+    }
   }
 });

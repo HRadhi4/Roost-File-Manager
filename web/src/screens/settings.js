@@ -1,6 +1,6 @@
 // Settings (the Settings mockup): look and language for everyone; people, folders and safety for admins.
 import { get, post } from "../api.js";
-import { t } from "../i18n.js";
+import { t, LANG_NAMES, getLang } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago } from "../ui.js";
 import { S, changed } from "../state.js";
 import { tabbar, savePrefs, isTablet, toggleFullscreen } from "../main.js";
@@ -31,8 +31,8 @@ export function settingsScreen() {
 
   function look() {
     const lang = h("select", { "aria-label": t("Language"), style: { height: "44px", minWidth: "180px", borderRadius: "12px", border: "1px solid var(--line)", background: "var(--card)", padding: "0 12px", fontSize: "15px" } },
-      h("option", { value: "en" }, "English"), h("option", { value: "ar" }, "العربية"));
-    lang.value = S.prefs.lang;
+      LANG_NAMES.map(([v, name]) => h("option", { value: v }, name)));
+    lang.value = S.prefs.lang || getLang();
     lang.onchange = () => savePrefs({ lang: lang.value }).then(changed);
     return h("section", { class: "card" }, h("h2", { class: "sub" }, t("Look")),
       h("div", { class: "row-flex", style: { gap: "10px" } },

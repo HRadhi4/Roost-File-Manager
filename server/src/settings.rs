@@ -104,7 +104,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Prefs {
             theme: "system".into(),
-            lang: "en".into(),
+            lang: String::new(),
             view: "list".into(),
             tablet_view: "grid".into(),
             show_hidden: false,
