@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.8.1
 
 - Fixed: after an update, a page that was already open couldn't open pictures (and some other screens). It now reloads itself once and carries on; a page brought back into view also says when a new version is ready.
 - Empty folders in grid view: the message and its buttons are centred across the page.
