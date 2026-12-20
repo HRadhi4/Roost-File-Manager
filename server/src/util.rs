@@ -22,7 +22,7 @@ pub fn random_id(bytes: usize) -> String {
 }
 
 pub fn now() -> i64 {
-    chrono::Utc::now().timestamp()
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
 pub fn mtime(m: &std::fs::Metadata) -> i64 {
@@ -114,4 +114,29 @@ pub fn tree_size(p: &Path) -> (u64, u64) {
         }
     }
     (bytes, files)
+}
+
+/// "2026-12-20" for a time in seconds (UTC), without a date library.
+pub fn ymd(secs: i64) -> String {
+    // Days to a civil date (Howard Hinnant's method).
+    let z = secs.div_euclid(86400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+#[cfg(test)]
+mod date_tests {
+    #[test]
+    fn ymd() {
+        assert_eq!(super::ymd(0), "1970-01-01");
+        assert_eq!(super::ymd(951_782_400), "2000-02-29");
+        assert_eq!(super::ymd(1_797_763_669), "2026-12-20");
+    }
 }

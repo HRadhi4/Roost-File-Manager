@@ -251,7 +251,7 @@ impl App {
             let _ = std::fs::rename(&p, self.data("activity.1.log"));
         }
         let line = serde_json::json!({
-            "at": chrono::Utc::now().timestamp(),
+            "at": crate::util::now(),
             "user": user.name, "user_id": user.id, "action": action, "path": path, "detail": detail,
         });
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&p) {

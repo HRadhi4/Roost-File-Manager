@@ -1,6 +1,6 @@
 // What you can do with files, shared by every screen.
 import { get, post, url, ApiError } from "./api.js";
-import { t } from "./i18n.js";
+import { t, isRtl } from "./i18n.js";
 import { h, icon, btn, chip, toggle, sheet, sheetTitle, toast, ask, askText, tile, bytes, when } from "./ui.js";
 import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel } from "./state.js";
 import { track } from "./jobs.js";
@@ -325,7 +325,7 @@ const line = (a, b) => h("div", { class: "row-flex" }, h("span", { class: "muted
 export function prettyPath(p) {
   if (!p) return "";
   const [root, ...rest] = p.split("/");
-  return [rootLabel(root), ...rest].join(" › ");
+  return [rootLabel(root), ...rest].join(isRtl() ? " ‹ " : " › ");
 }
 
 /** The "…" menu of one file or folder. */

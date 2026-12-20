@@ -68,7 +68,7 @@ function formScreen(id) {
         f(t("Password"), "password", "password", { placeholder: id ? t("Leave empty to keep the saved one") : t("Type the password") }),
         setRow(t("Remember password"), t("Stored encrypted on your Home Assistant"), toggle(st.remember, t("Remember password"), (v) => (st.remember = v))),
         st.kind === "ftp" ? h("div", { class: "note warn" }, icon("warning", 18), t("Plain FTP is not encrypted: passwords and files travel readable. Pick FTPS or SFTP when the server supports it.")) : null,
-        st.kind === "sftp" ? h("div", { class: "muted", style: { fontSize: "12px" } }, t("The server's key is remembered on first use; if it ever changes, the connection is refused to keep you safe.")) : null,
+        st.kind !== "ftp" ? h("div", { class: "muted", style: { fontSize: "12px" } }, t("The server's key is remembered on first use; if it ever changes, the connection is refused to keep you safe.")) : null,
         testOut,
         h("div", { class: "row-flex" },
           btn(t("Test"), async () => {

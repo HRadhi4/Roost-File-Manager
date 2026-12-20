@@ -1,4 +1,6 @@
 // Words on screen. English is the key; other languages map from it.
+import { ONE } from "./lang/one.js";
+
 // Each language is loaded only when it is picked, so the app stays small.
 const LOAD = {
   ar: () => import("./lang/ar.js").then((m) => m.AR),
@@ -35,7 +37,9 @@ export const getLang = () => lang;
 export const isRtl = () => lang === "ar";
 
 export function t(key, vars) {
-  let s = (LANGS[lang] && LANGS[lang][key]) || (lang === "en" && EN[key]) || key;
+  // A count of exactly 1 has its own words where the language needs them ("1 file").
+  const one = vars && Number(vars.n) === 1 ? ONE[lang]?.[key] : null;
+  let s = one || (LANGS[lang] && LANGS[lang][key]) || (lang === "en" && EN[key]) || key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
   return s;
 }
@@ -43,7 +47,7 @@ export function t(key, vars) {
 /** Task titles come from the server in English ("Copying 3 items to Studio"). */
 export function tJob(title) {
   const pats = [
-    [/^(Copying|Moving) (\d+) items? to (.+)$/, (m) => t(`${m[1]} {n} {items} to {where}`, { n: m[2], where: m[3] })],
+    [/^(Copying|Moving) (\d+) items? to (.+)$/, (m) => t(`${m[1]} {n} {items} to {where}`, { n: m[2], where: m[3], items: m[2] === "1" ? "item" : "items" })],
     [/^Extracting (.+)$/, (m) => t("Extracting {name}", { name: m[1] })],
     [/^Making (.+)$/, (m) => t("Making {name}", { name: m[1] })],
     [/^Copying (\d+) from the network$/, (m) => t("Copying {n} from the network", { n: m[1] })],

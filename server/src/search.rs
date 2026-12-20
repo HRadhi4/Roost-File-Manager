@@ -39,6 +39,7 @@ pub async fn search(State(app): State<Arc<App>>, user: User, Query(q): Query<Sea
         vec![app.check(&user, &q.within, Level::View)?]
     };
     let app2 = app.clone();
+    let admin = user.admin;
     let res = tokio::task::spawn_blocking(move || {
         let started = Instant::now();
         let mut found = Vec::new();
@@ -72,6 +73,9 @@ pub async fn search(State(app): State<Arc<App>>, user: User, Query(q): Query<Sea
                     continue;
                 }
                 let protected = app2.path_is_protected(&vpath);
+                if protected && !admin && !is_dir {
+                    continue;
+                }
                 if name.to_lowercase().contains(&needle) {
                     places.insert(start.root.label.clone());
                     found.push(json!({"path": vpath, "name": name, "kind": if protected && !is_dir {"lock"} else {kind}, "dir": is_dir, "size": meta.len(), "modified": util::mtime(&meta), "where": parent_of(&vpath)}));
@@ -118,6 +122,7 @@ pub struct StorageQ {
 pub async fn storage(State(app): State<Arc<App>>, user: User, Query(q): Query<StorageQ>) -> ApiResult<Json<Value>> {
     let r = app.check(&user, &q.root, Level::View)?;
     let (free, total) = util::disk_space(&r.full);
+    let (admin, app2) = (user.admin, app.clone());
     let res = tokio::task::spawn_blocking(move || {
         let mut groups: HashMap<String, u64> = HashMap::new();
         let mut biggest: Vec<(u64, String)> = Vec::new();
@@ -132,7 +137,9 @@ pub async fn storage(State(app): State<Arc<App>>, user: User, Query(q): Query<St
             let top = rel.split('/').next().unwrap_or("").to_string();
             let top = if rel.contains('/') { top } else { "(files here)".into() };
             *groups.entry(top).or_default() += len;
-            biggest.push((len, rel));
+            if admin || !app2.path_is_protected(&format!("{}/{}", r.vpath(), rel)) {
+                biggest.push((len, rel));
+            }
             if biggest.len() > 200 {
                 biggest.sort_by(|a, b| b.0.cmp(&a.0));
                 biggest.truncate(20);
@@ -156,11 +163,16 @@ pub async fn storage(State(app): State<Arc<App>>, user: User, Query(q): Query<St
 /// Find files saved more than once (same size and same content), as a job.
 pub async fn duplicates(State(app): State<Arc<App>>, user: User, Json(q): Json<StorageQ>) -> ApiResult<Json<Value>> {
     let r = app.check(&user, &q.root, Level::View)?;
+    let (admin, app2) = (user.admin, app.clone());
     let job = app.jobs.start("duplicates", &user.id, "Looking for copies", move |job| {
         let mut by_size: HashMap<u64, Vec<std::path::PathBuf>> = HashMap::new();
         for e in walkdir::WalkDir::new(&r.full).follow_links(false).into_iter().flatten() {
             job.checkpoint()?;
             if e.file_type().is_file() {
+                let rel = e.path().strip_prefix(&r.full).map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+                if !admin && app2.path_is_protected(&format!("{}/{}", r.vpath(), rel)) {
+                    continue;
+                }
                 let len = e.metadata().map(|m| m.len()).unwrap_or(0);
                 if len >= 64 * 1024 {
                     by_size.entry(len).or_default().push(e.path().to_path_buf());

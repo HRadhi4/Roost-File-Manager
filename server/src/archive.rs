@@ -83,7 +83,8 @@ pub fn list_entries(path: &Path, name: &str, password: &str) -> Result<Vec<ArcEn
             let mut z = zip::ZipArchive::new(BufReader::new(File::open(path)?))?;
             for i in 0..z.len().min(MAX_ENTRIES) {
                 let e = z.by_index_raw(i)?;
-                out.push(ArcEntry { name: e.name().to_string(), size: e.size(), dir: e.is_dir(), encrypted: e.encrypted() });
+                let Ok(name) = e.name() else { continue }; // a name that can't be read is left out
+                out.push(ArcEntry { name: name.into_owned(), size: e.size(), dir: e.is_dir(), encrypted: e.encrypted() });
             }
         }
         Fmt::SevenZ => {
@@ -230,12 +231,13 @@ pub fn extract(job: &Job, src: &Path, name: &str, dest: &Resolved, password: &st
                 if e.is_symlink() {
                     continue;
                 }
-                let Some(t) = target_for(dest, e.name(), &only) else { continue };
+                let Ok(ename) = e.name().map(|n| n.into_owned()) else { continue };
+                let Some(t) = target_for(dest, &ename, &only) else { continue };
                 if e.is_dir() {
                     std::fs::create_dir_all(&t)?;
                     continue;
                 }
-                job.set_current(e.name());
+                job.set_current(&ename);
                 let t = prepare_file(&t)?;
                 write_limited(job, &mut budget, &mut e, &t)?;
                 count += 1;
@@ -288,6 +290,15 @@ pub fn extract(job: &Job, src: &Path, name: &str, dest: &Resolved, password: &st
                         job.set_current(&name);
                         let t = prepare_file(&t)?;
                         let next = h.extract_to(&t).map_err(|e| anyhow!("{e}"))?;
+                        // The RAR library can make links and hard links itself; like the other
+                        // formats, links are never unpacked, so anything that isn't a plain new file goes.
+                        if let Ok(m) = std::fs::symlink_metadata(&t) {
+                            if !m.file_type().is_file() || std::os::unix::fs::MetadataExt::nlink(&m) > 1 {
+                                let _ = std::fs::remove_file(&t);
+                                open = next;
+                                continue;
+                            }
+                        }
                         let got = std::fs::metadata(&t).map(|m| m.len()).unwrap_or(0);
                         if got > budget {
                             let _ = std::fs::remove_file(&t);
@@ -383,7 +394,7 @@ pub fn zip_tree(app: &App, src: &Resolved, out: &Path, password: Option<&str>, k
 
 fn add_to_zip(z: &mut zip::ZipWriter<File>, src: &Resolved, password: Option<&str>, keep: &dyn Fn(&str) -> bool, job: Option<&Job>) -> Result<()> {
     let base = src.full.parent().map(Path::to_path_buf).unwrap_or_default();
-    fn opts(pw: Option<&str>) -> zip::write::FileOptions<'_, ()> {
+    fn opts(pw: Option<&str>) -> zip::write::FileOptions<'_, '_, ()> {
         let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(true);
         match pw {
             Some(p) if !p.is_empty() => o.with_aes_encryption(zip::AesMode::Aes256, p),

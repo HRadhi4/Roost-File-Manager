@@ -48,6 +48,8 @@ export function icon(name, size = 20, tone = 0.22) {
   s.setAttribute("height", size);
   s.setAttribute("viewBox", "0 0 24 24");
   s.setAttribute("aria-hidden", "true");
+  // Arrows that mean "back" or "forward" turn around in right-to-left languages (style.css).
+  if (/^(chevron-left|chevron-right|arrow-left|arrow-right|undo|redo)$/.test(name)) s.classList.add("dir-icon");
   if (d[1] && tone) {
     const p = document.createElementNS(SVGNS, "path");
     p.setAttribute("d", d[1]);
@@ -115,9 +117,9 @@ export function ago(ts) {
   const s = Math.max(0, Date.now() / 1000 - ts);
   if (s < 60) return t("just now");
   const n = (d) => Math.round(s / d);
-  if (s < 3600) return n(60) === 1 ? t("1 minute ago") : t("{n} minutes ago", { n: n(60) });
-  if (s < 86400) return n(3600) === 1 ? t("1 hour ago") : t("{n} hours ago", { n: n(3600) });
-  return n(86400) === 1 ? t("1 day ago") : t("{n} days ago", { n: n(86400) });
+  if (s < 3600) return t("{n} minutes ago", { n: n(60) });
+  if (s < 86400) return t("{n} hours ago", { n: n(3600) });
+  return t("{n} days ago", { n: n(86400) });
 }
 
 // ---------- sheets, toasts and questions ----------

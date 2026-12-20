@@ -627,5 +627,18 @@ export const AR = {
 "Reading the drawing…": "جارٍ قراءة الرسم…",
 "Full DWG drawings can't be shown here.": "لا يمكن عرض رسومات DWG كاملة هنا.",
 "This drawing can't be read. It may be damaged or from a newer AutoCAD.": "لا يمكن قراءة هذا الرسم. قد يكون تالفًا أو من إصدار أحدث من AutoCAD.",
-"This drawing can't be shown.": "لا يمكن عرض هذا الرسم."
+"This drawing can't be shown.": "لا يمكن عرض هذا الرسم.",
+"The server's certificate changed, so the connection was refused to keep you safe. If you changed it yourself, remove and add the place again.": "تغيّرت شهادة الخادم، لذلك رُفض الاتصال حفاظًا على أمانك. إذا كنت غيّرتها بنفسك، فاحذف المكان وأضفه من جديد.",
+"The server's key changed, so the connection was refused to keep you safe. If you changed it yourself, remove and add the place again.": "تغيّر مفتاح الخادم، لذلك رُفض الاتصال حفاظًا على أمانك. إذا كنت غيّرته بنفسك، فاحذف المكان وأضفه من جديد.",
+"It stopped.": "توقف.",
+"It stopped:": "توقف:",
+"The drive is full.": "القرص ممتلئ.",
+"The system did not allow it.": "لم يسمح النظام بذلك.",
+"A file went missing while working.": "اختفى ملف أثناء العمل.",
+"Too many uploads at once. Let some finish first.": "عدد كبير من عمليات الرفع في وقت واحد. انتظر حتى ينتهي بعضها.",
+"That size is too big. Choose a smaller width or height.": "هذا الحجم كبير جدًا. اختر عرضًا أو ارتفاعًا أصغر.",
+"Not found on the server.": "غير موجود على الخادم.",
+"The server did not answer.": "لم يرد الخادم.",
+"This kind of archive can't be opened.": "لا يمكن فتح هذا النوع من الملفات المضغوطة.",
+"Unknown kind of place.": "نوع مكان غير معروف."
 };

@@ -625,5 +625,18 @@ export const RU = {
 "Reading the drawing…": "Читаем чертёж…",
 "Full DWG drawings can't be shown here.": "Полные чертежи DWG здесь показать нельзя.",
 "This drawing can't be read. It may be damaged or from a newer AutoCAD.": "Не удаётся прочитать этот чертёж. Возможно, он повреждён или из более новой версии AutoCAD.",
-"This drawing can't be shown.": "Этот чертёж нельзя показать."
+"This drawing can't be shown.": "Этот чертёж нельзя показать.",
+"The server's certificate changed, so the connection was refused to keep you safe. If you changed it yourself, remove and add the place again.": "Сертификат сервера изменился, поэтому соединение отклонено ради вашей безопасности. Если вы сами его сменили, удалите место и добавьте снова.",
+"The server's key changed, so the connection was refused to keep you safe. If you changed it yourself, remove and add the place again.": "Ключ сервера изменился, поэтому соединение отклонено ради вашей безопасности. Если вы сами его сменили, удалите место и добавьте снова.",
+"It stopped.": "Остановлено.",
+"It stopped:": "Остановлено:",
+"The drive is full.": "Диск заполнен.",
+"The system did not allow it.": "Система этого не разрешила.",
+"A file went missing while working.": "Файл пропал во время работы.",
+"Too many uploads at once. Let some finish first.": "Слишком много загрузок сразу. Дождитесь, пока часть завершится.",
+"That size is too big. Choose a smaller width or height.": "Слишком большой размер. Выберите меньшую ширину или высоту.",
+"Not found on the server.": "Не найдено на сервере.",
+"The server did not answer.": "Сервер не ответил.",
+"This kind of archive can't be opened.": "Такой архив открыть нельзя.",
+"Unknown kind of place.": "Неизвестный тип места."
 };

@@ -5,6 +5,11 @@
 - **DWG drawings in full**, with blocks, dimensions, text, layers and measuring (using GNU LibreDWG's converter, run with tight limits).
 - DXF drawings now show blocks (doors, furniture, symbols), dimensions, ellipses, splines and curved lines, and skip hidden parts of dynamic blocks.
 - "Fit" ignores stray objects far away from the drawing.
+- **Safer and more reliable network places:** FTPS now works with a NAS's own certificate (remembered the first time, refused if it changes, like SFTP keys); SFTP connections now close after use (before, each look at a folder left one open); SFTP places with no folder start in your home folder.
+- **Security:** people who aren't admins no longer see protected files anywhere (lists, search, storage map, copies, recycle bin); links and hard links inside RAR archives are never unpacked; pictures are opened within a memory limit, two at a time, and very large resizes are refused; at most 50 unfinished uploads per person; tidying a folder from an automation is admin-only.
+- Updated ZIP library (fixes six published problems in the old one) and removed an unmaintained date library; GitHub now checks the libraries for known problems on every change.
+- Signing in on the Docker version no longer sometimes lands back on "Please sign in".
+- Arrows point the right way in Arabic; counts of 1 read properly ("1 file") in every language; a wrong archive password and other task problems are worded plainly and translated.
 
 ## 0.3.0
 

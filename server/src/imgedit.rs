@@ -12,8 +12,38 @@ use std::path::Path;
 use std::sync::Arc;
 
 /// Open a picture turned the right way up (phones store a "turn me" note instead of turning it).
+/// At most two pictures are opened at once, each within a memory limit, so a huge or booby-trapped
+/// picture (or many at once) can't use up a small Home Assistant box's memory.
+static OPENING: std::sync::Mutex<u32> = std::sync::Mutex::new(0);
+static FREED: std::sync::Condvar = std::sync::Condvar::new();
+
+struct Slot;
+impl Slot {
+    fn take() -> Slot {
+        let mut n = OPENING.lock().unwrap();
+        while *n >= 2 {
+            n = FREED.wait(n).unwrap();
+        }
+        *n += 1;
+        Slot
+    }
+}
+impl Drop for Slot {
+    fn drop(&mut self) {
+        *OPENING.lock().unwrap() -= 1;
+        FREED.notify_one();
+    }
+}
+
 pub fn open_oriented(p: &Path) -> anyhow::Result<DynamicImage> {
-    let mut dec = ImageReader::open(p)?.with_guessed_format()?.into_decoder()?;
+    let _slot = Slot::take();
+    let mut reader = ImageReader::open(p)?.with_guessed_format()?;
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(300 * 1024 * 1024);
+    limits.max_image_width = Some(30_000);
+    limits.max_image_height = Some(30_000);
+    reader.limits(limits);
+    let mut dec = reader.into_decoder()?;
     let orient = dec.orientation().ok();
     let mut img = DynamicImage::from_decoder(dec)?;
     if let Some(o) = orient {
@@ -99,6 +129,10 @@ pub async fn edit(State(app): State<Arc<App>>, user: User, Json(q): Json<EditQ>)
         if let (Some(w), Some(h)) = (w, h) {
             if w == 0 || h == 0 || w > 20000 || h > 20000 {
                 anyhow::bail!(ApiError::bad("Choose a size between 1 and 20000."));
+            }
+            // About 60 million pixels at most (a big poster), so the new picture fits in memory.
+            if (w as u64) * (h as u64) > 60_000_000 {
+                anyhow::bail!(ApiError::bad("That size is too big. Choose a smaller width or height."));
             }
             if (w, h) != (img.width(), img.height()) {
                 img = img.resize_exact(w, h, image::imageops::FilterType::Lanczos3);

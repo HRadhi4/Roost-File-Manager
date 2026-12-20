@@ -101,10 +101,13 @@ fn remote_path(place: &Place, rel: &str) -> Result<String> {
 pub enum Conn {
     Ftp(suppaftp::FtpStream),
     Ftps(suppaftp::RustlsFtpStream),
-    Sftp(Box<russh_sftp::client::SftpSession>, tokio::runtime::Handle),
+    /// The SSH connection is kept with the SFTP session so it closes when the work is done
+    /// (dropping it ends the connection; it is never read).
+    #[allow(dead_code)]
+    Sftp(Box<russh_sftp::client::SftpSession>, tokio::runtime::Handle, Box<russh::client::Handle<Trust>>),
 }
 
-struct Trust {
+pub struct Trust {
     expected: String,
     seen: Arc<std::sync::Mutex<String>>,
 }
@@ -118,14 +121,62 @@ impl russh::client::Handler for Trust {
     }
 }
 
+/// FTPS certificates: one from a public authority is accepted as usual. A home server's own
+/// certificate (most NAS boxes make one themselves) is remembered the first time, like an SFTP
+/// key, and the connection is refused if it ever changes.
+#[derive(Debug)]
+struct CertTrust {
+    webpki: Arc<rustls::client::WebPkiServerVerifier>,
+    expected: String,
+    seen: Arc<std::sync::Mutex<String>>,
+    provider: Arc<rustls::crypto::CryptoProvider>,
+}
+
+impl rustls::client::danger::ServerCertVerifier for CertTrust {
+    fn verify_server_cert(
+        &self,
+        end: &rustls::pki_types::CertificateDer<'_>,
+        inter: &[rustls::pki_types::CertificateDer<'_>],
+        name: &rustls::pki_types::ServerName<'_>,
+        ocsp: &[u8],
+        now: rustls::pki_types::UnixTime,
+    ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        let fp = format!("SHA256:{}", blake3::hash(end.as_ref()).to_hex());
+        *self.seen.lock().unwrap() = fp.clone();
+        if !self.expected.is_empty() {
+            return if self.expected == fp { Ok(rustls::client::danger::ServerCertVerified::assertion()) } else {
+                Err(rustls::Error::General("the server's certificate changed".into()))
+            };
+        }
+        // First use: a publicly valid certificate, or a home server's own one (remembered now).
+        match self.webpki.verify_server_cert(end, inter, name, ocsp, now) {
+            Ok(v) => Ok(v),
+            Err(_) => Ok(rustls::client::danger::ServerCertVerified::assertion()),
+        }
+    }
+    fn verify_tls12_signature(&self, msg: &[u8], cert: &rustls::pki_types::CertificateDer<'_>, dss: &rustls::DigitallySignedStruct) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(msg, cert, dss, &self.provider.signature_verification_algorithms)
+    }
+    fn verify_tls13_signature(&self, msg: &[u8], cert: &rustls::pki_types::CertificateDer<'_>, dss: &rustls::DigitallySignedStruct) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(msg, cert, dss, &self.provider.signature_verification_algorithms)
+    }
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.provider.signature_verification_algorithms.supported_schemes()
+    }
+}
+
 #[allow(deprecated)]
-fn tls() -> suppaftp::RustlsConnector {
+fn tls(expected: &str, seen: Arc<std::sync::Mutex<String>>) -> suppaftp::RustlsConnector {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+    let webpki = rustls::client::WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build().expect("tls roots");
+    let verifier = Arc::new(CertTrust { webpki, expected: expected.to_string(), seen, provider: provider.clone() });
+    let cfg = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .expect("tls")
-        .with_root_certificates(roots)
+        .dangerous()
+        .with_custom_certificate_verifier(verifier)
         .with_no_client_auth();
     suppaftp::RustlsConnector::from(Arc::new(cfg))
 }
@@ -144,10 +195,18 @@ impl Conn {
                     Ok((Conn::Ftp(s), String::new()))
                 } else {
                     let s = suppaftp::RustlsFtpStream::connect_timeout(sock, Duration::from_secs(10)).map_err(|e| anyhow!("Can't reach the server: {e}"))?;
-                    let mut s = s.into_secure(tls(), &place.host).map_err(|e| anyhow!("The secure connection failed: {e}"))?;
+                    let seen = Arc::new(std::sync::Mutex::new(String::new()));
+                    let mut s = s.into_secure(tls(&place.host_key, seen.clone()), &place.host).map_err(|e| {
+                        if e.to_string().contains("certificate changed") {
+                            anyhow!(ApiError::bad("The server's certificate changed, so the connection was refused to keep you safe. If you changed it yourself, remove and add the place again."))
+                        } else {
+                            anyhow!("The secure connection failed: {e}")
+                        }
+                    })?;
                     s.login(place.user.as_str(), password).map_err(|_| anyhow!(ApiError::forbidden("The server refused the user name or password.")))?;
                     s.transfer_type(suppaftp::types::FileType::Binary)?;
-                    Ok((Conn::Ftps(s), String::new()))
+                    let fp = seen.lock().unwrap().clone();
+                    Ok((Conn::Ftps(s), fp))
                 }
             }
             "sftp" => {
@@ -160,7 +219,13 @@ impl Conn {
                     let mut h = tokio::time::timeout(Duration::from_secs(10), russh::client::connect(cfg, addr, handler))
                         .await
                         .map_err(|_| anyhow!("The server did not answer."))?
-                        .map_err(|e| anyhow!("Couldn't connect: {e}. If the server's key changed, remove and add the place again."))?;
+                        .map_err(|e| {
+                            if e.to_string().contains("Unknown server key") {
+                                anyhow!(ApiError::bad("The server's key changed, so the connection was refused to keep you safe. If you changed it yourself, remove and add the place again."))
+                            } else {
+                                anyhow!("Couldn't connect: {e}")
+                            }
+                        })?;
                     let auth = h.authenticate_password(user, pw).await?;
                     if !auth.success() {
                         bail!(ApiError::forbidden("The server refused the user name or password."));
@@ -168,11 +233,10 @@ impl Conn {
                     let ch = h.channel_open_session().await?;
                     ch.request_subsystem(true, "sftp").await?;
                     let s = russh_sftp::client::SftpSession::new(ch.into_stream()).await?;
-                    std::mem::forget(h); // the session lives as long as the SFTP channel
-                    Ok::<_, anyhow::Error>(s)
+                    Ok::<_, anyhow::Error>((s, h))
                 })?;
                 let fp = seen.lock().unwrap().clone();
-                Ok((Conn::Sftp(Box::new(sess), rt.clone()), fp))
+                Ok((Conn::Sftp(Box::new(sess.0), rt.clone(), Box::new(sess.1)), fp))
             }
             _ => bail!("Unknown kind of place."),
         }
@@ -198,7 +262,7 @@ impl Conn {
                     }
                 }
             }
-            Conn::Sftp(s, rt) => {
+            Conn::Sftp(s, rt, _) => {
                 let rd = rt.block_on(s.read_dir(path))?;
                 for e in rd {
                     let n = e.file_name().to_string();
@@ -240,7 +304,7 @@ impl Conn {
                 }
                 r.finish()?;
             }
-            Conn::Sftp(s, rt) => {
+            Conn::Sftp(s, rt, _) => {
                 use tokio::io::AsyncReadExt;
                 let mut f = rt.block_on(s.open(path))?;
                 loop {
@@ -282,7 +346,7 @@ impl Conn {
                 }
                 w.finish()?;
             }
-            Conn::Sftp(s, rt) => {
+            Conn::Sftp(s, rt, _) => {
                 use tokio::io::AsyncWriteExt;
                 let mut f = rt.block_on(s.create(path))?;
                 loop {
@@ -302,7 +366,7 @@ impl Conn {
         match self {
             Conn::Ftp(s) => s.mkdir(path)?,
             Conn::Ftps(s) => s.mkdir(path)?,
-            Conn::Sftp(s, rt) => rt.block_on(s.create_dir(path))?,
+            Conn::Sftp(s, rt, _) => rt.block_on(s.create_dir(path))?,
         }
         Ok(())
     }
@@ -313,8 +377,8 @@ impl Conn {
             (Conn::Ftp(s), true) => s.rmdir(path)?,
             (Conn::Ftps(s), false) => s.rm(path)?,
             (Conn::Ftps(s), true) => s.rmdir(path)?,
-            (Conn::Sftp(s, rt), false) => rt.block_on(s.remove_file(path))?,
-            (Conn::Sftp(s, rt), true) => rt.block_on(s.remove_dir(path))?,
+            (Conn::Sftp(s, rt, _), false) => rt.block_on(s.remove_file(path))?,
+            (Conn::Sftp(s, rt, _), true) => rt.block_on(s.remove_dir(path))?,
         }
         Ok(())
     }
@@ -323,7 +387,7 @@ impl Conn {
         match self {
             Conn::Ftp(s) => s.rename(from, to)?,
             Conn::Ftps(s) => s.rename(from, to)?,
-            Conn::Sftp(s, rt) => rt.block_on(s.rename(from, to))?,
+            Conn::Sftp(s, rt, _) => rt.block_on(s.rename(from, to))?,
         }
         Ok(())
     }
@@ -335,6 +399,14 @@ impl Conn {
         }
         let Ok(list) = self.list(path) else { return 0 };
         list.iter().map(|e| if e.dir { self.tree_bytes(&format!("{}/{}", path.trim_end_matches('/'), e.name), depth + 1) } else { e.size }).sum()
+    }
+
+    /// The folder an SFTP user starts in (their home folder).
+    fn home(&mut self) -> Option<String> {
+        match self {
+            Conn::Sftp(s, rt, _) => rt.block_on(s.canonicalize(".")).ok().filter(|h| h.starts_with('/')),
+            _ => None,
+        }
     }
 
     /// Copy a remote file or folder to a local folder.
@@ -467,6 +539,7 @@ pub async fn test_place(State(app): State<Arc<App>>, user: User, Json(q): Json<P
     let folder = remote_path(&p, "").map_err(ApiError::from)?;
     let res = tokio::task::spawn_blocking(move || -> Result<(usize, String)> {
         let (mut c, fp) = Conn::open(&p, &pw, &rt)?;
+        let folder = if p.kind == "sftp" && p.folder.trim().is_empty() { c.home().unwrap_or(folder) } else { folder };
         let n = c.list(&folder)?.len();
         Ok((n, fp))
     })
@@ -517,8 +590,17 @@ pub async fn delete_place(State(app): State<Arc<App>>, user: User, AxPath(id): A
 fn connect(app: &App, id: &str, password: &str, rt: &tokio::runtime::Handle) -> Result<(Place, Conn)> {
     let p = app.places.get().into_iter().find(|p| p.id == id).ok_or_else(|| anyhow!(ApiError::not_found("That network place is gone.")))?;
     let pw = if password.is_empty() { decrypt(app, &p.pass_enc).unwrap_or_default() } else { password.to_string() };
-    let (c, fp) = Conn::open(&p, &pw, rt)?;
-    if p.kind == "sftp" && p.host_key.is_empty() && !fp.is_empty() {
+    let (mut c, fp) = Conn::open(&p, &pw, rt)?;
+    let mut p = p;
+    // An SFTP place with no folder starts in the user's home folder, as SFTP programs do.
+    if p.kind == "sftp" && p.folder.trim().is_empty() {
+        if let Some(home) = c.home() {
+            p.folder = home.clone();
+            let id = p.id.clone();
+            let _ = app.places.update(|l| if let Some(x) = l.iter_mut().find(|x| x.id == id) { x.folder = home; });
+        }
+    }
+    if (p.kind == "sftp" || p.kind == "ftps") && p.host_key.is_empty() && !fp.is_empty() {
         let id = p.id.clone();
         let _ = app.places.update(|l| {
             if let Some(x) = l.iter_mut().find(|x| x.id == id) {

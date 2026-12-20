@@ -39,7 +39,7 @@ async function tick() {
     if (j.state === "done") {
       toast(opts.doneMsg || t("Done: {title}", { title: tJob(j.title) }));
       opts.onDone?.(j.result);
-    } else if (j.state === "failed") toast(t(j.error || "It stopped."), { bad: true, ms: 8000 });
+    } else if (j.state === "failed") toast(j.error?.startsWith("It stopped: ") ? `${t("It stopped:")} ${j.error.slice(12)}` : t(j.error || "It stopped."), { bad: true, ms: 8000 });
     else toast(t("Stopped."));
     changed();
   }

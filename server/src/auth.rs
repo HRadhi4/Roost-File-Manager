@@ -169,7 +169,7 @@ pub async fn callback(State(app): State<Arc<App>>, Query(q): Query<Callback>) ->
     let mut res = Redirect::to("./").into_response();
     res.headers_mut().insert(
         header::SET_COOKIE,
-        format!("{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200{secure}").parse().unwrap(),
+        format!("{COOKIE}={sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200{secure}").parse().unwrap(),
     );
     res
 }

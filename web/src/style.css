@@ -268,3 +268,6 @@ mark { background: var(--tab-on); color: inherit; border-radius: 4px; padding: 0
 
 /* Small number boxes (rules) */
 input.num { width: 96px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 12px; font: inherit; font-size: 15px; }
+
+/* Back and forward arrows point the other way in right-to-left languages. */
+[dir="rtl"] svg.dir-icon { transform: scaleX(-1); }

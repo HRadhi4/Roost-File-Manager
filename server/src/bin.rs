@@ -125,7 +125,8 @@ pub struct BinView {
 
 pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<BinView>> {
     let days = app.settings.read(|s| s.bin_days);
-    let mine: Vec<BinItem> = items(&app).into_iter().filter(|i| app.level(&user, &i.root) >= Level::Edit).collect();
+    // People who aren't admins never see protected files, deleted ones included.
+    let mine: Vec<BinItem> = items(&app).into_iter().filter(|i| app.level(&user, &i.root) >= Level::Edit && (user.admin || !app.path_is_protected(&i.from))).collect();
     let total = mine.iter().map(|i| i.size).sum();
     let items = mine
         .into_iter()
@@ -153,7 +154,7 @@ pub async fn restore(State(app): State<Arc<App>>, user: User, Json(q): Json<Ids>
         if !(q.all || q.ids.contains(&i.id)) {
             continue;
         }
-        if app.level(&user, &i.root) < Level::Edit {
+        if app.level(&user, &i.root) < Level::Edit || (!user.admin && app.path_is_protected(&i.from)) {
             continue;
         }
         let r = app.resolve(&i.from)?;
@@ -172,7 +173,7 @@ pub async fn restore(State(app): State<Arc<App>>, user: User, Json(q): Json<Ids>
 pub async fn empty(State(app): State<Arc<App>>, user: User, Json(q): Json<Ids>) -> ApiResult<Json<serde_json::Value>> {
     let mut n = 0;
     for i in items(&app) {
-        if (q.all || q.ids.contains(&i.id)) && app.level(&user, &i.root) >= Level::Edit {
+        if (q.all || q.ids.contains(&i.id)) && app.level(&user, &i.root) >= Level::Edit && (user.admin || !app.path_is_protected(&i.from)) {
             std::fs::remove_dir_all(bin_dir(&app).join(&i.id))?;
             app.log(&user, "delete for good", &i.from, "");
             n += 1;

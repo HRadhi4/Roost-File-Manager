@@ -71,6 +71,9 @@ pub async fn start(State(app): State<Arc<App>>, user: User, Json(q): Json<Start>
     if let Some((id, u)) = m.iter().find(|(_, u)| u.owner == user.id && u.dir == d.vpath() && u.name == q.name && u.size == q.size) {
         return Ok(Json(json!({"id": id, "offset": u.offset})));
     }
+    if m.values().filter(|u| u.owner == user.id).count() >= 50 {
+        return Err(ApiError::bad("Too many uploads at once. Let some finish first."));
+    }
     let id = util::random_id(12);
     let tmp = app.uploads.dir.join(format!("{id}.part"));
     std::fs::File::create(&tmp)?;

@@ -22,6 +22,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: server
+      - uses: taiki-e/install-action@cargo-audit
+      - name: Known security problems in the libraries
+        working-directory: server
+        run: cargo audit
       - name: Tests
         working-directory: server
         run: cargo test --locked

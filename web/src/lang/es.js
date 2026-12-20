@@ -625,5 +625,18 @@ export const ES = {
 "Reading the drawing…": "Leyendo el dibujo…",
 "Full DWG drawings can't be shown here.": "Los dibujos DWG completos no se pueden mostrar aquí.",
 "This drawing can't be read. It may be damaged or from a newer AutoCAD.": "No se puede leer este dibujo. Puede estar dañado o ser de un AutoCAD más nuevo.",
-"This drawing can't be shown.": "Este dibujo no se puede mostrar."
+"This drawing can't be shown.": "Este dibujo no se puede mostrar.",
+"The server's certificate changed, so the connection was refused to keep you safe. If you changed it yourself, remove and add the place again.": "El certificado del servidor cambió, así que se rechazó la conexión para protegerte. Si lo cambiaste tú, quita el lugar y añádelo de nuevo.",
+"The server's key changed, so the connection was refused to keep you safe. If you changed it yourself, remove and add the place again.": "La clave del servidor cambió, así que se rechazó la conexión para protegerte. Si la cambiaste tú, quita el lugar y añádelo de nuevo.",
+"It stopped.": "Se detuvo.",
+"It stopped:": "Se detuvo:",
+"The drive is full.": "La unidad está llena.",
+"The system did not allow it.": "El sistema no lo permitió.",
+"A file went missing while working.": "Un archivo desapareció mientras se trabajaba.",
+"Too many uploads at once. Let some finish first.": "Demasiadas subidas a la vez. Deja que terminen algunas.",
+"That size is too big. Choose a smaller width or height.": "Ese tamaño es demasiado grande. Elige un ancho o alto menor.",
+"Not found on the server.": "No se encontró en el servidor.",
+"The server did not answer.": "El servidor no respondió.",
+"This kind of archive can't be opened.": "Este tipo de archivo comprimido no se puede abrir.",
+"Unknown kind of place.": "Tipo de lugar desconocido."
 };

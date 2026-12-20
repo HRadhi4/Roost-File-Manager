@@ -625,5 +625,18 @@ export const ZH = {
 "Reading the drawing…": "正在读取图纸…",
 "Full DWG drawings can't be shown here.": "这里无法完整显示 DWG 图纸。",
 "This drawing can't be read. It may be damaged or from a newer AutoCAD.": "无法读取这张图纸。它可能已损坏，或来自更新版本的 AutoCAD。",
-"This drawing can't be shown.": "无法显示这张图纸。"
+"This drawing can't be shown.": "无法显示这张图纸。",
+"The server's certificate changed, so the connection was refused to keep you safe. If you changed it yourself, remove and add the place again.": "服务器的证书已更改，为保护你的安全，连接已被拒绝。如果是你自己更改的，请移除该位置后重新添加。",
+"The server's key changed, so the connection was refused to keep you safe. If you changed it yourself, remove and add the place again.": "服务器的密钥已更改，为保护你的安全，连接已被拒绝。如果是你自己更改的，请移除该位置后重新添加。",
+"It stopped.": "已停止。",
+"It stopped:": "已停止：",
+"The drive is full.": "磁盘已满。",
+"The system did not allow it.": "系统不允许这样做。",
+"A file went missing while working.": "处理过程中有文件不见了。",
+"Too many uploads at once. Let some finish first.": "同时上传的文件太多。请等一些完成后再试。",
+"That size is too big. Choose a smaller width or height.": "尺寸太大。请选择较小的宽度或高度。",
+"Not found on the server.": "服务器上找不到。",
+"The server did not answer.": "服务器没有响应。",
+"This kind of archive can't be opened.": "无法打开这种压缩包。",
+"Unknown kind of place.": "未知的位置类型。"
 };

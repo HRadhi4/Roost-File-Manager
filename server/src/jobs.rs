@@ -176,5 +176,10 @@ fn friendly(e: &anyhow::Error) -> String {
             _ => format!("It stopped: {io}"),
         };
     }
+    // Archive libraries word a wrong password in different ways.
+    let text = format!("{e:#}").to_lowercase();
+    if text.contains("password") && (text.contains("incorrect") || text.contains("wrong") || text.contains("invalid") || text.contains("bad")) {
+        return "That password didn't match.".into();
+    }
     format!("It stopped: {e}")
 }

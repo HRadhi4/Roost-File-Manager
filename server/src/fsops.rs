@@ -81,6 +81,7 @@ pub async fn me(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value
 
 pub async fn list(State(app): State<Arc<App>>, user: User, Query(q): Query<PathQ>) -> ApiResult<Json<Value>> {
     let r = app.check(&user, &q.path, Level::View)?;
+    let admin = user.admin;
     let app2 = app.clone();
     let (entries, parent_meta) = tokio::task::spawn_blocking(move || -> ApiResult<(Vec<Entry>, std::fs::Metadata)> {
         let pm = std::fs::metadata(&r.full)?;
@@ -102,6 +103,10 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(q): Query<PathQ
             let lm = std::fs::symlink_metadata(&cr.full);
             let link = lm.as_ref().map(|m| m.file_type().is_symlink()).unwrap_or(false);
             let Ok(m) = std::fs::metadata(&cr.full) else { continue };
+            // People who aren't admins never see protected files, not even their names.
+            if !admin && m.is_file() && app2.is_protected(&cr) {
+                continue;
+            }
             out.push(entry(&app2, &cr, &m, link));
         }
         Ok((out, pm))
@@ -217,7 +222,7 @@ pub async fn rename_many(State(app): State<Arc<App>>, user: User, Json(q): Json<
         let new = match q.mode.as_str() {
             "date_number" => {
                 let m = std::fs::metadata(&r.full)?;
-                let d = chrono::DateTime::from_timestamp(util::mtime(&m), 0).unwrap_or_default().format("%Y-%m-%d");
+                let d = util::ymd(util::mtime(&m));
                 format!("{}{}_{:0width$}{}", q.text, d, q.start as usize + i, ext.to_lowercase(), width = width)
             }
             "number" => format!("{}{:0width$}{}", q.text, q.start as usize + i, ext.to_lowercase(), width = width),

@@ -73,7 +73,7 @@ pub async fn save(State(app): State<Arc<App>>, user: User, Json(q): Json<SaveQ>)
     if exists && app.settings.read(|s| s.copy_before_save) {
         let dir = versions_dir(&app, &r.vpath());
         std::fs::create_dir_all(&dir)?;
-        std::fs::copy(&r.full, dir.join(format!("{}", chrono::Utc::now().timestamp_millis())))?;
+        std::fs::copy(&r.full, dir.join(format!("{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0))))?;
         let mut all: Vec<_> = std::fs::read_dir(&dir)?.flatten().map(|e| e.path()).collect();
         all.sort();
         while all.len() > KEEP_VERSIONS {

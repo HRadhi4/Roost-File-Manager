@@ -1,7 +1,7 @@
 // Browsing a folder: the phone list and the tablet grid (with the side panel), selecting, pasting,
 // two panes side by side, drag and drop, and keyboard shortcuts.
 import { get, post, url } from "../api.js";
-import { t, isRtl } from "../i18n.js";
+import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle } from "../ui.js";
 import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel } from "../state.js";
 import { go, tabbar, isTablet, toggleFullscreen, savePrefs } from "../main.js";
@@ -65,7 +65,7 @@ function fileList(entries, opts) {
       const paths = selected.has(e.path) ? [...selected] : [e.path];
       ev.dataTransfer.setData("application/x-roost", JSON.stringify({ paths, from: dragGroup }));
       ev.dataTransfer.effectAllowed = "copyMove";
-      const ghost = h("div", { class: "drag-ghost" }, h("div", { class: "tile k-folder", style: { width: "36px", height: "36px", borderRadius: "10px" } }, icon("copy", 20)), t("{n} items", { n: paths.length }), icon(isRtl() ? "arrow-left" : "arrow-right", 18, 0));
+      const ghost = h("div", { class: "drag-ghost" }, h("div", { class: "tile k-folder", style: { width: "36px", height: "36px", borderRadius: "10px" } }, icon("copy", 20)), t("{n} items", { n: paths.length }), icon("arrow-right", 18, 0));
       document.body.append(ghost);
       ghost.style.top = "-200px";
       ev.dataTransfer.setDragImage(ghost, 20, 20);
@@ -169,7 +169,7 @@ export function browseScreen(path) {
   }
 
   function header() {
-    const chev = isRtl() ? "chevron-left" : "chevron-right";
+    const chev = "chevron-right";
     const parts = path.split("/");
     const crumbs = h("nav", { class: "crumbs", "aria-label": t("Where you are") },
       parts.map((p, i) => {

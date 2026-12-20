@@ -44,3 +44,15 @@ test("placeholders match between English and every language", () => {
     }
   }
 });
+
+test("words for a count of 1 match real messages", async () => {
+  const { ONE } = await import("../src/lang/one.js");
+  for (const [code, words] of Object.entries(ONE)) {
+    for (const [en, tr] of Object.entries(words)) {
+      assert.ok(en in AR, `${code}: not a real message: ${en}`);
+      const a = [...en.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((x) => x !== "n" && x !== "items").sort().join();
+      const b = [...tr.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+      assert.equal(b, a, `${code}: placeholders differ for: ${en}`);
+    }
+  }
+});

@@ -42,10 +42,15 @@ pub async fn dwg_dxf(State(app): State<Arc<App>>, user: User, Query(q): Query<cr
     let cache = app.data("drawings");
     let out = cache.join(format!("{}.dxf", &key[..32]));
     if !out.is_file() {
-        let (src, out2, cache2) = (r.full.clone(), out.clone(), cache.clone());
-        tokio::task::spawn_blocking(move || convert(&bin, &src, &out2, &cache2))
-            .await
-            .map_err(|_| ApiError::internal("Reading stopped."))??;
+        // One conversion at a time (held until it ends); whoever waited finds the result ready.
+        static ONE: std::sync::OnceLock<tokio::sync::Semaphore> = std::sync::OnceLock::new();
+        let _turn = ONE.get_or_init(|| tokio::sync::Semaphore::new(1)).acquire().await.map_err(|_| ApiError::internal("Reading stopped."))?;
+        if !out.is_file() {
+            let (src, out2, cache2) = (r.full.clone(), out.clone(), cache.clone());
+            tokio::task::spawn_blocking(move || convert(&bin, &src, &out2, &cache2))
+                .await
+                .map_err(|_| ApiError::internal("Reading stopped."))??;
+        }
     }
     let file = tokio::fs::File::open(&out).await?;
     let len = file.metadata().await?.len();

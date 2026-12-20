@@ -197,6 +197,9 @@ pub struct CleanQ {
 }
 
 pub async fn clean(State(app): State<Arc<App>>, user: User, Json(q): Json<CleanQ>) -> ApiResult<Json<Value>> {
+    if !user.admin {
+        return Err(ApiError::forbidden("Only an admin can change this."));
+    }
     let r = app.check(&user, &q.path, Level::Edit)?;
     if q.older_than_days.is_none() && q.keep_newest.is_none() {
         return Err(ApiError::bad("Choose how old, or how many to keep."));
