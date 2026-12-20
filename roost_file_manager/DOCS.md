@@ -30,6 +30,10 @@ Add them in Home Assistant itself: **Settings › System › Storage › Add net
 
 Admins can add servers on the **Network** tab. Prefer SFTP or FTPS; plain FTP sends passwords readable. On tablets, use **Two panes** and drag between Home Assistant and the server.
 
+## Drawings
+
+DWG and DXF drawings open in full: blocks (doors, furniture, symbols), dimensions, text and layers. Drag to move, scroll or pinch to zoom, **Layers** to hide some, **Measure** to tap two points, **Fit** to see it all. A DWG is converted once and kept for quick opening. If one can't be read, its saved preview picture is shown instead.
+
 ## Protected files
 
 `secrets.yaml`, keys (`.key`, `.pem`, `.p12`), Home Assistant's sign-in files and everything in SSL are protected. Only admins can open them, after typing their Home Assistant password (and code, if two-step sign-in is on). They stay open for 10 minutes, and each opening is written in the activity log.

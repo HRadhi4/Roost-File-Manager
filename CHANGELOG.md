@@ -1,5 +1,11 @@
 # Changelog
 
+## Coming next
+
+- **DWG drawings in full**, with blocks, dimensions, text, layers and measuring (using GNU LibreDWG's converter, run with tight limits).
+- DXF drawings now show blocks (doors, furniture, symbols), dimensions, ellipses, splines and curved lines, and skip hidden parts of dynamic blocks.
+- "Fit" ignores stray objects far away from the drawing.
+
 ## 0.3.0
 
 - **Rules that run by themselves:** tidy a folder (remove files older than a number of days, or keep only the newest), or send new files to an FTP, FTPS or SFTP server every hour, 6 hours, day or week. See what a tidy rule would remove before saving.

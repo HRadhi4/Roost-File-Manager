@@ -621,5 +621,9 @@ export const ES = {
 "send to server": "envió a servidor",
 "new automation key": "nueva clave de automatización",
 "network copy between": "copia entre servidores",
-"Home Assistant automations": "Automatizaciones de Home Assistant"
+"Home Assistant automations": "Automatizaciones de Home Assistant",
+"Reading the drawing…": "Leyendo el dibujo…",
+"Full DWG drawings can't be shown here.": "Los dibujos DWG completos no se pueden mostrar aquí.",
+"This drawing can't be read. It may be damaged or from a newer AutoCAD.": "No se puede leer este dibujo. Puede estar dañado o ser de un AutoCAD más nuevo.",
+"This drawing can't be shown.": "Este dibujo no se puede mostrar."
 };

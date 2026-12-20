@@ -621,5 +621,9 @@ export const ZH = {
 "send to server": "发送到服务器",
 "new automation key": "新的自动化密钥",
 "network copy between": "服务器之间复制",
-"Home Assistant automations": "Home Assistant 自动化"
+"Home Assistant automations": "Home Assistant 自动化",
+"Reading the drawing…": "正在读取图纸…",
+"Full DWG drawings can't be shown here.": "这里无法完整显示 DWG 图纸。",
+"This drawing can't be read. It may be damaged or from a newer AutoCAD.": "无法读取这张图纸。它可能已损坏，或来自更新版本的 AutoCAD。",
+"This drawing can't be shown.": "无法显示这张图纸。"
 };

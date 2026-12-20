@@ -623,5 +623,9 @@ export const AR = {
 "send to server": "إرسال إلى خادم",
 "new automation key": "مفتاح أتمتة جديد",
 "network copy between": "نسخ بين الخوادم",
-"Home Assistant automations": "أتمتة Home Assistant"
+"Home Assistant automations": "أتمتة Home Assistant",
+"Reading the drawing…": "جارٍ قراءة الرسم…",
+"Full DWG drawings can't be shown here.": "لا يمكن عرض رسومات DWG كاملة هنا.",
+"This drawing can't be read. It may be damaged or from a newer AutoCAD.": "لا يمكن قراءة هذا الرسم. قد يكون تالفًا أو من إصدار أحدث من AutoCAD.",
+"This drawing can't be shown.": "لا يمكن عرض هذا الرسم."
 };

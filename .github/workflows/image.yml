@@ -1,0 +1,43 @@
+name: Image check
+
+# Builds the App's image for both kinds of hardware when its recipe changes, without publishing it,
+# so a problem shows up before a release does.
+on:
+  push:
+    branches: [main]
+    paths: [Dockerfile, .github/workflows/image.yml]
+  pull_request:
+    paths: [Dockerfile]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+          - arch: aarch64
+            platform: linux/arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          push: false
+          load: ${{ matrix.arch == 'amd64' }}
+          tags: rfm-test:${{ matrix.arch }}
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - name: The converter runs inside the image
+        if: matrix.arch == 'amd64'
+        run: |
+          docker run --rm --entrypoint /usr/local/bin/dwg2dxf rfm-test:amd64 --version
+          docker run --rm --entrypoint /bin/cat rfm-test:amd64 /usr/share/doc/libredwg/SOURCE

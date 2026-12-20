@@ -19,7 +19,7 @@
 | **Recycle bin** | Deleting moves things to the bin for 30 days (you choose), with Undo right after and Restore later. |
 | **Archives** | Look inside ZIP, RAR, 7z, TAR, TAR.GZ, TAR.BZ2 and GZ without unpacking. Extract all or only the parts you tick. Make ZIP (with password), 7z (with password) or TAR.GZ. |
 | **Easy code editor** | Colours, line numbers, undo and redo, find and replace. Mistakes are found as you type, in plain words, with a one-tap **Fix it** ("servce" → "service"). Device suggestions from your home. Ready pieces (automation, trigger, condition, action, script). Typing helpers for tablets. Saving is checked first and a copy is kept before every save, with compare and take-back from older copies. |
-| **Viewers** | Pictures with **crop and resize** (save as a copy or replace the original, which goes to the bin), SVG with code view, sound with waveform and **play on a speaker**, video, PDF with find, and drawings (DXF with layers and measuring; DWG shows its saved preview). |
+| **Viewers** | Pictures with **crop and resize** (save as a copy or replace the original, which goes to the bin), SVG with code view, sound with waveform and **play on a speaker**, video, PDF with find, and drawings: DWG and DXF in full, with blocks, layers and measuring. |
 | **Search** | By name and by words inside files, with quick filters: pictures, drawings, documents, big files, this week. |
 | **Storage map** | What fills the drive by type of file on the Home screen, what fills each folder, the biggest files, and copies of the same file. |
 | **Two panes** | On tablets and computers: two folders side by side, or a folder and a server. Drag across to copy (hold Shift to move). |
@@ -118,3 +118,5 @@ Support the work on [Patreon](https://www.patreon.com/c/HRadhi4).
 ## Licence
 
 MIT. Fonts: Inter, Space Grotesk, JetBrains Mono and IBM Plex Sans Arabic, under the SIL Open Font License.
+
+The App's image also carries `dwg2dxf` from [GNU LibreDWG](https://github.com/LibreDWG/libredwg) (version 0.13.4), unchanged, to open DWG drawings. It is a separate program under the GNU GPL version 3 or later, run on its own. Its licence and the exact source address are in the image at `/usr/share/doc/libredwg/`.

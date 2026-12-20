@@ -621,5 +621,9 @@ export const RU = {
 "send to server": "отправка на сервер",
 "new automation key": "новый ключ автоматизаций",
 "network copy between": "копия между серверами",
-"Home Assistant automations": "Автоматизации Home Assistant"
+"Home Assistant automations": "Автоматизации Home Assistant",
+"Reading the drawing…": "Читаем чертёж…",
+"Full DWG drawings can't be shown here.": "Полные чертежи DWG здесь показать нельзя.",
+"This drawing can't be read. It may be damaged or from a newer AutoCAD.": "Не удаётся прочитать этот чертёж. Возможно, он повреждён или из более новой версии AutoCAD.",
+"This drawing can't be shown.": "Этот чертёж нельзя показать."
 };

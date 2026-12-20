@@ -5,6 +5,7 @@ mod archive;
 mod auth;
 mod bin;
 mod config;
+mod drawing;
 mod editor;
 mod error;
 mod fsops;
@@ -98,6 +99,7 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/image/info", get(imgedit::info))
         .route("/api/image/edit", post(imgedit::edit))
         .route("/api/dwg_preview", get(admin::dwg_preview))
+        .route("/api/dwg_dxf", get(drawing::dwg_dxf))
         .route("/api/net", get(net::list_places).post(net::save_place))
         .route("/api/net/test", post(net::test_place))
         .route("/api/net/copy", post(net::remote_copy))

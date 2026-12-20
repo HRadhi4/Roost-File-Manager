@@ -321,40 +321,126 @@ function drawingViewer(e) {
   const el = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
 
   async function dxf() {
-    const text = (await get("text", { path: e.path })).content;
+    // DXF is read as it is; DWG is turned into DXF on the server first.
+    const res = await fetch(url(isDxf ? "raw" : "dwg_dxf", { path: e.path }), { credentials: "same-origin" });
+    if (!res.ok) {
+      const err = new Error((await res.json().catch(() => ({}))).error || "This drawing can't be shown.");
+      err.status = res.status;
+      throw err;
+    }
+    const text = await res.text();
     const DxfParser = (await import("dxf-parser")).default;
     const d = new DxfParser().parseSync(text);
     const svg = el("svg", { width: "100%", height: "100%", "aria-label": e.name, role: "img", preserveAspectRatio: "xMidYMid meet" });
     const g = el("g", { transform: "scale(1,-1)", fill: "none", stroke: "#9FC3E8", "stroke-width": "1", "vector-effect": "non-scaling-stroke" });
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    const grow = (x, y) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); };
+    // m is the 2D matrix [a, b, c, d, e, f] from a block's own space to the drawing.
+    let M = [1, 0, 0, 1, 0, 0];
+    const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+    const grow = (x, y) => { const X = M[0] * x + M[2] * y + M[4], Y = M[1] * x + M[3] * y + M[5]; minX = Math.min(minX, X); minY = Math.min(minY, Y); maxX = Math.max(maxX, X); maxY = Math.max(maxY, Y); };
     const groups = new Map();
     const layerG = (name) => { if (!groups.has(name)) { const lg = el("g", { "data-layer": name }); groups.set(name, lg); g.append(lg); } return groups.get(name); };
+    const blocks = d.blocks || {};
+    const s = { "vector-effect": "non-scaling-stroke" };
+    let count = 0;
+    const LIMIT = 250000;
+    // Points along a curved polyline piece (a "bulge" is the tangent of a quarter of its angle).
+    const bulgePts = (a, b, bulge) => {
+      if (!bulge) return [[b.x, b.y]];
+      const ang = 4 * Math.atan(bulge), dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (!d) return [[b.x, b.y]];
+      // The centre sits to the left of the chord for a turn to the left (positive bulge).
+      const off = d / 2 / Math.tan(ang / 2), cx = (a.x + b.x) / 2 - (dy / d) * off, cy = (a.y + b.y) / 2 + (dx / d) * off;
+      const r = Math.hypot(a.x - cx, a.y - cy), a0 = Math.atan2(a.y - cy, a.x - cx), n = Math.max(4, Math.ceil(Math.abs(ang) / 0.15)), out = [];
+      for (let i = 1; i < n; i++) { const t2 = a0 + (ang * i) / n; out.push([cx + r * Math.cos(t2), cy + r * Math.sin(t2)]); }
+      out.push([b.x, b.y]);
+      return out;
+    };
+    const poly = (pts, closed, into) => { pts.forEach(([x, y]) => grow(x, y)); into.append(el(closed ? "polygon" : "polyline", { points: pts.map((p) => `${p[0]},${p[1]}`).join(" "), ...s })); };
+    function draw(list, into, depth, inheritLayer) {
+      for (const en of list || []) {
+        if (++count > LIMIT) return;
+        // Hidden parts (other states of a dynamic block) and empty text are not drawn.
+        if (en.visible === false || ((en.type === "TEXT" || en.type === "MTEXT") && !String(en.text ?? "").trim())) continue;
+        const target = into || layerG(en.layer && en.layer !== "0" ? en.layer : inheritLayer || "0");
+        const t2 = en.type;
+        if (t2 === "LINE" && en.vertices?.length >= 2) {
+          const [a, b] = en.vertices; grow(a.x, a.y); grow(b.x, b.y);
+          target.append(el("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, ...s }));
+        } else if ((t2 === "LWPOLYLINE" || t2 === "POLYLINE") && en.vertices?.length) {
+          const v = en.vertices, pts = [[v[0].x, v[0].y]];
+          const closed = !!(en.shape || en.closed);
+          for (let i = 0; i < v.length - (closed ? 0 : 1); i++) pts.push(...bulgePts(v[i], v[(i + 1) % v.length], v[i].bulge));
+          poly(pts, closed, target);
+        } else if (t2 === "CIRCLE") {
+          grow(en.center.x - en.radius, en.center.y - en.radius); grow(en.center.x + en.radius, en.center.y + en.radius);
+          target.append(el("circle", { cx: en.center.x, cy: en.center.y, r: en.radius, ...s }));
+        } else if (t2 === "ARC") {
+          const a0 = en.startAngle, a1 = en.endAngle, r = en.radius, c = en.center;
+          const p0 = [c.x + r * Math.cos(a0), c.y + r * Math.sin(a0)], p1 = [c.x + r * Math.cos(a1), c.y + r * Math.sin(a1)];
+          let sweep = a1 - a0; if (sweep < 0) sweep += Math.PI * 2;
+          grow(c.x - r, c.y - r); grow(c.x + r, c.y + r);
+          target.append(el("path", { d: `M${p0[0]},${p0[1]} A${r},${r} 0 ${sweep > Math.PI ? 1 : 0} 1 ${p1[0]},${p1[1]}`, ...s }));
+        } else if (t2 === "ELLIPSE" && en.center && en.majorAxisEndPoint) {
+          const c = en.center, mj = en.majorAxisEndPoint, ra = Math.hypot(mj.x, mj.y), rb = ra * (en.axisRatio || 1), rot = Math.atan2(mj.y, mj.x);
+          let s0 = en.startAngle ?? 0, s1 = en.endAngle ?? Math.PI * 2; if (s1 <= s0) s1 += Math.PI * 2;
+          const n = Math.max(12, Math.ceil((s1 - s0) / 0.1)), pts = [];
+          for (let i = 0; i <= n; i++) { const a = s0 + ((s1 - s0) * i) / n, x = ra * Math.cos(a), y = rb * Math.sin(a); pts.push([c.x + x * Math.cos(rot) - y * Math.sin(rot), c.y + x * Math.sin(rot) + y * Math.cos(rot)]); }
+          poly(pts, false, target);
+        } else if (t2 === "SPLINE") {
+          const src = en.fitPoints?.length > 1 ? en.fitPoints : en.controlPoints;
+          if (src?.length > 1) poly(src.map((p) => [p.x, p.y]), !!en.closed, target);
+        } else if ((t2 === "TEXT" || t2 === "MTEXT") && en.text != null && (en.startPoint || en.position)) {
+          const p = en.startPoint || en.position;
+          grow(p.x, p.y);
+          const rot = en.rotation ? ` rotate(${-en.rotation})` : "";
+          const tx = el("text", { x: p.x, y: -p.y, transform: `scale(1,-1)`, fill: "#F2B84B", stroke: "none", "font-size": en.textHeight || en.height || 2.5, "font-family": "Inter, sans-serif" });
+          if (rot) tx.setAttribute("transform", `scale(1,-1) rotate(${-en.rotation} ${p.x} ${-p.y})`);
+          tx.textContent = String(en.text).replace(/\\P/g, " ").replace(/\{|\}|\\[A-Za-z][^;]*;/g, "");
+          target.append(tx);
+        } else if ((t2 === "INSERT" || t2 === "DIMENSION") && depth < 8) {
+          // A block placed in the drawing (doors, furniture, symbols) or a dimension's picture.
+          const b = blocks[t2 === "INSERT" ? en.name : en.block];
+          if (!b?.entities?.length) continue;
+          const base = b.position || { x: 0, y: 0 };
+          const p = t2 === "INSERT" ? en.position || { x: 0, y: 0 } : { x: 0, y: 0 };
+          const sx = t2 === "INSERT" ? en.xScale ?? 1 : 1, sy = t2 === "INSERT" ? en.yScale ?? 1 : 1, r = ((t2 === "INSERT" ? en.rotation : 0) || 0) * Math.PI / 180;
+          const cols = Math.max(1, en.columnCount || 1), rows = Math.max(1, en.rowCount || 1);
+          for (let ci = 0; ci < cols; ci++) for (let ri = 0; ri < rows; ri++) {
+            const ox = p.x + ci * (en.columnSpacing || 0), oy = p.y + ri * (en.rowSpacing || 0);
+            const local = mul(mul([1, 0, 0, 1, ox, oy], [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]), mul([sx, 0, 0, sy, 0, 0], [1, 0, 0, 1, -base.x, -base.y]));
+            const grp = el("g", { transform: `matrix(${local.join(",")})` });
+            const keep = M;
+            M = mul(M, local);
+            draw(b.entities, grp, depth + 1, en.layer && en.layer !== "0" ? en.layer : inheritLayer);
+            M = keep;
+            target.append(grp);
+          }
+        }
+      }
+    }
+    // Draw each top-level item on its own so its size is known, then fit to where the drawing
+    // really is: items far away from everything else (stray objects) don't shrink the view.
+    const boxes = [];
     for (const en of d.entities || []) {
-      const lg = layerG(en.layer || "0");
-      const s = { "vector-effect": "non-scaling-stroke" };
-      if (en.type === "LINE" && en.vertices?.length >= 2) {
-        const [a, b] = en.vertices; grow(a.x, a.y); grow(b.x, b.y);
-        lg.append(el("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, ...s }));
-      } else if ((en.type === "LWPOLYLINE" || en.type === "POLYLINE") && en.vertices?.length) {
-        en.vertices.forEach((v) => grow(v.x, v.y));
-        const pts = en.vertices.map((v) => `${v.x},${v.y}`).join(" ");
-        lg.append(el(en.shape ? "polygon" : "polyline", { points: pts, ...s }));
-      } else if (en.type === "CIRCLE") {
-        grow(en.center.x - en.radius, en.center.y - en.radius); grow(en.center.x + en.radius, en.center.y + en.radius);
-        lg.append(el("circle", { cx: en.center.x, cy: en.center.y, r: en.radius, ...s }));
-      } else if (en.type === "ARC") {
-        const a0 = en.startAngle, a1 = en.endAngle, r = en.radius, c = en.center;
-        const p0 = [c.x + r * Math.cos(a0), c.y + r * Math.sin(a0)], p1 = [c.x + r * Math.cos(a1), c.y + r * Math.sin(a1)];
-        let sweep = a1 - a0; if (sweep < 0) sweep += Math.PI * 2;
-        grow(c.x - r, c.y - r); grow(c.x + r, c.y + r);
-        lg.append(el("path", { d: `M${p0[0]},${p0[1]} A${r},${r} 0 ${sweep > Math.PI ? 1 : 0} 1 ${p1[0]},${p1[1]}`, ...s }));
-      } else if ((en.type === "TEXT" || en.type === "MTEXT") && en.text != null && (en.startPoint || en.position)) {
-        const p = en.startPoint || en.position;
-        grow(p.x, p.y);
-        const tx = el("text", { x: p.x, y: -p.y, transform: "scale(1,-1)", fill: "#F2B84B", stroke: "none", "font-size": en.textHeight || en.height || 2.5, "font-family": "Inter, sans-serif" });
-        tx.textContent = String(en.text).replace(/\\P/g, " ").replace(/\{|\}|\\[A-Za-z][^;]*;/g, "");
-        lg.append(tx);
+      if (en.inPaperSpace) continue;
+      minX = minY = Infinity; maxX = maxY = -Infinity;
+      draw([en], null, 0, null);
+      if (isFinite(minX)) boxes.push([minX, minY, maxX, maxY]);
+    }
+    minX = minY = Infinity; maxX = maxY = -Infinity;
+    if (boxes.length) {
+      const q = (arr, f) => arr[Math.min(arr.length - 1, Math.max(0, Math.floor(arr.length * f)))];
+      const cx = boxes.map((b) => (b[0] + b[2]) / 2).sort((x, y) => x - y), cy = boxes.map((b) => (b[1] + b[3]) / 2).sort((x, y) => x - y);
+      const [x0, x1, y0, y1] = [q(cx, 0.05), q(cx, 0.95), q(cy, 0.05), q(cy, 0.95)];
+      const sizes = boxes.map((b) => Math.max(b[2] - b[0], b[3] - b[1])).sort((x, y) => x - y);
+      const span = Math.max(x1 - x0, y1 - y0, q(sizes, 0.9));
+      for (const b of boxes) {
+        const mx = (b[0] + b[2]) / 2, my = (b[1] + b[3]) / 2;
+        const far = mx < x0 - span * 2 || mx > x1 + span * 2 || my < y0 - span * 2 || my > y1 + span * 2;
+        const huge = Math.max(b[2] - b[0], b[3] - b[1]) > span * 20;
+        if (boxes.length > 10 && (far || huge)) continue;
+        minX = Math.min(minX, b[0]); minY = Math.min(minY, b[1]); maxX = Math.max(maxX, b[2]); maxY = Math.max(maxY, b[3]);
       }
     }
     if (!isFinite(minX)) throw new Error(t("This drawing has nothing that can be shown here."));
@@ -401,18 +487,23 @@ function drawingViewer(e) {
     })]);
   }
 
+  let full = false;
   const drawChips = () => chips.replaceChildren(
-    isDxf ? chip(t("Layers"), false, layersSheet, "layers", "grow sm") : null,
-    isDxf ? chip(t("Measure"), st.measure, () => { st.measure = !st.measure; st.pts = []; note.textContent = st.measure ? t("Tap the first point.") : ""; drawChips(); }, "ruler", "grow sm") : null,
-    isDxf ? chip(t("Fit"), false, fit, "expand", "grow sm") : null);
+    full ? chip(t("Layers"), false, layersSheet, "layers", "grow sm") : null,
+    full ? chip(t("Measure"), st.measure, () => { st.measure = !st.measure; st.pts = []; note.textContent = st.measure ? t("Tap the first point.") : ""; drawChips(); }, "ruler", "grow sm") : null,
+    full ? chip(t("Fit"), false, fit, "expand", "grow sm") : null);
 
-  if (isDxf) dxf().catch((er) => { area.replaceChildren(h("div", { class: "empty", style: { color: "#fff" } }, t(er.message))); });
-  else {
+  const showPreview = () => {
     const img = h("img", { src: url("dwg_preview", { path: e.path }), alt: e.name, style: { width: "100%", height: "100%", objectFit: "contain", background: "#fff" } });
     img.onerror = () => area.replaceChildren(h("div", { class: "empty", style: { color: "#E7E1D4" } }, icon("file-drawing", 48, 0.3), t("This drawing has no saved preview. Save it again in AutoCAD to add one.")));
     area.append(img);
     note.textContent = t("DWG files show the preview AutoCAD saves inside them. Save as DXF to see every line and layer here.");
-  }
+  };
+  area.replaceChildren(h("div", { class: "empty", style: { color: "#E7E1D4" } }, t(isDxf ? "Opening…" : "Reading the drawing…")));
+  dxf().then(() => { full = true; drawChips(); }).catch((er) => {
+    if (!isDxf) return (area.replaceChildren(), showPreview());
+    area.replaceChildren(h("div", { class: "empty", style: { color: "#fff" } }, t(er.message)));
+  });
   drawChips();
   root.append(header(e.name, bytes(e.size), ibtn(t("Download"), "download", () => download(e.path))),
     h("div", { class: "scroll", style: { padding: "14px 20px 30px", maxWidth: "1100px", width: "100%", marginInline: "auto" } },
