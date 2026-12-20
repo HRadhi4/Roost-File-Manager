@@ -281,7 +281,9 @@ export function editorScreen(path) {
   const tools = () => h("div", { class: "seg hide-kiosk", style: { gap: "2px" } },
     [[t("Undo"), "undo", () => { undo(view); view.focus(); }], [t("Redo"), "redo", () => { redo(view); view.focus(); }], [t("Find and replace"), "search", () => openSearchPanel(view)],
       [t("Select more"), "expand", () => selectMore(view)], [t("Go to line"), "arrow-right", () => gotoLine(view)],
-      [t("Tidy spacing"), "menu", tidy], [t("Compare with older copy"), "compare", olderVersions]].map(([l, ic, fn]) => ibtn(l, ic, fn, { class: "bare" })));
+      [t("Tidy spacing"), "menu", tidy], [t("Compare with older copy"), "compare", olderVersions]].map(([l, ic, fn]) => ibtn(l, ic, fn, { class: "bare" })),
+    // "What can I do here?" sits with the other tools, so the file name keeps its room.
+    helpBtn("editor"));
   // Jump between problems, like F8 in VS Code.
   const problemNav = () => h("div", { class: "seg", style: { gap: "2px" } },
     ibtn(t("Previous problem"), "chevron-up", () => { previousDiagnostic(view); view.focus(); }, { class: "bare" }),
@@ -328,16 +330,19 @@ export function editorScreen(path) {
     const codeWrap = h("div", { class: "code-wrap" });
     view = new EditorView({ state, parent: codeWrap });
     codeWrap.append(status);
+    const subLine = () => h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(path)) + " · " + t("a copy is kept before every save"));
     const title = h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } },
       h("div", { class: "row-flex wrap", style: { gap: "8px" } }, h("h1", { class: "title small", style: { fontSize: "22px", overflowWrap: "anywhere" } }, name), badge,
-        st.readOnly ? h("span", { class: "badge" }, t("Look only")) : null, helpBtn("editor")),
-      h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(path)) + " · " + t("a copy is kept before every save")));
+        st.readOnly ? h("span", { class: "badge" }, t("Look only")) : null),
+      // On a phone the line under the name gets the full width (below), so it isn't squeezed.
+      tablet ? subLine() : null);
     const yamlish = ["yaml", "yml", "json"].includes(ext);
     const head = tablet
       ? h("div", { class: "row-flex", style: { gap: "10px" } }, ibtn(t("Back to files"), "chevron-left", back, { tone: 0 }), title, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null,
           !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null)
       : h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
           h("div", { class: "row-flex", style: { gap: "10px", alignItems: "flex-start" } }, ibtn(t("Back to files"), "chevron-left", back, { tone: 0 }), title, !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null),
+          Object.assign(subLine(), { style: "font-size:13px;margin-top:-6px" }),
           h("div", { class: "row-flex wrap", style: { gap: "8px" } }, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null));
     const keys = h("div", { class: "keys hide-kiosk", "aria-label": t("Typing helpers") },
       // Pressing these keeps the phone's keyboard open (the button never takes the focus).

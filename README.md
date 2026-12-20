@@ -3,9 +3,9 @@
 <p align="center">A friendly, safe file manager for Home Assistant. Upload with one tap, open archives, edit your YAML without fear, and reach your NAS, all from the sidebar.</p>
 
 <p align="center">
-  <img src="docs/screenshots/phone-browse.png" width="200" alt="Browsing a folder on a phone">
-  <img src="docs/screenshots/phone-upload.png" width="200" alt="Uploading from a phone">
-  <img src="docs/screenshots/phone-editor.png" width="200" alt="Editing automations.yaml with a mistake found">
+  <img src="docs/screenshots/phone-home.png" width="200" alt="Your folders first, then files by type">
+  <img src="docs/screenshots/phone-browse.png" width="200" alt="Holiday photos with previews">
+  <img src="docs/screenshots/phone-editor.png" width="200" alt="Editing automations.yaml">
   <img src="docs/screenshots/phone-dark.png" width="200" alt="Dark mode">
 </p>
 
@@ -33,12 +33,28 @@
 | **Your way** | Light, dark or system look. English, Arabic (right to left), Spanish, Russian and Chinese. Full screen. Roost icons. |
 
 <p align="center">
-  <img src="docs/screenshots/tablet-zip.png" width="420" alt="Looking inside a ZIP on a tablet">
-  <img src="docs/screenshots/tablet-two-panes.png" width="420" alt="Two panes side by side">
+  <img src="docs/screenshots/tablet-home.png" width="420" alt="The Files start screen on a tablet">
+  <img src="docs/screenshots/tablet-browse.png" width="420" alt="A photo chosen, with its side panel and everything you can do">
 </p>
 <p align="center">
-  <img src="docs/screenshots/tablet-editor.png" width="420" alt="The code editor on a tablet">
-  <img src="docs/screenshots/tablet-settings.png" width="420" alt="Settings">
+  <img src="docs/screenshots/tablet-storage.png" width="420" alt="Storage map: what takes the space, and the biggest files">
+  <img src="docs/screenshots/tablet-two-panes.png" width="420" alt="Two folders side by side, to drag files across">
+</p>
+<p align="center">
+  <img src="docs/screenshots/tablet-editor.png" width="420" alt="The easy code editor, with ready pieces and safe saving">
+  <img src="docs/screenshots/tablet-drawing.png" width="420" alt="A kitchen plan opened in the drawing viewer">
+</p>
+<p align="center">
+  <img src="docs/screenshots/tablet-zip.png" width="420" alt="Looking inside a ZIP before unpacking">
+  <img src="docs/screenshots/tablet-settings.png" width="420" alt="Settings: look, language, folders and safety">
+</p>
+<p align="center">
+  <img src="docs/screenshots/phone-upload.png" width="150" alt="Upload: choose files, take a photo or make a folder">
+  <img src="docs/screenshots/phone-storage.png" width="150" alt="Storage map on a phone">
+  <img src="docs/screenshots/phone-crop.png" width="150" alt="Crop and resize a picture">
+  <img src="docs/screenshots/phone-help.png" width="150" alt="What can I do here? on every page">
+  <img src="docs/screenshots/phone-search.png" width="150" alt="Search finds words inside files too">
+  <img src="docs/screenshots/phone-arabic.png" width="150" alt="Arabic, right to left">
 </p>
 
 ## Safe by design

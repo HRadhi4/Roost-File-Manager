@@ -236,6 +236,7 @@ h2.sub { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
 .problem.warn { background: var(--warn-bg); }
 .problem.warn b { color: var(--deep); }
 .problem.ok { background: var(--ok-bg); color: var(--ok-fg); cursor: default; }
+.problem.ok b { color: var(--ok-fg); }
 .piece { height: 38px; padding: 0 12px; border-radius: 19px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
 
 .viewer-stage { position: relative; flex-shrink: 0; border-radius: 20px; overflow: hidden; background: #2A2723; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; }
@@ -391,3 +392,6 @@ details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 /* In grid view the empty-folder message spans the whole width instead of squeezing into one tile. */
 .grid > .empty { grid-column: 1 / -1; }
 .empty .btn { white-space: nowrap; }
+
+/* The side panel scrolls on its own and stops above the floating bars, so its last buttons are never covered. */
+.tablet .aside { max-height: calc(100% - 150px); overflow-y: auto; }

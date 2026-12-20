@@ -1,5 +1,11 @@
 # Changelog
 
+## Coming next
+
+- Code editor on phones: the line under the file name gets the full width instead of a narrow column, and the ⓘ help sits with the other tools.
+- "All good" in the editor's Problems card is green, not error-coloured.
+- Tablets: the side panel for a chosen file stops above the bars, so its Delete button is never covered.
+
 ## 0.8.2
 
 - Safety: renaming or moving a folder can no longer switch off protection for what's inside it (for example renaming .storage, or a copy landing as ".storage (2)"). Such a change is refused with a plain message; ordinary renames and moves work as before.
