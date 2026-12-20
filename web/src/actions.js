@@ -222,7 +222,20 @@ export async function paste(dest, clip = S.clipboard) {
     }
     const r = await guarded(() => post("transfer", { op: clip.op, sources: clip.paths, dest, conflict }));
     if (clip === S.clipboard && clip.op === "move") S.clipboard = null;
-    track(r.job, { onDone: () => changed() });
+    const op = clip.op;
+    track(r.job, {
+      quiet: true,
+      onDone: (res) => {
+        changed();
+        const placed = res?.placed || [];
+        const where = prettyPath(dest);
+        const msg = op === "move" ? t("Moved {n} to {place}.", { n: placed.length, place: where }) : t("Copied {n} to {place}.", { n: placed.length, place: where });
+        // Undo: copies go to the bin; moved things go back where they were.
+        toast(msg, placed.length ? { ms: 12000, action: { label: t("Undo"), run: () => post("transfer/undo", { op, placed })
+          .then((u) => { toast(op === "move" ? t("Put back where it was.") : t("The copies are in the bin.")); changed(); return u; })
+          .catch(fail) } } : {});
+      },
+    });
     changed();
   } catch (e) { fail(e); }
 }
@@ -363,8 +376,8 @@ export function newMenu(dir, { withUpload = false } = {}) {
   const items = [
     withUpload && canUpload(dir) && [t("Upload files"), t("From this phone or computer"), "upload", () => import("./upload.js").then((m) => m.uploadSheet(dir))],
     canUpload(dir) && [t("New folder"), t("An empty folder here"), "folder-add", () => newFolder(dir)],
-    canUpload(dir) && [t("New file"), t("An empty text or YAML file to write in"), "file", () => newFile(dir)],
-    S.me.user.admin && [t("Connect a server"), t("A NAS or computer, by FTP or SFTP"), "network-drive", () => go("network/new")],
+    canUpload(dir) && [t("New file"), t("An empty file to write in, like notes or settings"), "file", () => newFile(dir)],
+    S.me.user.admin && [t("Connect a server"), t("Another computer or storage box on your network"), "network-drive", () => go("network/new")],
   ].filter(Boolean);
   sheet((close) => [
     sheetTitle(t("New")),

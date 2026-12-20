@@ -10,6 +10,7 @@ import {
   newFolder, prettyPath, fail, details, newMenu, hidePaths, lockWithPassword, sendToServer,
 } from "../actions.js";
 import { uploadSheet, dropTarget } from "../upload.js";
+import { helpBtn, tip } from "../help.js";
 import { archivePanel } from "./archive.js";
 import { remotePane } from "./network.js";
 
@@ -118,6 +119,7 @@ function fileList(entries, opts) {
       : h("button", { class: "ibtn bare", "aria-label": t("More for {name}", { name: e.name }), title: t("More"), onclick: (ev) => { ev.stopPropagation(); moreSheet(e, dir); } }, icon("more", 22, 0));
     if (grid) {
       wrap.append(h("div", { class: `gtile ${isSel ? "sel" : ""}`, ...common },
+        S.selecting || isSel ? null : h("button", { class: "ibtn bare gmore", "aria-label": t("More for {name}", { name: e.name }), title: t("More"), onclick: (ev) => { ev.stopPropagation(); moreSheet(e, dir); } }, icon("more", 20, 0)),
         h("div", { class: `pic k-${e.kind}` }, thumbOr(e, "big")),
         h("div", { class: "txt" }, h("span", { class: "n", title: e.name }, nameText(e.name)), h("span", { class: "m" }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : `${bytes(e.size)} · ${when(e.modified)}`))));
     } else {
@@ -125,7 +127,12 @@ function fileList(entries, opts) {
         thumbOr(e), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("div", { class: "name", title: e.name }, nameText(e.name)), h("div", { class: "meta" }, meta(e))), right));
     }
   }
-  if (!entries.length) wrap.append(h("div", { class: "empty" }, h("div", { class: "big" }, icon("folder", 48, 0.3)), t("This folder is empty.")));
+  if (!entries.length) {
+    wrap.append(h("div", { class: "empty" }, h("div", { class: "big" }, icon("folder", 48, 0.3)), t("This folder is empty."),
+      dir && canUpload(dir) ? h("div", { class: "row-flex", style: { gap: "10px", justifyContent: "center", flexWrap: "wrap", marginTop: "6px" } },
+        btn(t("Upload here"), () => uploadSheet(dir), "primary", "upload"),
+        btn(t("New folder"), () => newFolder(dir), "", "folder-add")) : null));
+  }
   return wrap;
 }
 
@@ -171,15 +178,8 @@ export function browseScreen(path) {
     draw();
   };
 
-  const open = (e) => {
-    if (tablet && !S.selecting) {
-      // On a tablet one tap shows it in the side panel; a second tap (or double tap) opens it.
-      if (st.focus?.path === e.path || e.dir) return openEntry(e);
-      st.focus = e;
-      return draw();
-    }
-    openEntry(e);
-  };
+  // One tap opens, on tablets the same as on phones. Choosing one item shows it in the side panel.
+  const open = (e) => openEntry(e);
 
   async function load() {
     try {
@@ -229,11 +229,12 @@ export function browseScreen(path) {
           // Words next to the icons, so nobody has to guess what a button does.
           btn(t("View"), viewSheet, "", "sort"),
           canUpload(path) || S.me.user.admin ? btn(t("New"), () => newMenu(path), "", "plus") : null,
-          canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null,),
+          canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null, helpBtn("folder", true)),
         h("div", { class: "row-flex", style: { gap: "8px" } }, h("div", { class: "chips grow" }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${counts()} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)));
     }
     return h("div", { class: "pad" },
       h("div", { class: "row-flex", style: { gap: "8px" } }, h("h1", { class: "title grow" }, t("Files")),
+        helpBtn("folder", true),
         ibtn(t("Sort and view"), "sort", viewSheet),
         ibtn(S.selecting ? t("Stop choosing") : t("Select files"), "select-box", () => { S.selecting = !S.selecting; if (!S.selecting) S.selection.clear(); draw(); }, { class: S.selecting ? "on" : "" })),
       searchBox, places,
@@ -296,12 +297,13 @@ export function browseScreen(path) {
   }
 
   function sidePanel() {
-    const e = st.focus;
+    const one = S.selection.size === 1 ? st.entries.find((x) => S.selection.has(x.path)) : null;
+    const e = st.focus || one;
     if (!e) return null;
     if (e.kind === "zip") return archivePanel(e, path, { compact: true, onClose: () => { st.focus = null; draw(); } });
     return h("aside", { class: "aside", "aria-label": e.name },
       h("div", { class: "row-flex", style: { gap: "12px" } }, tile(e.kind, 48, 24), h("div", { class: "grow" }, h("h2", null, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, meta(e))),
-        ibtn(t("Close"), "close", () => { st.focus = null; draw(); }, { class: "bare" })),
+        ibtn(t("Close"), "close", () => { st.focus = null; S.selection.clear(); S.selecting = false; draw(); }, { class: "bare" })),
       e.kind === "image" && !e.protected ? h("img", { src: url("thumb", { path: e.path, s: 768 }), alt: "", style: { width: "100%", borderRadius: "14px", background: "var(--soft)" } }) : null,
       btn(e.editable ? t("Edit") : t("Open"), () => openEntry(e), "dark", e.editable ? "file-code" : "eye"),
       h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex"), canEdit(e.path) ? btn(t("Share"), () => shareLink(e.path), "flex") : null),
@@ -319,10 +321,15 @@ export function browseScreen(path) {
         pane(path, sortEntries(st.entries), grid), remotePane(S.rightPane || S.me.roots[1]?.id || S.me.roots[0]?.id, { handleDrop, fileList, sortEntries }));
     } else {
       const list = fileList(sortEntries(st.entries), { onOpen: open, onSelect: select, selected: S.selection, grid, dir: path, dragGroup: "local" });
+      // Shown once, until "Got it": the actions that are otherwise hidden behind a press.
+      const touch = matchMedia("(pointer: coarse)").matches;
+      const holdTip = st.entries.length ? tip("hold", touch
+        ? t("Press and hold a file to choose several. The ··· button shows everything you can do with one.")
+        : t("Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to choose several.")) : null;
       body = tablet
         ? h("div", { class: "row-flex", style: { gap: "20px", alignItems: "flex-start", flexGrow: 1, minHeight: 0, padding: "0 28px" } },
-            h("div", { class: "grow scroll", style: { alignSelf: "stretch" } }, list), sidePanel())
-        : h("div", { class: "scroll" }, list);
+            h("div", { class: "grow scroll", style: { alignSelf: "stretch" } }, holdTip, list), sidePanel())
+        : h("div", { class: "scroll" }, holdTip, list);
     }
     swap(root,
       header(), body,

@@ -371,13 +371,18 @@ pub async fn transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<Tra
     let app2 = app.clone();
     let conflict = q.conflict.clone();
     let who = user.clone();
+    let dest_v = dest.vpath();
     let job = app.jobs.start(&q.op, &user.id, &title, move |job| {
         for s in &srcs {
             job.add_total(util::tree_size(&s.full).0.max(1));
         }
+        // What landed where, so the person can undo it. Replaced files aren't listed: their old
+        // copies are already in the bin.
+        let mut placed = Vec::new();
         for s in &srcs {
             let name = s.name();
             let target = dest.full.join(&name);
+            let mut replaced = false;
             let target = if std::fs::symlink_metadata(&target).is_ok() {
                 match conflict.as_str() {
                     "skip" => continue,
@@ -390,6 +395,7 @@ pub async fn transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<Tra
                         app2.require_open(&who, &tr)?;
                         let u = User { id: "system".into(), name: "replace".into(), admin: true, token: None, username: None };
                         crate::bin::trash(&app2, &u, &tr)?;
+                        replaced = true;
                         target
                     }
                     _ => util::free_name(&dest.full, &name),
@@ -413,11 +419,64 @@ pub async fn transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<Tra
             } else {
                 copy_with_progress(&app2, job, &s.full, &target, &s.vpath(), admin)?;
             }
+            if !replaced {
+                let to_name = target.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                placed.push(json!({ "from": s.vpath(), "to": format!("{dest_v}/{to_name}") }));
+            }
         }
-        Ok(None)
+        Ok(Some(json!({ "placed": placed })))
     });
     app.log(&user, &q.op, &q.sources.join(", "), &q.dest);
     Ok(Json(json!({ "job": job.id })))
+}
+
+#[derive(Deserialize)]
+pub struct Placed {
+    from: String,
+    to: String,
+}
+#[derive(Deserialize)]
+pub struct UndoTransfer {
+    op: String,
+    placed: Vec<Placed>,
+}
+
+/// Undo a copy (the copies go to the bin) or a move (each item goes back where it was).
+/// Every path is checked exactly as if the person did it by hand.
+pub async fn undo_transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<UndoTransfer>) -> ApiResult<Json<Value>> {
+    if q.placed.len() > 10_000 {
+        return Err(ApiError::bad("Too many items to undo at once."));
+    }
+    let mut undone = 0;
+    for p in &q.placed {
+        let to = app.check(&user, &p.to, Level::Edit)?;
+        if to.rel.is_empty() {
+            continue;
+        }
+        app.require_open(&user, &to)?;
+        if q.op == "copy" {
+            crate::bin::trash(&app, &user, &to)?;
+        } else {
+            let from = app.check(&user, &p.from, Level::Upload)?;
+            if from.rel.is_empty() {
+                continue;
+            }
+            let back = app.check(&user, p.from.rsplit_once('/').map(|x| x.0).unwrap_or(""), Level::Upload)?;
+            if !std::fs::metadata(&back.full).map(|m| m.is_dir()).unwrap_or(false) {
+                return Err(ApiError::bad("The folder it came from is gone, so it can't go back."));
+            }
+            if std::fs::symlink_metadata(&from.full).is_ok() {
+                return Err(ApiError::bad("Something with the same name is back in the old folder, so it can't go back."));
+            }
+            if from.full.starts_with(&to.full) {
+                return Err(ApiError::bad("A folder can't go inside itself."));
+            }
+            std::fs::rename(&to.full, &from.full).map_err(|_| ApiError::bad("It couldn't go back. Move it by hand."))?;
+        }
+        undone += 1;
+    }
+    app.log(&user, "undo", &q.op, &undone.to_string());
+    Ok(Json(json!({ "undone": undone })))
 }
 
 /// Copy a tree, reporting bytes. Links are copied as links. Protected files go along only for admins.
@@ -624,6 +683,11 @@ pub async fn set_prefs(State(app): State<Arc<App>>, user: User, Json(mut p): Jso
     if !["small", "medium", "large"].contains(&p.grid_size.as_str()) {
         p.grid_size = "medium".into();
     }
+    // Tip names are short words like "hold"; keep at most a few.
+    p.tips_seen.retain(|t| !t.is_empty() && t.len() <= 20 && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+    p.tips_seen.sort();
+    p.tips_seen.dedup();
+    p.tips_seen.truncate(20);
     if !["name", "date", "size"].contains(&p.sort.as_str()) {
         p.sort = "name".into();
     }

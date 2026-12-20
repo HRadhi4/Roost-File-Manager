@@ -4,7 +4,8 @@ import { get, post, del } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, toggle, tile, bytes, when, sheet, sheetTitle, toast, ask, swap } from "../ui.js";
 import { S, changed, rootLabel, parentOf } from "../state.js";
-import { tabbar, go, backBtn } from "../main.js";
+import { tabbar, go, backBtn, isTablet } from "../main.js";
+import { helpBtn, networkFolderGuide } from "../help.js";
 import { fail, setRow, prettyPath } from "../actions.js";
 import { track } from "../jobs.js";
 
@@ -23,9 +24,11 @@ export function networkScreen(tail) {
   const root = h("div", { class: "screen" });
   const draw = (d) => {
     swap(root,
-      h("div", { class: "pad" }, h("div", { class: "row-flex", style: { gap: "10px" } }, backBtn(), h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Network")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Servers and shared folders"))),
-        d?.admin ? btn(t("Connect"), () => go("network/new"), "primary", "plus") : null)),
+      h("div", { class: "pad" }, h("div", { class: "row-flex", style: { gap: "10px" } }, backBtn(), h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Network")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Servers and shared folders"))), helpBtn("network"),
+        // On a phone the Connect button sits under the title, full width, so nothing gets squeezed.
+        d?.admin && isTablet() ? btn(t("Connect"), () => go("network/new"), "primary", "plus") : null)),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } },
+        d?.admin && !isTablet() ? btn(t("Connect"), () => go("network/new"), "primary big", "plus") : null,
         !d ? h("div", { class: "empty" }, t("Opening…")) : [
           d.places.length ? h("section", { class: "card", style: { padding: "8px 0" } }, d.places.map((p) => h("div", { class: "frow", onclick: () => go(`network/${p.id}`) }, tile("nas"),
             h("div", { class: "grow" }, h("div", { class: "name" }, p.name || p.host), h("div", { class: "meta" }, `${p.kind.toUpperCase()} · ${p.host}${p.folder ? " · " + p.folder : ""}`)),
@@ -33,8 +36,10 @@ export function networkScreen(tail) {
           d.shared.length ? h("section", { class: "card" }, h("h2", { class: "sub" }, t("Shared folders from Home Assistant")),
             d.shared.map((s) => h("div", { class: "frow", style: { paddingInline: 0 }, onclick: () => go(`files/${s.path}`) }, tile("nas"),
               h("div", { class: "grow" }, h("div", { class: "name" }, s.name), h("div", { class: "meta" }, `${s.kind.toUpperCase()} · ${prettyPath(s.path)}`))))) : null,
-          h("section", { class: "card" }, h("div", { class: "row-flex", style: { alignItems: "flex-start" } }, icon("info", 20),
-            h("div", { style: { fontSize: "14px", lineHeight: "20px" } }, t("For a Windows or NAS shared folder (SMB or NFS), add it in Home Assistant: Settings › System › Storage › Add network storage. It then appears here and inside Media or Share.")))),
+          // A Windows shared folder is added through Home Assistant; the guide walks through it.
+          h("button", { class: "card frow", style: { padding: "14px", textAlign: "start" }, onclick: networkFolderGuide }, tile("nas"),
+            h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("span", { style: { fontSize: "15px", fontWeight: 600 } }, t("Add a Windows shared folder")),
+              h("span", { class: "muted", style: { fontSize: "13px" } }, t("Or a storage box (NAS). Step by step, about two minutes."))), icon("chevron-right", 20, 0)),
           !d.admin ? h("div", { class: "note warn" }, icon("lock", 18), t("Only an admin can connect servers.")) : null,
         ]),
       tabbar("network"));
@@ -57,18 +62,20 @@ function formScreen(id) {
     const testOut = h("div");
     swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex" }, ibtn(t("Back"), "chevron-left", () => go("network"), { tone: 0 }),
-        h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Connect a place")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("An FTP or SFTP server"))))),
+        h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Connect a place")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Another computer or storage box"))))),
       h("div", { class: "scroll", style: { padding: "14px 20px 40px", display: "flex", flexDirection: "column", gap: "12px", maxWidth: "560px", width: "100%", marginInline: "auto" } },
+        h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("How it connects")),
         h("div", { class: "row-flex", style: { gap: "6px" } }, [["sftp", "SFTP"], ["ftps", "FTPS"], ["ftp", "FTP"]].map(([v, l]) => chip(l, st.kind === v, () => { st.kind = v; draw(); }, null, "grow sm"))),
+        st.kind !== "ftp" ? h("div", { class: "muted", style: { fontSize: "13px" } }, st.kind === "sftp" ? t("The safest. Most storage boxes and Linux computers have it. Not sure? Try this first.") : t("Encrypted. Some storage boxes use this.")) : null,
         f(t("Name"), "name", "text", { placeholder: "Studio NAS" }),
         h("div", { class: "row-flex", style: { alignItems: "flex-end" } }, f(t("Address"), "host", "text", { placeholder: "192.168.1.20", flex: true }),
-          h("div", { style: { width: "96px", flexShrink: 0 } }, f(t("Port"), "port", "number", { placeholder: st.kind === "sftp" ? "22" : "21" }))),
+          h("div", { style: { width: "96px", flexShrink: 0 } }, f(t("Port (optional)"), "port", "number", { placeholder: st.kind === "sftp" ? "22" : "21" }))),
         f(t("Folder"), "folder", "text", { placeholder: "/" }),
         f(t("User name"), "user"),
         f(t("Password"), "password", "password", { placeholder: id ? t("Leave empty to keep the saved one") : t("Type the password") }),
         setRow(t("Remember password"), t("Stored encrypted on your Home Assistant"), toggle(st.remember, t("Remember password"), (v) => (st.remember = v))),
         st.kind === "ftp" ? h("div", { class: "note warn" }, icon("warning", 18), t("Plain FTP is not encrypted: passwords and files travel readable. Pick FTPS or SFTP when the server supports it.")) : null,
-        st.kind !== "ftp" ? h("div", { class: "muted", style: { fontSize: "12px" } }, t("The server's key is remembered on first use; if it ever changes, the connection is refused to keep you safe.")) : null,
+        st.kind !== "ftp" ? h("div", { class: "muted", style: { fontSize: "12px" } }, t("The first time, it remembers who the server is. If that ever changes, it won't connect, to keep you safe.")) : null,
         testOut,
         h("div", { class: "row-flex" },
           btn(t("Test"), async () => {

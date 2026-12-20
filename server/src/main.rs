@@ -92,6 +92,7 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/delete", post(fsops::delete))
         .route("/api/conflicts", post(fsops::conflicts))
         .route("/api/transfer", post(fsops::transfer))
+        .route("/api/transfer/undo", post(fsops::undo_transfer))
         .route("/api/download", get(fsops::download))
         .route("/api/raw", get(fsops::raw))
         .route("/api/thumb", get(fsops::thumb))

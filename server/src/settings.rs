@@ -105,6 +105,9 @@ pub struct Prefs {
     /// How big grid tiles are: "small", "medium" or "large".
     #[serde(default = "medium")]
     pub grid_size: String,
+    /// Tips the person has already read ("Got it"), so each shows only once.
+    #[serde(default)]
+    pub tips_seen: Vec<String>,
     pub favourites: Vec<Favourite>,
     pub recent: Vec<Recent>,
 }
@@ -122,6 +125,7 @@ impl Default for Prefs {
             tablet_view: "grid".into(),
             show_hidden: false,
             two_panes: false,
+            tips_seen: Vec::new(),
             sort: "name".into(),
             grid_size: "medium".into(),
             favourites: Vec::new(),

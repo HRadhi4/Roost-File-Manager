@@ -7,6 +7,7 @@ import { go, tabbar, isTablet } from "../main.js";
 import { openEntry, prettyPath, toggleFav } from "../actions.js";
 import { placeIcon, PLACE_NOTE } from "./browse.js";
 import { COLLECTIONS } from "./collection.js";
+import { helpBtn, networkFolderGuide } from "../help.js";
 
 const KIND_LABEL = { pictures: "Pictures", videos: "Videos", sounds: "Sounds", documents: "Documents", archives: "Archives", drawings: "Drawings", code: "Code", other: "Other files" };
 const KIND_COLOR = { pictures: "var(--k-image)", videos: "var(--k-video)", sounds: "var(--k-sound)", documents: "var(--k-lock)", archives: "var(--k-zip)", drawings: "var(--k-drawing)", code: "var(--k-file)", other: "var(--k-folder)" };
@@ -48,7 +49,7 @@ export function homeScreen() {
       if (lastKinds && JSON.stringify(lastKinds) === JSON.stringify(d)) return;
       lastKinds = d;
       fill(d);
-    }).catch(() => lastKinds ? null : () => storage.replaceChildren(head(), h("a", { href: "#storage/" + roots[0].id, style: { fontWeight: 600, textDecoration: "none" } }, t("Storage map"))));
+    }).catch(() => { if (!lastKinds) storage.replaceChildren(head(), h("a", { href: "#storage/" + roots[0].id, style: { fontWeight: 600, textDecoration: "none" } }, t("Storage map"))); });
   }
   const favTile = (f) => h("button", { class: "gtile", style: { border: "1px solid var(--line)", padding: "12px" }, onclick: () => go(`files/${f.path}`), oncontextmenu: (e) => { e.preventDefault(); toggleFav(f.path); } },
     tile(f.path.includes("/") ? kindFor(f.path) : "folder", 40, 20),
@@ -59,7 +60,7 @@ export function homeScreen() {
     h("div", { class: "txt" }, h("span", { class: "n" }, t(r.label)), PLACE_NOTE[r.id] ? h("span", { class: "m" }, t(PLACE_NOTE[r.id])) : null));
   root.append(
     h("div", { class: "pad" },
-      h("div", { class: "row-flex" }, h("h1", { class: "title grow" }, t("Files"))),
+      h("div", { class: "row-flex" }, h("h1", { class: "title grow" }, t("Files")), helpBtn("home")),
       search),
     h("div", { class: "scroll", style: { padding: tablet ? "4px 28px 120px" : "4px 20px 110px", display: "flex", flexDirection: "column", gap: "22px" } },
       h("section", { class: "places" }, roots.map(placeTile)),

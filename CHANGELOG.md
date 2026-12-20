@@ -2,6 +2,14 @@
 
 ## Coming next
 
+- Code editor: selected text now shows a clear highlight, also on the line you are on, in light and dark.
+- New: "What can I do here?" (the ⓘ button) on every page explains it in a few plain lines.
+- New: a one-time tip shows how to choose several files and where all the actions are. Grid tiles now have their own ··· button too.
+- New: Undo after moving or copying. Moved things go back where they were; copies go to the bin.
+- An empty folder now offers Upload here and New folder.
+- Plainer words in Settings and Network (no more FTP or port talk up front; the technical bits are under Details for experts).
+- Tablets: one tap opens a file or folder, like on a phone. Choosing one shows it in the side panel.
+- New: a step-by-step guide to add a Windows shared folder or a storage box (NAS), with a button that opens Home Assistant's storage settings.
 - Choices in View (sort, size, list or grid) change the folder once, without the screen flickering or redrawing several times.
 - Storage map: Back goes up one folder at a time, then back to where you opened it from.
 - Recent, Network, Bin and Settings have a Back button.

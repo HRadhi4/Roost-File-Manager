@@ -5,6 +5,7 @@ import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, swap } from "../ui.js";
 import { S, rootLabel, parentOf } from "../state.js";
 import { tabbar, go, goBack, isTablet } from "../main.js";
+import { helpBtn, networkFolderGuide } from "../help.js";
 import { fail, prettyPath, deletePaths, moreSheet } from "../actions.js";
 import { track } from "../jobs.js";
 import { placeIcon } from "./browse.js";
@@ -102,7 +103,7 @@ export function storageScreen(tail) {
       h("div", { class: "pad" },
         h("div", { class: "row-flex", style: { gap: "10px" } },
           ibtn(t("Back"), "arrow-left", () => (path.includes("/") ? go(`storage/${parentOf(path)}`, { replace: true }) : goBack()), { class: "bare" }),
-          h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } }, h("h1", { class: "title small" }, t("Storage map")), crumbs())),
+          h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } }, h("h1", { class: "title small" }, t("Storage map")), crumbs()), helpBtn("storage")),
         h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), r.id === placeId, () => go(`storage/${r.id}`, { replace: true }), placeIcon(r.id))))),
       h("div", { class: "scroll", style: { padding: tablet ? "0 28px 120px" : "0 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } }, body),
       tabbar("files"));

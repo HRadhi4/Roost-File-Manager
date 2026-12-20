@@ -9,7 +9,7 @@ const LEVELS = [["none", "Off"], ["view", "Look only"], ["edit", "Look and chang
 
 /** The card keeps its own draft; nothing changes on the server until Save. */
 export function ftpCard() {
-  const box = h("section", { class: "card", style: { gap: "12px" } }, h("h2", { class: "sub" }, t("Let other devices in (FTP)")), h("div", { class: "muted" }, t("Opening…")));
+  const box = h("section", { class: "card", style: { gap: "12px" } }, h("h2", { class: "sub" }, t("Let other devices in")), h("div", { class: "muted" }, t("Opening…")));
   let info = null;
   let draft = null;
   let password = null;
@@ -22,7 +22,7 @@ export function ftpCard() {
       if (password) body.password = password;
       info = await post("ftp", body);
       password = null;
-      toast(info.running ? t("FTP is on.") : draft.enabled ? t("Saved, but FTP couldn't start.") : t("FTP is off."), { bad: draft.enabled && !info.running });
+      toast(info.running ? t("Other devices can come in now.") : draft.enabled ? t("Saved, but other devices can't come in yet. Check the ports in the App's Network settings.") : t("Other devices can't come in."), { bad: draft.enabled && !info.running });
       draw();
     } catch (e) { fail(e); }
   }
@@ -32,12 +32,12 @@ export function ftpCard() {
       const a = h("input", { type: "password", autocomplete: "new-password", "aria-label": t("Password") });
       const b = h("input", { type: "password", autocomplete: "new-password", "aria-label": t("Type it again") });
       return [
-        sheetTitle(t("FTP password"), t("Your phone or computer asks for it once.")),
+        sheetTitle(t("Password for other devices"), t("Your phone or computer asks for it once.")),
         h("label", { class: "field" }, t("Password"), a),
         h("label", { class: "field" }, t("Type it again"), b),
         h("div", { class: "muted", style: { fontSize: "13px" } }, t("Use at least 10 letters or numbers. It is kept only as a scrambled code.")),
         btn(t("Use this password"), () => {
-          if (a.value.length < 10) return toast(t("Use at least 10 letters or numbers for the FTP password."), { bad: true });
+          if (a.value.length < 10) return toast(t("Use at least 10 letters or numbers for this password."), { bad: true });
           if (a.value !== b.value) return toast(t("The two passwords are not the same."), { bad: true });
           password = a.value;
           close();
@@ -69,9 +69,9 @@ export function ftpCard() {
     addr.oninput = () => (draft.address = addr.value.trim());
     box.replaceChildren(
       h("div", { class: "row-flex", style: { gap: "12px" } }, tile("nas", 40, 20),
-        h("div", { class: "grow" }, h("h2", { class: "sub" }, t("Let other devices in (FTP)")),
+        h("div", { class: "grow" }, h("h2", { class: "sub" }, t("Let other devices in")),
           h("div", { class: "muted", style: { fontSize: "13px" } }, t("Open your folders from a phone or computer app, like Files, Finder or FileZilla."))),
-        toggle(draft.enabled, t("Let other devices in (FTP)"), (v) => { draft.enabled = v; draw(); })),
+        toggle(draft.enabled, t("Let other devices in"), (v) => { draft.enabled = v; draw(); })),
       draft.enabled || info.enabled ? [
         status,
         address ? h("div", { class: "ftp-addr" }, h("div", { class: "grow" }, h("div", { class: "muted", style: { fontSize: "12px" } }, t("Type this on your device")), h("b", null, address)), btn(t("Copy"), copy, "sm", "copy")) : null,
@@ -83,12 +83,13 @@ export function ftpCard() {
         h("div", { style: { fontSize: "15px", fontWeight: 600 } }, t("Folders it can open")),
         h("div", { class: "muted", style: { fontSize: "13px" } }, t("Protected files are never shown. Deleted files go to the recycle bin.")),
         places,
-        h("div", { class: "setrow" }, h("div", { class: "grow" }, h("div", { class: "t" }, t("Only encrypted connections")), h("div", { class: "muted", style: { fontSize: "13px" } }, t("Your device must use FTPS. Safer, but a few simple apps can't."))),
+        h("div", { class: "setrow" }, h("div", { class: "grow" }, h("div", { class: "t" }, t("Only encrypted connections")), h("div", { class: "muted", style: { fontSize: "13px" } }, t("Safer. A few simple apps can't connect this way."))),
           toggle(draft.encrypted_only, t("Only encrypted connections"), (v) => { draft.encrypted_only = v; draw(); })),
-        h("details", { class: "more" }, h("summary", null, t("More")),
+        h("details", { class: "more" }, h("summary", null, t("Details for experts")),
           h("label", { class: "field" }, t("Address of this Home Assistant"), addr),
           h("div", { class: "muted", style: { fontSize: "12px", lineHeight: "17px" } }, t("Found by itself. Type it only if devices can't connect.")),
           info.fingerprint ? h("div", { class: "muted", style: { fontSize: "12px", lineHeight: "17px", overflowWrap: "anywhere" } }, t("Certificate fingerprint (SHA-256): {fp}", { fp: info.fingerprint })) : null,
+          h("div", { class: "muted", style: { fontSize: "12px", lineHeight: "17px" } }, t("It works by FTP, and by FTPS when encrypted.")),
           h("div", { class: "muted", style: { fontSize: "12px", lineHeight: "17px" } }, t("Ports: {port} and {a}–{b}. Keep them the same in the App's Network settings.", { port: info.port, a: info.passive[0], b: info.passive[1] }))),
       ] : null,
       btn(t("Save"), saveIt, "primary"));

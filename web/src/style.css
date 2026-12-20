@@ -17,7 +17,7 @@
 :root {
   --bg: #F6F3EC; --card: #FFFFFF; --ink: #1E1C18; --muted: #5F594E; --line: #E7E1D4; --soft: #EFEAE0;
   --accent: #F2B84B; --deep: #8A5A0B; --bar: #C27A12; --track: #E7E1D4; --glass: rgba(255,255,255,0.82);
-  --on-bg: #1E1C18; --on-fg: #FFFFFF; --tab-on: #FBEBCB; --hi: #FDF3DF; --dim: rgba(30,28,24,0.38);
+  --on-bg: #1E1C18; --on-fg: #FFFFFF; --tab-on: #FBEBCB; --hi: #FDF3DF; --sel: rgba(232,160,40,0.42); --sel-match: rgba(232,160,40,0.18); --dim: rgba(30,28,24,0.38);
   --ok-bg: #E3F1EE; --ok-fg: #165C53; --bad-bg: #FBEAE6; --bad-fg: #9C3522; --bad-line: #EFC9C0; --warn-bg: #FDF3DF;
   --k-folder: #C27A12; --k-folder-bg: #FBEBCB; --k-file: #3E5C8A; --k-file-bg: #E1E8F3; --k-image: #2F6DB5; --k-image-bg: #DCE8F7;
   --k-video: #8A4FB0; --k-video-bg: #EEE2F6; --k-zip: #1F7A6E; --k-zip-bg: #D8EEEA; --k-lock: #B4432E; --k-lock-bg: #F6DFD9;
@@ -30,7 +30,7 @@
 :root[data-theme="dark"] {
   --bg: #151412; --card: #211F1C; --ink: #F3EEE4; --muted: #B5AC9C; --line: #36322B; --soft: #2A2723;
   --deep: #F2B84B; --bar: #E0A43A; --track: #36322B; --glass: rgba(33,31,28,0.85); --on-bg: #F3EEE4; --on-fg: #1E1C18;
-  --tab-on: #3A2E17; --hi: #2E2618; --dim: rgba(0,0,0,0.55);
+  --tab-on: #3A2E17; --hi: #2E2618; --sel: rgba(242,184,75,0.38); --sel-match: rgba(242,184,75,0.16); --dim: rgba(0,0,0,0.55);
   --ok-bg: #173430; --ok-fg: #8FD8C9; --bad-bg: #3A211C; --bad-fg: #F2A391; --bad-line: #5A3128; --warn-bg: #2E2618;
   --k-folder: #F2B84B; --k-folder-bg: #3A2E17; --k-file: #9DB6DE; --k-file-bg: #1F2A3A; --k-image: #8DBBEF; --k-image-bg: #1C2C40;
   --k-video: #CDA4E8; --k-video-bg: #2F2238; --k-zip: #6CCBBB; --k-zip-bg: #173430; --k-lock: #EE9580; --k-lock-bg: #3A211C;
@@ -373,3 +373,17 @@ details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 /* The search box shows its ring on the whole rounded box, not a square on the text inside. */
 .search input:focus-visible { box-shadow: none; }
 .search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+
+/* The ··· button on a grid tile: always there, in the top corner, on a soft round back. */
+.gtile { position: relative; }
+.gtile .gmore { position: absolute; top: 14px; inset-inline-end: 14px; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--card) 85%, transparent); z-index: 1; }
+
+/* A tip that shows once. */
+.tipcard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 4px 16px 12px; border-radius: 16px; background: var(--hi); color: var(--ink); font-size: 14px; line-height: 20px; }
+.tipcard .btn { flex: none; }
+
+/* Numbered steps in a guide. */
+.steps { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 22px; }
+.steps li::marker { font-weight: 700; color: var(--k-folder); }
+
+.tablet .tipcard { margin: 0 0 12px; }

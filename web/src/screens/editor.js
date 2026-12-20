@@ -4,6 +4,7 @@ import { t } from "../i18n.js";
 import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago } from "../ui.js";
 import { nameOf, parentOf } from "../state.js";
 import { go, isTablet } from "../main.js";
+import { helpBtn } from "../help.js";
 import { guarded, fail, prettyPath } from "../actions.js";
 
 import { EditorState, Compartment } from "@codemirror/state";
@@ -42,10 +43,14 @@ const theme = EditorView.theme({
   ".cm-content": { caretColor: "#C27A12", padding: "16px 0" },
   ".cm-cursor": { borderLeftColor: "#C27A12", borderLeftWidth: "2px" },
   ".cm-gutters": { backgroundColor: "var(--card)", color: "#776F62", border: "none" },
-  ".cm-activeLine": { backgroundColor: "var(--hi)" },
+  ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--hi) 60%, transparent)" },
+  // While something is selected, the line highlight steps aside so the whole selection shows.
+  "&.cm-has-sel .cm-activeLine": { backgroundColor: "transparent" },
+  ".cm-selectionMatch": { backgroundColor: "var(--sel-match)", borderRadius: "3px" },
   ".cm-activeLineGutter": { backgroundColor: "var(--hi)" },
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 14px 0 10px", minWidth: "40px" },
-  ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "rgba(242,184,75,0.35) !important" },
+  ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, .cm-content ::selection": { backgroundColor: "var(--sel) !important" },
+  ".cm-selectionLayer .cm-selectionBackground": { borderRadius: "3px" },
   ".cm-tooltip": { border: "1px solid var(--line)", borderRadius: "14px", background: "var(--card)", boxShadow: "0 12px 30px rgba(30,28,24,0.14)", overflow: "hidden" },
   ".cm-tooltip-autocomplete > ul > li": { padding: "8px 12px", fontFamily: "var(--font)", fontSize: "14px" },
   ".cm-tooltip-autocomplete > ul > li[aria-selected]": { background: "var(--tab-on)", color: "var(--ink)" },
@@ -303,7 +308,7 @@ export function editorScreen(path) {
         lineNumbers(), foldGutter(), highlightActiveLine(), highlightActiveLineGutter(), drawSelection(), history(), indentOnInput(), bracketMatching(), closeBrackets(),
         // Like VS Code: several cursors (Alt+click, Ctrl+D), box selection (Alt+drag), guides for each level of indentation,
         // spaces left at line ends shown in red, problems on their own line, and a small bar over chosen text.
-        EditorState.allowMultipleSelections.of(true), rectangularSelection(), crosshairCursor(), highlightTrailingWhitespace(),
+        EditorState.allowMultipleSelections.of(true), EditorView.editorAttributes.compute(["selection"], (s) => ({ class: s.selection.ranges.some((r) => !r.empty) ? "cm-has-sel" : "" })), rectangularSelection(), crosshairCursor(), highlightTrailingWhitespace(),
         indentationMarkers({ thickness: 1, colors: { light: "#E2DACB", dark: "#3A352E", activeLight: "#C9A35A", activeDark: "#8A6A2C" } }),
         lensField, selectionBarField, deviceHover(getKnown),
         highlightSelectionMatches(), indentUnit.of("  "), EditorState.tabSize.of(2), syntaxHighlighting(roostHighlight), theme, ...langExt,
@@ -325,7 +330,7 @@ export function editorScreen(path) {
     codeWrap.append(status);
     const title = h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } },
       h("div", { class: "row-flex wrap", style: { gap: "8px" } }, h("h1", { class: "title small", style: { fontSize: "22px", overflowWrap: "anywhere" } }, name), badge,
-        st.readOnly ? h("span", { class: "badge" }, t("Look only")) : null),
+        st.readOnly ? h("span", { class: "badge" }, t("Look only")) : null, helpBtn("editor")),
       h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(path)) + " · " + t("a copy is kept before every save")));
     const yamlish = ["yaml", "yml", "json"].includes(ext);
     const head = tablet
