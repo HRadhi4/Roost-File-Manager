@@ -1,5 +1,5 @@
 //! Uploads in pieces, so a dropped Wi-Fi connection only means carrying on where it stopped.
-use crate::app::{check_name, App, User};
+use crate::app::{App, User};
 use crate::error::{ApiError, ApiResult};
 use crate::settings::Level;
 use crate::util;
@@ -57,7 +57,7 @@ pub struct Start {
 }
 
 pub async fn start(State(app): State<Arc<App>>, user: User, Json(q): Json<Start>) -> ApiResult<Json<Value>> {
-    check_name(&q.name)?;
+    crate::app::check_new_name(&q.name)?;
     let d = app.check(&user, &q.dir, Level::Upload)?;
     if !std::fs::metadata(&d.full).map(|m| m.is_dir()).unwrap_or(false) {
         return Err(ApiError::bad("Choose a folder to upload into."));

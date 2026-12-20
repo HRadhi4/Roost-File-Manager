@@ -640,5 +640,6 @@ export const AR = {
 "Not found on the server.": "غير موجود على الخادم.",
 "The server did not answer.": "لم يرد الخادم.",
 "This kind of archive can't be opened.": "لا يمكن فتح هذا النوع من الملفات المضغوطة.",
-"Unknown kind of place.": "نوع مكان غير معروف."
+"Unknown kind of place.": "نوع مكان غير معروف.",
+"Something in that request wasn't right. Please try again.": "حدث خطأ في هذا الطلب. حاول مرة أخرى."
 };

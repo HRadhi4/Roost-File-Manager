@@ -190,6 +190,8 @@ impl Conn {
                 let sock = std::net::ToSocketAddrs::to_socket_addrs(&addr)?.next().ok_or_else(|| anyhow!("Can't find {}", place.host))?;
                 if place.kind == "ftp" {
                     let mut s = suppaftp::FtpStream::connect_timeout(sock, Duration::from_secs(10)).map_err(|e| anyhow!("Can't reach the server: {e}"))?;
+                    // Data always goes to the server's own address, never to one the server names.
+                    s.set_passive_nat_workaround(true);
                     s.login(place.user.as_str(), password).map_err(|_| anyhow!(ApiError::forbidden("The server refused the user name or password.")))?;
                     s.transfer_type(suppaftp::types::FileType::Binary)?;
                     Ok((Conn::Ftp(s), String::new()))
@@ -203,6 +205,7 @@ impl Conn {
                             anyhow!("The secure connection failed: {e}")
                         }
                     })?;
+                    s.set_passive_nat_workaround(true);
                     s.login(place.user.as_str(), password).map_err(|_| anyhow!(ApiError::forbidden("The server refused the user name or password.")))?;
                     s.transfer_type(suppaftp::types::FileType::Binary)?;
                     let fp = seen.lock().unwrap().clone();
@@ -412,7 +415,7 @@ impl Conn {
     /// Copy a remote file or folder to a local folder.
     fn get_tree(&mut self, rpath: &str, local: &Path, job: &Job) -> Result<()> {
         let name = rpath.rsplit('/').next().unwrap_or("download");
-        crate::app::check_name(name).map_err(|e| anyhow!(e))?;
+        crate::app::check_new_name(name).map_err(|e| anyhow!(e))?;
         // Is it a folder? Listing a file's parent tells us.
         let parent = rpath.rsplit_once('/').map(|(p, _)| if p.is_empty() { "/" } else { p }).unwrap_or("/");
         let me = self.list(parent)?.into_iter().find(|e| e.name == name).ok_or_else(|| anyhow!("Not found on the server."))?;
@@ -732,12 +735,12 @@ pub async fn remote_act(State(app): State<Arc<App>>, user: User, AxPath(id): AxP
         let full = remote_path(&p, &q.path)?;
         match q.action.as_str() {
             "mkdir" => {
-                crate::app::check_name(&q.name).map_err(|e| anyhow!(e))?;
+                crate::app::check_new_name(&q.name).map_err(|e| anyhow!(e))?;
                 c.mkdir(&format!("{}/{}", full.trim_end_matches('/'), q.name))
             }
             "delete" => c.remove(&full, q.dir),
             "rename" => {
-                crate::app::check_name(&q.name).map_err(|e| anyhow!(e))?;
+                crate::app::check_new_name(&q.name).map_err(|e| anyhow!(e))?;
                 let parent = full.rsplit_once('/').map(|(a, _)| a).unwrap_or("");
                 c.rename(&full, &format!("{parent}/{}", q.name))
             }

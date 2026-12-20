@@ -638,5 +638,6 @@ export const ES = {
 "Not found on the server.": "No se encontró en el servidor.",
 "The server did not answer.": "El servidor no respondió.",
 "This kind of archive can't be opened.": "Este tipo de archivo comprimido no se puede abrir.",
-"Unknown kind of place.": "Tipo de lugar desconocido."
+"Unknown kind of place.": "Tipo de lugar desconocido.",
+"Something in that request wasn't right. Please try again.": "Algo en esa petición no estaba bien. Inténtalo de nuevo."
 };

@@ -1,5 +1,5 @@
 //! Everyday file work: look around, make, rename, delete, copy, move, download.
-use crate::app::{check_name, App, Resolved, User};
+use crate::app::{check_name, check_new_name, App, Resolved, User};
 use crate::error::{ApiError, ApiResult};
 use crate::jobs::Job;
 use crate::settings::{Level, Prefs, Recent};
@@ -147,7 +147,7 @@ pub struct NameQ {
 }
 
 pub async fn mkdir(State(app): State<Arc<App>>, user: User, Json(q): Json<NameQ>) -> ApiResult<Json<Value>> {
-    check_name(&q.name)?;
+    check_new_name(&q.name)?;
     let r = app.check(&user, &format!("{}/{}", q.path, q.name), Level::Upload)?;
     std::fs::create_dir(&r.full)?;
     app.log(&user, "new folder", &r.vpath(), "");
@@ -155,7 +155,7 @@ pub async fn mkdir(State(app): State<Arc<App>>, user: User, Json(q): Json<NameQ>
 }
 
 pub async fn newfile(State(app): State<Arc<App>>, user: User, Json(q): Json<NameQ>) -> ApiResult<Json<Value>> {
-    check_name(&q.name)?;
+    check_new_name(&q.name)?;
     let r = app.check(&user, &format!("{}/{}", q.path, q.name), Level::Upload)?;
     std::fs::OpenOptions::new().write(true).create_new(true).open(&r.full)?;
     app.log(&user, "new file", &r.vpath(), "");
@@ -163,7 +163,7 @@ pub async fn newfile(State(app): State<Arc<App>>, user: User, Json(q): Json<Name
 }
 
 pub async fn rename(State(app): State<Arc<App>>, user: User, Json(q): Json<NameQ>) -> ApiResult<Json<Value>> {
-    check_name(&q.name)?;
+    check_new_name(&q.name)?;
     let r = app.check(&user, &q.path, Level::Edit)?;
     if r.rel.is_empty() {
         return Err(ApiError::bad("A main place can't be renamed."));
@@ -214,8 +214,16 @@ pub async fn rename_many(State(app): State<Arc<App>>, user: User, Json(q): Json<
     }
     let width = (q.start as usize + q.paths.len()).to_string().len().max(2);
     let mut plan = Vec::new();
+    let mut listed = std::collections::HashSet::new();
     for (i, p) in q.paths.iter().enumerate() {
         let r = app.check(&user, p, Level::Edit)?;
+        if r.rel.is_empty() {
+            return Err(ApiError::bad("A main place can't be renamed."));
+        }
+        // The same file twice would be renamed twice.
+        if !listed.insert(r.full.clone()) {
+            continue;
+        }
         app.require_open(&user, &r)?;
         let old = r.name();
         let (stem, ext) = split_ext(&old);
@@ -245,7 +253,7 @@ pub async fn rename_many(State(app): State<Arc<App>>, user: User, Json(q): Json<
             },
             _ => old.clone(),
         };
-        check_name(&new)?;
+        check_new_name(&new)?;
         plan.push((r, old, new));
     }
     // Two files may not end up with the same name.
@@ -264,13 +272,29 @@ pub async fn rename_many(State(app): State<Arc<App>>, user: User, Json(q): Json<
     }
     // Rename through temporary names so swaps never collide.
     let mut undo = Vec::new();
+    // If anything fails on the way, everything goes back to its old name.
     let tmp: Vec<PathBuf> = plan.iter().map(|(r, _, _)| r.full.with_file_name(format!(".rfm-rename-{}", util::random_id(6)))).collect();
+    let mut moved = 0;
     for ((r, _, _), t) in plan.iter().zip(&tmp) {
-        std::fs::rename(&r.full, t)?;
+        if let Err(e) = std::fs::rename(&r.full, t) {
+            for ((r2, _, _), t2) in plan.iter().zip(&tmp).take(moved) {
+                let _ = std::fs::rename(t2, &r2.full);
+            }
+            return Err(e.into());
+        }
+        moved += 1;
     }
+    let mut done = 0;
     for ((r, old, new), t) in plan.iter().zip(&tmp) {
         let dst = r.full.with_file_name(new);
-        std::fs::rename(t, &dst)?;
+        if let Err(e) = std::fs::rename(t, &dst) {
+            for (i, ((r2, _, new2), t2)) in plan.iter().zip(&tmp).enumerate() {
+                let from = if i < done { r2.full.with_file_name(new2) } else { t2.clone() };
+                let _ = std::fs::rename(from, &r2.full);
+            }
+            return Err(e.into());
+        }
+        done += 1;
         undo.push(json!({"path": format!("{}/{}", r.parent_vpath().unwrap_or_default(), new), "name": old}));
     }
     app.log(&user, "rename many", &q.paths[0], &format!("{} files", plan.len()));
@@ -346,6 +370,7 @@ pub async fn transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<Tra
     let admin = user.admin && user.id != "automation";
     let app2 = app.clone();
     let conflict = q.conflict.clone();
+    let who = user.clone();
     let job = app.jobs.start(&q.op, &user.id, &title, move |job| {
         for s in &srcs {
             job.add_total(util::tree_size(&s.full).0.max(1));
@@ -361,6 +386,8 @@ pub async fn transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<Tra
                             continue;
                         }
                         let tr = app2.resolve(&format!("{}/{}", dest.vpath(), name))?;
+                        // A protected file is only replaced by someone who opened it just now.
+                        app2.require_open(&who, &tr)?;
                         let u = User { id: "system".into(), name: "replace".into(), admin: true, token: None, username: None };
                         crate::bin::trash(&app2, &u, &tr)?;
                         target
@@ -375,7 +402,9 @@ pub async fn transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<Tra
                 match std::fs::rename(&s.full, &target) {
                     Ok(()) => job.add_done(util::tree_size(&target).0.max(1)),
                     Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
-                        copy_with_progress(&app2, job, &s.full, &target, &s.vpath(), admin)?;
+                        // A move takes everything along (protected files stay protected where they
+                        // land), because the original is removed afterwards.
+                        copy_with_progress(&app2, job, &s.full, &target, &s.vpath(), true)?;
                         let m = std::fs::symlink_metadata(&s.full)?;
                         if m.is_dir() { std::fs::remove_dir_all(&s.full)? } else { std::fs::remove_file(&s.full)? }
                     }
@@ -396,7 +425,12 @@ pub fn copy_with_progress(app: &App, job: &Job, src: &Path, dst: &Path, vsrc: &s
     use std::io::{Read, Write};
     let m = std::fs::symlink_metadata(src)?;
     if m.file_type().is_symlink() {
-        std::os::unix::fs::symlink(std::fs::read_link(src)?, dst)?;
+        // Only links that stay beside or below themselves are copied; one that climbs up ("..")
+        // or starts at "/" could lead somewhere else once it lands in another folder.
+        let to = std::fs::read_link(src)?;
+        if to.is_relative() && to.components().all(|c| matches!(c, std::path::Component::Normal(_) | std::path::Component::CurDir)) {
+            std::os::unix::fs::symlink(to, dst)?;
+        }
         return Ok(());
     }
     if m.is_dir() {
@@ -578,6 +612,18 @@ pub async fn set_prefs(State(app): State<Arc<App>>, user: User, Json(mut p): Jso
     }
     p.favourites.truncate(50);
     p.recent.truncate(50);
+    // Paths and names are short in real use; keep the saved file small.
+    p.favourites.retain(|f| f.path.len() <= 2000 && f.label.len() <= 200);
+    p.recent.retain(|r| r.path.len() <= 2000 && r.what.len() <= 40);
+    if !["list", "grid"].contains(&p.view.as_str()) {
+        p.view = "list".into();
+    }
+    if !["list", "grid"].contains(&p.tablet_view.as_str()) {
+        p.tablet_view = "grid".into();
+    }
+    if !["name", "date", "size"].contains(&p.sort.as_str()) {
+        p.sort = "name".into();
+    }
     let saved = p.clone();
     app.prefs.update(|all| {
         all.insert(user.id.clone(), p);

@@ -80,13 +80,17 @@ pub async fn save(State(app): State<Arc<App>>, user: User, Json(q): Json<SaveQ>)
             let _ = std::fs::remove_file(all.remove(0));
         }
     }
+    // A link is saved through to the file it points to (always inside the same place), so the
+    // link stays a link.
+    let real = if exists { std::fs::canonicalize(&r.full).unwrap_or_else(|_| r.full.clone()) } else { r.full.clone() };
+    crate::app::check_inside(&r.root.path, &real)?;
     // Write next to it, then swap in one step, keeping the file's permissions.
-    let tmp = r.full.with_file_name(format!(".rfm-save-{}", util::random_id(6)));
+    let tmp = real.with_file_name(format!(".rfm-save-{}", util::random_id(6)));
     std::fs::write(&tmp, q.content.as_bytes())?;
-    if let Ok(m) = std::fs::metadata(&r.full) {
+    if let Ok(m) = std::fs::metadata(&real) {
         let _ = std::fs::set_permissions(&tmp, m.permissions());
     }
-    if let Err(e) = std::fs::rename(&tmp, &r.full) {
+    if let Err(e) = std::fs::rename(&tmp, &real) {
         let _ = std::fs::remove_file(&tmp);
         return Err(e.into());
     }

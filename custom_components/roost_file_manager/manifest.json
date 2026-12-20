@@ -1,7 +1,9 @@
 {
   "domain": "roost_file_manager",
   "name": "Roost File Manager",
-  "codeowners": ["@HRadhi4"],
+  "codeowners": [
+    "@HRadhi4"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/HRadhi4/Roost-File-Manager",
   "integration_type": "service",
@@ -9,5 +11,5 @@
   "issue_tracker": "https://github.com/HRadhi4/Roost-File-Manager/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

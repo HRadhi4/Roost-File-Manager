@@ -638,5 +638,6 @@ export const ZH = {
 "Not found on the server.": "服务器上找不到。",
 "The server did not answer.": "服务器没有响应。",
 "This kind of archive can't be opened.": "无法打开这种压缩包。",
-"Unknown kind of place.": "未知的位置类型。"
+"Unknown kind of place.": "未知的位置类型。",
+"Something in that request wasn't right. Please try again.": "这个请求有问题，请重试。"
 };

@@ -85,6 +85,22 @@ impl Resolved {
 }
 
 /// One name inside a folder: no slashes, no "..", nothing hidden in it.
+/// Characters that turn text around invisibly (with U+202E, "photo" + U+202E + "gpj.exe"
+/// shows as "photoexe.jpg").
+fn hides_direction(c: char) -> bool {
+    matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+/// A name for something new: as check_name, and no invisible direction-changing characters,
+/// which can make a program look like a picture. Existing files keep working whatever their name.
+pub fn check_new_name(name: &str) -> ApiResult<()> {
+    check_name(name)?;
+    if name.chars().any(hides_direction) {
+        return Err(ApiError::bad("That name can't be used. Avoid slashes and leave it shorter than 255 letters."));
+    }
+    Ok(())
+}
+
 pub fn check_name(name: &str) -> ApiResult<()> {
     let bad = name.is_empty()
         || name == "."
@@ -298,6 +314,8 @@ mod tests {
         }
         assert!(check_name("Kitchen plan.dwg").is_ok());
         assert!(check_name("صور المطبخ").is_ok());
+        assert!(check_new_name("صور المطبخ.jpg").is_ok());
+        assert!(check_new_name("invoice\u{202E}gpj.exe").is_err());
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.4.0
 
 - **DWG drawings in full**, with blocks, dimensions, text, layers and measuring (using GNU LibreDWG's converter, run with tight limits).
 - DXF drawings now show blocks (doors, furniture, symbols), dimensions, ellipses, splines and curved lines, and skip hidden parts of dynamic blocks.
@@ -9,6 +9,7 @@
 - **Security:** people who aren't admins no longer see protected files anywhere (lists, search, storage map, copies, recycle bin); links and hard links inside RAR archives are never unpacked; pictures are opened within a memory limit, two at a time, and very large resizes are refused; at most 50 unfinished uploads per person; tidying a folder from an automation is admin-only.
 - Updated ZIP library (fixes six published problems in the old one) and removed an unmaintained date library; GitHub now checks the libraries for known problems on every change.
 - Signing in on the Docker version no longer sometimes lands back on "Please sign in".
+- **More fixes from two further checks:** moving a folder to another drive no longer loses protected files inside it for people who aren't admins; "Rename many" can't rename a main place and puts every name back if something fails; copying with "replace" can't overwrite a protected file without opening it; only links that stay inside their own folder are copied; saving a file that is a link updates the real file; new names can't hide program files behind invisible direction characters; FTP data only goes to the server's own address; preferences are kept small; broken requests get a plain message.
 - Arrows point the right way in Arabic; counts of 1 read properly ("1 file") in every language; a wrong archive password and other task problems are worded plainly and translated.
 
 ## 0.3.0

@@ -101,6 +101,19 @@ pub async fn csrf_guard(req: axum::extract::Request, next: Next) -> Response {
     next.run(req).await
 }
 
+/// Requests the server couldn't read (broken JSON and the like) get a plain message in the
+/// usual shape, not the web library's technical text.
+pub async fn plain_errors(req: axum::extract::Request, next: Next) -> Response {
+    let api = req.uri().path().starts_with("/api/");
+    let res = next.run(req).await;
+    let text = res.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).map(|v| v.starts_with("text/plain")).unwrap_or(false);
+    if api && text && matches!(res.status(), StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY | StatusCode::UNSUPPORTED_MEDIA_TYPE | StatusCode::PAYLOAD_TOO_LARGE | StatusCode::METHOD_NOT_ALLOWED) {
+        let msg = if res.status() == StatusCode::PAYLOAD_TOO_LARGE { "Too much text." } else { "Something in that request wasn't right. Please try again." };
+        return ApiError::new(res.status(), msg).into_response();
+    }
+    res
+}
+
 /// Security headers on every answer.
 pub async fn headers(req: axum::extract::Request, next: Next) -> Response {
     let mut res = next.run(req).await;

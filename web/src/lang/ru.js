@@ -638,5 +638,6 @@ export const RU = {
 "Not found on the server.": "Не найдено на сервере.",
 "The server did not answer.": "Сервер не ответил.",
 "This kind of archive can't be opened.": "Такой архив открыть нельзя.",
-"Unknown kind of place.": "Неизвестный тип места."
+"Unknown kind of place.": "Неизвестный тип места.",
+"Something in that request wasn't right. Please try again.": "В запросе что-то не так. Попробуйте ещё раз."
 };

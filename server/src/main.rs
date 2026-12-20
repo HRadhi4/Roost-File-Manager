@@ -180,6 +180,7 @@ async fn main() {
         router = router.merge(auth_routes).merge(public_shares(app.clone()));
     }
     let router = router
+        .layer(axum::middleware::from_fn(auth::plain_errors))
         .layer(axum::middleware::from_fn(auth::csrf_guard))
         .layer(axum::middleware::from_fn(auth::headers));
 

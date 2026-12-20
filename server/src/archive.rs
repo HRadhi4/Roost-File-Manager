@@ -57,7 +57,7 @@ pub fn safe_rel(name: &str) -> Option<PathBuf> {
             "" | "." => continue,
             ".." => return None,
             p => {
-                crate::app::check_name(p).ok()?;
+                crate::app::check_new_name(p).ok()?;
                 out.push(p);
             }
         }
@@ -452,7 +452,7 @@ pub async fn create_job(State(app): State<Arc<App>>, user: User, Json(q): Json<C
     if !name.to_lowercase().ends_with(&format!(".{ext}")) {
         name = format!("{name}.{ext}");
     }
-    crate::app::check_name(&name)?;
+    crate::app::check_new_name(&name)?;
     let dest = app.check(&user, &q.dest, Level::Upload)?;
     let mut srcs = Vec::new();
     for p in &q.paths {
