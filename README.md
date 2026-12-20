@@ -27,6 +27,7 @@
 | **Two panes** | On tablets and computers: two folders side by side, or a folder and a server. Drag across to copy (hold Shift to move). |
 | **Network** | FTP, FTPS and SFTP servers. **Send to a server** from any file's menu, and copy from one server straight to another. Windows and NAS shares added in Home Assistant's own *Network storage* show up here too. |
 | **Share links** | Send one file to someone for 1 hour, 1 day or 7 days, with an optional 4-number PIN, and a notification when it is downloaded. Off until an admin switches it on. |
+| **Let other devices in (FTP)** | Open your folders from a phone or computer app (Files, Finder, File Explorer, FileZilla). Off until an admin switches it on; you choose the folders, look only or look and change. Protected files never show, deleted and replaced files go to the bin, five wrong passwords block that device, and encryption (FTPS) can be required. |
 | **Rules** | Keep folders tidy on their own (remove files older than a number of days, or keep only the newest), and send new files to a server every hour, day or week. |
 | **Automations** | A Home Assistant integration (in HACS) with actions to copy, move, delete, rename, zip, unzip and tidy; sensors for free space, folders and the recycle bin; and events when a new file arrives, an upload finishes or a share link is used. |
 | **Your way** | Light, dark or system look. English, Arabic (right to left), Spanish, Russian and Chinese. Full screen. Roost icons. |

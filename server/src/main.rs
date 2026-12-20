@@ -9,6 +9,7 @@ mod drawing;
 mod editor;
 mod error;
 mod fsops;
+mod ftp;
 mod ha;
 mod imgedit;
 mod jobs;
@@ -113,6 +114,7 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/shares/{id}", delete(share::stop))
         .route("/api/speakers", get(admin::speakers))
         .route("/api/speaker", post(admin::speaker))
+        .route("/api/ftp", get(ftp::info).post(ftp::save))
         .route("/api/settings", get(admin::get_settings).post(admin::set_settings))
         .route("/api/activity", get(admin::activity))
         .layer(DefaultBodyLimit::max(upload::CHUNK_MAX + 1024 * 1024))
@@ -167,6 +169,7 @@ async fn main() {
     }
     // New files in watched folders, and telling Home Assistant the App is here.
     svc::watch(app.clone());
+    tokio::spawn(ftp::apply(app.clone()));
     if cfg.mode == config::Mode::App {
         tokio::spawn(svc::announce(app.clone()));
     }

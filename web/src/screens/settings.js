@@ -1,6 +1,7 @@
 // Settings (the Settings mockup): look and language for everyone; people, folders and safety for admins.
 import { get, post } from "../api.js";
 import { t, LANG_NAMES, getLang } from "../i18n.js";
+import { ftpCard } from "./ftp.js";
 import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago, ask, swap } from "../ui.js";
 import { S, changed } from "../state.js";
 import { tabbar, savePrefs, isTablet, go } from "../main.js";
@@ -99,6 +100,8 @@ export function settingsScreen() {
       h("a", { href: "#", style: { fontSize: "14px", fontWeight: 600, textDecoration: "none" }, onclick: (e) => { e.preventDefault(); activity(); } }, t("See the activity log")));
   }
 
+  let ftpBox = null;
+
   function shares() {
     const s = adminData.settings;
     const addr = h("input", { value: s.share_address || "", placeholder: "https://files.example.com", "aria-label": t("Outside address") });
@@ -175,7 +178,9 @@ export function settingsScreen() {
   function draw() {
     const tablet = isTablet();
     const left = [look(), adminData ? people() : null, adminData ? automations() : null];
-    const right = adminData ? [folders(), safety(), shares()] : [];
+    // The FTP card is made once, so redrawing Settings doesn't lose what you were changing in it.
+    if (adminData && !ftpBox) ftpBox = ftpCard();
+    const right = adminData ? [folders(), safety(), shares(), ftpBox] : [];
     const about = h("div", { class: "muted", style: { fontSize: "12px", textAlign: "center" } }, `Roost File Manager ${S.me.version}`);
     swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex" },

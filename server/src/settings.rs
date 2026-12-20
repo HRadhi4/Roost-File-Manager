@@ -38,6 +38,8 @@ pub struct Settings {
     pub notify_downloads: bool,
     /// Folders watched for new files (each new file becomes an event for automations).
     pub watch: Vec<String>,
+    /// Letting other devices in by FTP (off until an admin switches it on).
+    pub ftp: crate::ftp::FtpSettings,
 }
 
 pub const DEFAULT_PROTECTED: &[&str] = &[
@@ -69,6 +71,7 @@ impl Default for Settings {
             share_address: String::new(),
             notify_downloads: true,
             watch: Vec::new(),
+            ftp: Default::default(),
         }
     }
 }

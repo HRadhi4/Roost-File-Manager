@@ -1,5 +1,9 @@
 # Changelog
 
+## Coming next
+
+- New: Let other devices in (FTP). Open your folders from Files, Finder, File Explorer or FileZilla. Off until an admin switches it on in Settings; you choose each folder (look only or look and change), protected files never show, deleted and replaced files go to the recycle bin, five wrong passwords block that device for 15 minutes, and encrypted connections (FTPS) can be required. Uses port 2121 and 30100–30104.
+
 ## 0.6.0
 
 - Grid size: Small, Medium or Large, in View.

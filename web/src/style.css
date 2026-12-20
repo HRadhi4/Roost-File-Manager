@@ -351,3 +351,13 @@ body:not(.tablet) .grid.gs-large { grid-template-columns: 1fr; }
 .fs-corner .ibtn { background: var(--card); }
 .screen > .pad:first-child > :first-child { margin-inline-end: 56px; }
 body.kiosk .fs-corner, :fullscreen .fs-corner { display: block; }
+
+/* Settings: Let other devices in (FTP). */
+.ftp-place { display: flex; flex-direction: column; gap: 6px; }
+.ftp-place .n { font-size: 14px; font-weight: 600; }
+.ftp-place .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.ftp-place .seg .chip { justify-content: center; text-align: center; white-space: normal; height: auto; min-height: 36px; }
+.ftp-addr { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--soft); }
+.ftp-addr b { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
+details.more > summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted); padding: 4px 0; }
+details.more[open] { display: flex; flex-direction: column; gap: 8px; }

@@ -20,7 +20,12 @@ pub async fn get_settings(State(app): State<Arc<App>>, user: User) -> ApiResult<
     admin(&user)?;
     let roots: Vec<Value> = app.cfg.roots.iter().map(|r| json!({"id": r.id, "label": r.label, "writable": r.writable, "enabled": app.root_enabled(&r.id)})).collect();
     let users = app.ha.users(user.token.as_deref()).await.unwrap_or_default();
-    Ok(Json(json!({"settings": app.settings.get(), "roots": roots, "users": users, "me": user.id})))
+    // FTP has its own card and its own checks; its password code never leaves the App.
+    let mut settings = serde_json::to_value(app.settings.get()).unwrap_or_default();
+    if let Some(o) = settings.as_object_mut() {
+        o.remove("ftp");
+    }
+    Ok(Json(json!({"settings": settings, "roots": roots, "users": users, "me": user.id})))
 }
 
 pub async fn set_settings(State(app): State<Arc<App>>, user: User, Json(mut s): Json<Settings>) -> ApiResult<Json<Value>> {
@@ -49,7 +54,11 @@ pub async fn set_settings(State(app): State<Arc<App>>, user: User, Json(mut s): 
     s.watch.retain(|v| app.check(&user, v, Level::View).map(|r| r.full.is_dir()).unwrap_or(false));
     s.watch.dedup();
     s.watch.truncate(20);
-    app.settings.update(|cur| *cur = s)?;
+    // FTP settings only change through their own card (with its checks), never from here.
+    app.settings.update(|cur| {
+        s.ftp = cur.ftp.clone();
+        *cur = s
+    })?;
     app.log(&user, "change settings", "", "");
     Ok(Json(json!({"ok": true})))
 }

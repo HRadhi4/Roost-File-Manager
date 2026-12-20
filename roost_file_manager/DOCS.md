@@ -42,6 +42,24 @@ DWG and DXF drawings open in full: blocks (doors, furniture, symbols), dimension
 
 Off until an admin switches them on in **Settings › Share links**. Links are served on port **8100**. To use them, set a port for `8100/tcp` in this App's **Configuration › Network**, and put the address people outside will use (for example through your router or a secure tunnel) in **Outside address for links**. Switching share links off stops every link at once.
 
+## Let other devices in (FTP)
+
+Open your folders straight from a phone or computer app, such as Files on iPhone, Finder on a Mac, File Explorer on Windows or FileZilla. It is off until an admin switches it on in **Settings › Let other devices in (FTP)**:
+
+1. Switch it on, keep or change the name, and press **Choose one** to set a password (at least 10 letters or numbers).
+2. Choose the folders: *Off*, *Look only* or *Look and change* for each. Home Assistant's own folder can at most be looked at, and Certificates are never shared.
+3. Press **Save**, then type the address it shows (like `ftp://192.168.1.20:2121`) on your device, with that name and password.
+
+Safe by design:
+
+- Protected files (like `secrets.yaml`) are never shown and can't be touched.
+- Deleting puts things in the recycle bin, and so does replacing a file.
+- Five wrong passwords block that device for 15 minutes. Every sign-in and change is in the activity log.
+- Encryption (FTPS) is always offered. Switch on **Only encrypted connections** to refuse plain FTP; the certificate's fingerprint is under **More**, so you can compare it with what your device shows.
+- It uses port 2121 and 30100–30104. Keep those numbers the same in the App's **Network** settings. Nothing answers on them while FTP is off.
+
+Use it at home only: don't open these ports to the internet on your router. From outside, use Home Assistant's own remote access or a VPN.
+
 ## Uploads
 
 Uploads go in 8 MB pieces. If the connection drops, they carry on from where they stopped. If a file with the same name is already there, you are asked once: keep both, replace (the old one goes to the bin) or skip.

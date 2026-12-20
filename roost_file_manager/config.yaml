@@ -16,6 +16,8 @@ panel_icon: mdi:folder-multiple-outline
 panel_title: Files
 panel_admin: false
 homeassistant_api: true
+hassio_api: true
+hassio_role: default
 # Tells Home Assistant the App is here, so the Roost File Manager integration offers itself.
 discovery:
   - roost_file_manager
@@ -34,8 +36,20 @@ map:
     read_only: true
 ports:
   8100/tcp: null
+  2121/tcp: 2121
+  30100/tcp: 30100
+  30101/tcp: 30101
+  30102/tcp: 30102
+  30103/tcp: 30103
+  30104/tcp: 30104
 ports_description:
   8100/tcp: Share links (leave empty unless you switch share links on)
+  2121/tcp: FTP for your phone or computer (nothing answers until you switch it on in Settings)
+  30100/tcp: FTP file transfers (keep the same number)
+  30101/tcp: FTP file transfers (keep the same number)
+  30102/tcp: FTP file transfers (keep the same number)
+  30103/tcp: FTP file transfers (keep the same number)
+  30104/tcp: FTP file transfers (keep the same number)
 backup_exclude:
   - uploads/*
   - thumbs/*
