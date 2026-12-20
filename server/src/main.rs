@@ -84,6 +84,8 @@ fn api(app: Arc<App>) -> Router {
     Router::new()
         .route("/api/me", get(fsops::me))
         .route("/api/list", get(fsops::list))
+        // "entry": addresses with "stat" in them are often blocked by ad blockers, which broke Recent and the viewer.
+        .route("/api/entry", get(fsops::stat))
         .route("/api/stat", get(fsops::stat))
         .route("/api/mkdir", post(fsops::mkdir))
         .route("/api/newfile", post(fsops::newfile))

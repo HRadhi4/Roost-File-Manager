@@ -76,7 +76,7 @@ export function openEntry(e) {
   post("recent", { path: e.path, what: e.editable ? "Edited" : "Opened" }).catch(() => {});
   if (e.protected) {
     (async () => {
-      const st = await get("stat", { path: e.path });
+      const st = await get("entry", { path: e.path });
       if (st.unlocked || (await unlock(e.path))) openEntry({ ...e, protected: false });
     })().catch(fail);
     return;
@@ -89,7 +89,7 @@ export function openEntry(e) {
 export function download(path) {
   guarded(async () => {
     // Ask first so a protected file prompts for the password instead of failing silently.
-    await get("stat", { path });
+    await get("entry", { path });
     const a = h("a", { href: url("download", { path }), download: "" });
     document.body.append(a);
     a.click();
@@ -322,7 +322,7 @@ export function toggleFav(path) {
 // ---------- details ----------
 export async function details(path) {
   try {
-    const s = await get("stat", { path });
+    const s = await get("entry", { path });
     sheet(() => [
       h("div", { class: "row-flex" }, tile(s.kind, 52, 26), h("div", { class: "grow" }, h("h1", { style: { fontSize: "20px", overflowWrap: "anywhere" } }, s.name), h("div", { class: "muted", style: { fontSize: "14px" } }, prettyPath(parentOf(path))))),
       h("div", { class: "card", style: { gap: "8px", fontSize: "14px" } },

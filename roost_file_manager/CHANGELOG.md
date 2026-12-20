@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- Fixed: with an ad blocker in the browser, pressing a Recent item said "Can't reach Roost File Manager" and pictures could stay empty in the viewer. The blocker took one of the App's addresses for visitor tracking; it now uses a name blockers leave alone.
 - While the App restarts (after an update), opening things waits for it and carries on, with a short "starting, one moment" note, instead of showing "Can't reach".
 
 ## 0.8.1

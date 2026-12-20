@@ -16,7 +16,7 @@ const header = (title, sub, right) =>
 export function viewerScreen(path) {
   const root = h("div", { class: "screen" }, h("div", { class: "empty" }, t("Opening…")));
   let cleanup = () => {};
-  guarded(() => get("stat", { path }))
+  guarded(() => get("entry", { path }))
     .then((e) => {
       const s = { ...e, path };
       const view = { image: imageViewer, svg: svgViewer, sound: soundViewer, video: videoViewer, pdf: pdfViewer, drawing: drawingViewer, zip: (x) => ({ el: archiveScreen(x) }) }[e.kind];

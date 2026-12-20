@@ -84,7 +84,7 @@ export function homeScreen() {
 
 export async function openRecent(path) {
   try {
-    const s = await get("stat", { path });
+    const s = await get("entry", { path });
     openEntry({ ...s, path });
   } catch (e) {
     import("../actions.js").then((a) => a.fail(e));
