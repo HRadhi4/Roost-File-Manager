@@ -77,20 +77,27 @@ function fileList(entries, opts) {
       setTimeout(() => ghost.remove(), 0);
     };
     let pressTimer;
-    const press = () => {
-      pressTimer = setTimeout(() => { pressTimer = null; onSelect(e, true); }, 520);
+    // A long press on a touch screen starts choosing. The phone then also sends its own "right click"
+    // and a tap when the finger lifts; both are ignored, so only the choosing bar shows.
+    let held = 0;
+    const press = (ev) => {
+      if (ev.pointerType === "mouse") return;
+      pressTimer = setTimeout(() => { pressTimer = null; held = Date.now(); onSelect(e, true); }, 520);
     };
     const release = () => clearTimeout(pressTimer);
+    const justHeld = () => Date.now() - held < 900;
     const click = (ev) => {
+      if (justHeld()) return;
       if (S.selecting || ev.ctrlKey || ev.metaKey || ev.shiftKey) return onSelect(e, false, ev);
       onOpen(e, ev);
     };
     const common = {
       role: "listitem", tabindex: "0", draggable: dragGroup ? "true" : null, ondragstart: start,
-      onpointerdown: press, onpointerup: release, onpointerleave: release, onclick: click,
+      onpointerdown: press, onpointerup: release, onpointerleave: release, onpointercancel: release, onclick: click,
       ondblclick: () => openEntry(e),
       onkeydown: (ev) => { if (ev.key === "Enter") openEntry(e); if (ev.key === " ") { ev.preventDefault(); onSelect(e, false, ev); } },
-      oncontextmenu: (ev) => { ev.preventDefault(); moreSheet(e, dir); },
+      oncontextmenu: (ev) => { ev.preventDefault(); if (ev.pointerType === "touch" || justHeld() || pressTimer) return; moreSheet(e, dir); },
+      onpointermove: (ev) => { if (pressTimer && (Math.abs(ev.movementX) > 6 || Math.abs(ev.movementY) > 6)) release(); },
       "aria-selected": isSel ? "true" : "false",
     };
     if (e.dir && dragGroup) {
