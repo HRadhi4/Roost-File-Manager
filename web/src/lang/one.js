@@ -36,7 +36,7 @@ export const ONE = {
   es: {
     "By {who} · {n} downloads · ends {when}": "Por {who} · 1 descarga · termina {when}",
     "Deleted {when} · goes in {n} days": "Borrado {when} · se va en 1 día",
-    "Extract {n} chosen here": "Extraer aquí 1 elegido",
+    "Extract {n} selected here": "Extraer aquí 1 elegido",
     "Files stay {n} days, then go for good": "Los archivos se quedan 1 día y luego se van para siempre",
     "It works: {n} items in that folder.": "Funciona: 1 elemento en esa carpeta.",
     "Rename {n} files": "Renombrar 1 archivo",
@@ -78,7 +78,7 @@ export const ONE = {
   },
   ru: {
     "Deleted {when} · goes in {n} days": "Удалено {when} · исчезнет через 1 день",
-    "Extract {n} chosen here": "Распаковать сюда 1 выбранный",
+    "Extract {n} selected here": "Распаковать сюда 1 выбранный",
     "Files stay {n} days, then go for good": "Файлы хранятся 1 день, затем удаляются навсегда",
     "It works: {n} items in that folder.": "Работает: в этой папке 1 элемент.",
     "Rename {n} files": "Переименовать 1 файл",
@@ -94,7 +94,7 @@ export const ONE = {
   ar: {
     "By {who} · {n} downloads · ends {when}": "من {who} · تنزيل واحد · ينتهي {when}",
     "Deleted {when} · goes in {n} days": "حُذف {when} · يُزال بعد يوم واحد",
-    "Extract {n} chosen here": "فك العنصر المختار هنا",
+    "Extract {n} selected here": "فك العنصر المختار هنا",
     "Files stay {n} days, then go for good": "تبقى الملفات يومًا واحدًا ثم تُحذف نهائيًا",
     "It works: {n} items in that folder.": "يعمل: عنصر واحد في ذلك المجلد.",
     "Rename {n} files": "أعد تسمية ملف واحد",
@@ -105,7 +105,7 @@ export const ONE = {
     "about {n} minutes left": "بقيت دقيقة تقريبًا",
     "about {n} seconds left": "بقيت ثانية",
     "{n} already there": "عنصر واحد موجود بالفعل",
-    "{n} chosen": "عنصر واحد مختار",
+    "{n} selected": "عنصر واحد مختار",
     "{n} days": "يوم واحد",
     "{n} days ago": "قبل يوم",
     "{n} files": "ملف واحد",

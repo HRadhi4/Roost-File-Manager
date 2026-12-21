@@ -153,7 +153,7 @@ export function renameMany(paths) {
     drawFields();
     refresh();
     return [
-      sheetTitle(t("Rename {n} files", { n: paths.length }), t("Chosen in {where}", { where: prettyPath(parentOf(paths[0])) })),
+      sheetTitle(t("Rename {n} files", { n: paths.length }), t("Selected in {where}", { where: prettyPath(parentOf(paths[0])) })),
       modes, fields, prev,
       btn(t("Rename {n} files", { n: paths.length }), async () => {
         try {
@@ -203,7 +203,6 @@ export function copyPaths(paths, op = "copy") {
   S.selection.clear();
   S.selecting = false;
   changed();
-  toast(op === "copy" ? t("{n} ready to copy. Open a folder and press Paste.", { n: paths.length }) : t("{n} ready to move. Open a folder and press Paste.", { n: paths.length }));
 }
 
 export async function paste(dest, clip = S.clipboard) {

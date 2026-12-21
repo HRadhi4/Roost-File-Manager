@@ -98,7 +98,7 @@ function selectionBar(view) {
   const paste = async () => { try { const text = await navigator.clipboard.readText(); view.dispatch(view.state.replaceSelection(text)); } catch { document.execCommand("paste"); } };
   const b = (label, ic, fn) => h("button", { class: "cm-selbtn", title: label, "aria-label": label, onpointerdown: (e) => e.preventDefault(), onclick: run(fn) }, icon(ic, 18), h("span", null, label));
   const ro = view.state.readOnly;
-  return h("div", { class: "cm-selbar", role: "toolbar", "aria-label": t("Chosen text") },
+  return h("div", { class: "cm-selbar", role: "toolbar", "aria-label": t("Selected text") },
     b(t("Copy"), "copy", copy),
     ro ? null : b(t("Cut"), "crop", cut),
     ro ? null : b(t("Paste"), "download", paste),

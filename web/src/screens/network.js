@@ -5,7 +5,7 @@ import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, toggle, tile, bytes, when, sheet, sheetTitle, toast, ask, swap } from "../ui.js";
 import { S, changed, rootLabel, parentOf } from "../state.js";
 import { tabbar, go, backBtn, isTablet } from "../main.js";
-import { helpBtn, networkFolderGuide } from "../help.js";
+import { pageMenu, networkFolderGuide } from "../help.js";
 import { fail, setRow, prettyPath } from "../actions.js";
 import { track } from "../jobs.js";
 
@@ -24,7 +24,7 @@ export function networkScreen(tail) {
   const root = h("div", { class: "screen" });
   const draw = (d) => {
     swap(root,
-      h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(), h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, t("Network")), h("span", { class: "muted" }, t("Servers and shared folders"))), helpBtn("network"),
+      h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(), h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, t("Network")), h("span", { class: "muted" }, t("Servers and shared folders"))), pageMenu("network"),
         // On a phone the Connect button sits under the title, full width, so nothing gets squeezed.
         d?.admin && isTablet() ? btn(t("Connect"), () => go("network/new"), "primary", "plus") : null)),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } },
@@ -62,7 +62,7 @@ function formScreen(id) {
     const testOut = h("div");
     swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(() => go("network")),
-        h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Connect a place")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Another computer or storage box"))))),
+        h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Connect a place")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Another computer or storage box"))), pageMenu("network"))),
       h("div", { class: "scroll", style: { padding: "14px 20px 40px", display: "flex", flexDirection: "column", gap: "12px", maxWidth: "560px", width: "100%", marginInline: "auto" } },
         h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("How it connects")),
         h("div", { class: "row-flex", style: { gap: "6px" } }, [["sftp", "SFTP"], ["ftps", "FTPS"], ["ftp", "FTP"]].map(([v, l]) => chip(l, st.kind === v, () => { st.kind = v; draw(); }, null, "grow sm"))),
@@ -109,10 +109,10 @@ function remoteScreen(id, path) {
     swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(() => (path ? go(`network/${id}/${parentOf(path)}`) : go("network"))),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, st.place?.name || t("Network")), h("span", { class: "muted", style: { fontSize: "13px" } }, "/" + path)),
-        ibtn(t("New folder"), "folder-add", async () => {
+        pageMenu("network", [{ label: t("New folder"), icon: "folder-add", run: async () => {
           const n = await import("../ui.js").then((u) => u.askText(t("New folder"), t("Name"), t("New folder"), t("Make it")));
           if (n) post(`net/${id}/act`, { action: "mkdir", path, name: n }).then(load).catch(fail);
-        }))),
+        } }]))),
       h("div", { class: "scroll" }, h("div", { class: "rows" },
         !st.entries ? h("div", { class: "empty" }, t("Connecting…")) : items.length ? items.map((e) => {
           const p = (path ? path + "/" : "") + e.name;
@@ -121,7 +121,7 @@ function remoteScreen(id, path) {
             tile(e.kind), h("div", { class: "grow" }, h("div", { class: "name" }, e.name), h("div", { class: "meta" }, e.dir ? t("Folder") : `${bytes(e.size)} · ${when(e.modified)}`)),
             h("button", { class: "ibtn bare", "aria-label": t("Choose {name}", { name: e.name }), onclick: (ev) => { ev.stopPropagation(); toggleSel(p); } }, icon(sel ? "check" : "select-box", 22, sel ? 0.3 : 0)));
         }) : h("div", { class: "empty" }, t("This folder is empty.")))),
-      st.sel.size ? h("div", { class: "selbar" }, h("span", { class: "count grow" }, t("{n} chosen", { n: st.sel.size })),
+      st.sel.size ? h("div", { class: "selbar" }, h("span", { class: "count grow" }, t("{n} selected", { n: st.sel.size })),
         h("button", { onclick: copyIn }, icon("download", 22), t("Copy to Home Assistant")),
         (cache?.places.length || 0) > 1 ? h("button", { onclick: copyOther }, icon("server", 22), t("Copy to another server")) : null,
         h("button", { onclick: removeSel }, icon("bin", 22), t("Delete")),

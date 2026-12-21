@@ -1,5 +1,15 @@
 # Changelog
 
+## Coming next
+
+- Works like the file managers you already know: a ⋮ menu at the top right of every page holds that page's options and its help.
+- "Selected" instead of "chosen". While selecting, the top shows ✕, how many are selected and Select all.
+- The selection bar keeps Move, Copy, Share and Delete in the same places; the rest are under More.
+- After Move or Copy, the bar says "Move here" or "Copy here".
+- On a phone, Recent files come first on the Files page.
+- On wide screens, your places and favourites sit in a list on the left.
+- Alt+↑ goes up a folder and Enter opens the selected file.
+
 ## 0.8.7
 
 - Smaller update: the App now carries its own small FFmpeg, built only for what the players need, instead of the full one (about 18 MB instead of about 250 MB).

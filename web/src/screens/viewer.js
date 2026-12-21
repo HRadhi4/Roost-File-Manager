@@ -7,12 +7,13 @@ import { addFiles } from "../upload.js";
 import { go, isTablet, backBtn } from "../main.js";
 import { guarded, fail, download, prettyPath, shareLink } from "../actions.js";
 import { archiveScreen } from "./archive.js";
+import { pageMenu } from "../help.js";
 
-const header = (title, sub, right) =>
+const header = (title, sub, right, page = "viewer") =>
   h("div", { class: "pad" }, h("div", { class: "row-flex head" },
     backBtn(() => (history.length > 1 ? history.back() : go("files"))),
     h("div", { class: "grow ttl" }, h("h1", { class: "title small nm", title, "data-name": title }, title), sub ? h("span", { class: "muted" }, sub) : null),
-    right));
+    right, pageMenu(page)));
 
 export function viewerScreen(path) {
   const root = h("div", { class: "screen" }, h("div", { class: "empty" }, t("Opening…")));
@@ -350,7 +351,7 @@ function soundViewer(e) {
     h("div", { class: "mctl" }, shuffleB, prevB, playB, nextB, repeatB));
   const extras = h("div", { class: "mextras" }, speedB, sleepB, volB, e.path.startsWith("media/") ? speakerB : null);
   const queue = h("section", { class: tablet ? "card mside-panel" : "mqueue-wrap" }, queueHead, upnext);
-  root.append(header(e.name, prettyPath(parentOf(e.path)), null),
+  root.append(header(e.name, prettyPath(parentOf(e.path)), null, "music"),
     h("div", { class: "scroll mbody" }, tablet
       ? h("div", { class: "mwide" }, h("div", { class: "mmain" }, (player.append(extras), player)), queue)
       : [player, extras, queue], audio));
@@ -404,7 +405,7 @@ function videoViewer(e) {
     e.path.startsWith("media/") ? btn(t("Play on a TV"), () => toSpeaker(e), "sm", "tv") : null);
   const about = h("section", { class: "card vabout" }, h("h2", { class: "sub" }, t("About this video")), chips, note);
   const moreCard = h("section", { class: "card vmore-card", hidden: true }, h("h2", { class: "sub" }, t("More in {place}", { place: nameOf(dir) || prettyPath(dir) })), more);
-  const root = h("div", { class: "screen vplayer-page" + (tablet ? " wide" : "") }, header(e.name, prettyPath(dir), null),
+  const root = h("div", { class: "screen vplayer-page" + (tablet ? " wide" : "") }, header(e.name, prettyPath(dir), null, "video"),
     h("div", { class: "scroll vbody" }, tablet
       ? h("div", { class: "vwide" }, h("div", { class: "vmain" }, stage, actions), h("div", { class: "vsidecol" }, about, moreCard))
       : [stage, tools, about, actions, moreCard]));

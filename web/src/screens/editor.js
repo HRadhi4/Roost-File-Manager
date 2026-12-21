@@ -4,7 +4,7 @@ import { t } from "../i18n.js";
 import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago } from "../ui.js";
 import { nameOf, parentOf } from "../state.js";
 import { go, isTablet } from "../main.js";
-import { helpBtn } from "../help.js";
+import { pageMenu } from "../help.js";
 import { guarded, fail, prettyPath } from "../actions.js";
 
 import { EditorState, Compartment } from "@codemirror/state";
@@ -281,9 +281,7 @@ export function editorScreen(path) {
   const tools = () => h("div", { class: "seg hide-kiosk", style: { gap: "2px" } },
     [[t("Undo"), "undo", () => { undo(view); view.focus(); }], [t("Redo"), "redo", () => { redo(view); view.focus(); }], [t("Find and replace"), "search", () => openSearchPanel(view)],
       [t("Select more"), "expand", () => selectMore(view)], [t("Go to line"), "arrow-right", () => gotoLine(view)],
-      [t("Tidy spacing"), "menu", tidy], [t("Compare with older copy"), "compare", olderVersions]].map(([l, ic, fn]) => ibtn(l, ic, fn, { class: "bare" })),
-    // "What can I do here?" sits with the other tools, so the file name keeps its room.
-    helpBtn("editor"));
+      [t("Tidy spacing"), "menu", tidy], [t("Compare with older copy"), "compare", olderVersions]].map(([l, ic, fn]) => ibtn(l, ic, fn, { class: "bare" })));
   // Jump between problems, like F8 in VS Code.
   const problemNav = () => h("div", { class: "seg", style: { gap: "2px" } },
     ibtn(t("Previous problem"), "chevron-up", () => { previousDiagnostic(view); view.focus(); }, { class: "bare" }),
@@ -339,9 +337,9 @@ export function editorScreen(path) {
     const yamlish = ["yaml", "yml", "json"].includes(ext);
     const head = tablet
       ? h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null,
-          !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null)
+          !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null, pageMenu("editor"))
       : h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
-          h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, !st.readOnly ? ibtn(t("Save"), () => save(), "save", { class: "primary" }) : null),
+          h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, !st.readOnly ? ibtn(t("Save"), () => save(), "save", { class: "primary" }) : null, pageMenu("editor")),
           Object.assign(subLine(), { style: "font-size:13px;margin-top:-6px" }),
           h("div", { class: "row-flex wrap toolrow", style: { gap: "8px" } }, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null));
     const keys = h("div", { class: "keys hide-kiosk", "aria-label": t("Typing helpers") },

@@ -14,7 +14,7 @@ const HELP = {
   ],
   folder: [
     ["folder", "Tap a folder to open it, and a file to look at it or change it."],
-    ["select-box", "Press and hold (or right-click) to choose several. Then copy, move or delete them together."],
+    ["select-box", "Press and hold (or right-click) to select several. Then move, copy, share or delete them together."],
     ["more", "The ··· button shows everything you can do with one file: rename, share, lock, hide and more."],
     ["upload", "Upload puts files from this phone or computer here. You can also drag files onto the page."],
     ["undo", "Made a mistake? Delete, move and copy can be undone from the message that shows after."],
@@ -40,6 +40,36 @@ const HELP = {
     ["lock", "Admins choose which folders each person can open, and whether they can change them."],
     ["network-drive", "Let other devices in opens your folders to apps on a phone, computer or TV."],
   ],
+  collection: [
+    ["image", "Every file of this type from all your places, newest first."],
+    ["select-box", "Press and hold to select several, then move, copy or delete them."],
+  ],
+  search: [
+    ["search", "Type part of a name. Files and folders from all your places are found."],
+    ["folder", "Tap a result to open it, or its folder line to go where it is kept."],
+  ],
+  archive: [
+    ["file-zip", "See what is inside a ZIP, RAR or other archive without opening it."],
+    ["download", "Extract all here, or tick some files and extract only those."],
+  ],
+  viewer: [
+    ["image", "Look at the file. Download keeps a copy on this phone or computer."],
+    ["share", "Share makes a link others can open without signing in."],
+  ],
+  music: [
+    ["music", "The other songs in this folder play one after another."],
+    ["repeat", "Shuffle and repeat are beside the play button; speed, sleep timer and volume are under it."],
+    ["speaker", "Play on a speaker sends the song to a speaker in Home Assistant."],
+  ],
+  video: [
+    ["play", "Tap the picture to play or pause. The buttons hide while it plays; touch it to bring them back."],
+    ["subtitles", "Subtitles come from inside the video, or a file beside it with the same name (.srt or .vtt)."],
+    ["camera-photo", "Save a picture of this moment keeps the picture you see, next to the video."],
+  ],
+  rules: [
+    ["settings", "A rule does a job by itself, like moving new photos into a folder or emptying a folder every week."],
+    ["plus", "New rule asks what to do, where and when, in plain steps."],
+  ],
   editor: [
     ["check", "Problems shows mistakes as you type, in plain words, on the line where they are."],
     ["undo", "Undo goes back step by step to when you opened the file."],
@@ -47,6 +77,23 @@ const HELP = {
     ["plus", "Add a ready piece puts in a whole block (an automation, a trigger) so you only fill in the blanks."],
   ],
 };
+
+/**
+ * The ⋮ button every page has in the same place (just before the full screen button): the page's extra
+ * choices, then "Help with this page" last, as in most phone and computer apps.
+ * items: [{ label, icon, run, on }] — on: true or false shows a tick for a setting that can be turned on.
+ */
+export function pageMenu(page, items = []) {
+  const b = ibtn(t("More options"), "more", () => sheet((close) => [
+    sheetTitle(t("Options")),
+    h("div", { class: "menulist", role: "menu" },
+      items.filter(Boolean).map((it) => h("button", { class: "menurow", role: it.on == null ? "menuitem" : "menuitemcheckbox", "aria-checked": it.on == null ? null : String(!!it.on), onclick: () => { close(); it.run(); } },
+        icon(it.icon, 22), h("span", { class: "grow" }, it.label), it.on == null ? null : h("span", { class: "menutick" + (it.on ? " on" : "") }, it.on ? icon("check", 16, 0) : null))),
+      items.filter(Boolean).length ? h("div", { class: "menusep" }) : null,
+      h("button", { class: "menurow", role: "menuitem", onclick: () => { close(); showHelp(page); } }, icon("info", 22), h("span", { class: "grow" }, t("Help with this page")))),
+  ]), { class: "kebab" });
+  return b;
+}
 
 /** The small "What can I do here?" button. */
 /** boxed: the same framed look as the buttons next to it (in the folder header). */

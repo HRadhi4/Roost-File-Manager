@@ -10,7 +10,7 @@ import {
   newFolder, prettyPath, fail, details, newMenu, hidePaths, lockWithPassword, sendToServer,
 } from "../actions.js";
 import { uploadSheet, dropTarget } from "../upload.js";
-import { helpBtn, tip } from "../help.js";
+import { pageMenu, tip } from "../help.js";
 import { archivePanel } from "./archive.js";
 import { remotePane } from "./network.js";
 
@@ -70,6 +70,7 @@ function viewSheet() {
 // ---------- one file list, used by the main view and each pane ----------
 // Phones and tablets: no drag and drop (a long press chooses instead).
 const COARSE = matchMedia("(pointer: coarse)").matches;
+const wideScreen = () => window.innerWidth >= 1280;
 // When a tap last chose something (the list is redrawn, so this lives outside it).
 let tapped = 0, held = 0;
 
@@ -236,22 +237,41 @@ export function browseScreen(path) {
         onkeydown: (e) => e.key === "Enter" && e.target.value.trim() && go(`search/${encodeURIComponent(e.target.value.trim())}?${encodeURIComponent(path)}`) }));
     const places = h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), parts[0] === r.id, () => go(`files/${r.id}`), placeIcon(r.id))));
     const used = st.total ? Math.round(((st.total - st.free) / st.total) * 100) : 0;
+    // The ⋮ menu: the same place on every page. Selecting and showing hidden files live there, as in other file managers.
+    const stopSel = () => { S.selection.clear(); S.selecting = false; draw(); };
+    const selAll = () => { st.entries.forEach((e) => S.selection.add(e.path)); S.selecting = true; draw(); };
+    const menu = pageMenu("folder", S.selecting ? [
+      { label: t("Select all"), icon: "select-box", run: selAll },
+      { label: t("Swap"), icon: "swap", run: () => { const was = new Set(S.selection); S.selection.clear(); st.entries.forEach((e) => !was.has(e.path) && S.selection.add(e.path)); draw(); } },
+      S.selection.size >= 2 ? { label: t("Between"), icon: "selection", run: () => { const list = sortEntries(st.entries); const idx = list.map((e, i) => (S.selection.has(e.path) ? i : -1)).filter((i) => i >= 0); list.slice(Math.min(...idx), Math.max(...idx) + 1).forEach((e) => S.selection.add(e.path)); draw(); } } : null,
+    ] : [
+      { label: t("Select files"), icon: "select-box", run: () => { S.selecting = true; draw(); } },
+      tablet ? null : { label: t("Sort and view"), icon: "sort", run: viewSheet },
+      !tablet && canUpload(path) ? { label: t("New folder"), icon: "folder-add", run: () => newFolder(path) } : null,
+      !tablet && canUpload(path) ? { label: t("Upload"), icon: "upload", run: () => uploadSheet(path) } : null,
+      { label: t("Show hidden files"), icon: "eye", on: !!S.prefs.show_hidden, run: () => savePrefs({ show_hidden: !S.prefs.show_hidden }).then(() => { changed(); load(); }) },
+    ]);
+    // While selecting, the top line says how many are selected, with ✕ to stop (as on Android phones).
+    const selHead = () => h("div", { class: "row-flex head" },
+      ibtn(t("Stop selecting"), "close", stopSel, { class: "bare" }),
+      h("h1", { class: "title small grow" }, t("{n} selected", { n: S.selection.size })),
+      tablet ? btn(S.selection.size === st.entries.length && st.entries.length ? t("Select none") : t("Select all"), () => (S.selection.size === st.entries.length ? (S.selection.clear(), draw()) : selAll())) :
+        ibtn(S.selection.size === st.entries.length && st.entries.length ? t("Select none") : t("Select all"), "select-box", () => (S.selection.size === st.entries.length ? (S.selection.clear(), draw()) : selAll())),
+      menu);
     if (tablet) {
       return h("div", { class: "pad" },
-        h("div", { class: "row-flex head" },
+        S.selecting ? selHead() : h("div", { class: "row-flex head" },
           h("h1", { class: "title" }, t("Files")), h("div", { style: { marginInlineStart: "8px" } }, crumbs), h("div", { class: "grow" }),
           searchBox,
           // Words next to the icons, so nobody has to guess what a button does.
           btn(t("View"), viewSheet, "", "sort"),
           canUpload(path) || S.me.user.admin ? btn(t("New"), () => newMenu(path), "", "plus") : null,
-          canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null, helpBtn("folder", true)),
-        h("div", { class: "row-flex", style: { gap: "8px" } }, h("div", { class: "chips grow" }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${counts()} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)));
+          canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null, menu),
+        h("div", { class: "row-flex", style: { gap: "8px" } }, wideScreen() ? h("div", { class: "grow" }) : h("div", { class: "chips grow", style: { minWidth: "0", marginInlineEnd: "0", paddingInlineEnd: "0" } }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${counts()} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)),
+        S.selecting ? h("div", { class: "muted", style: { fontSize: "13px" } }, crumbs) : null);
     }
     return h("div", { class: "pad" },
-      h("div", { class: "row-flex head" }, h("h1", { class: "title grow" }, t("Files")),
-        helpBtn("folder", true),
-        ibtn(t("Sort and view"), "sort", viewSheet),
-        ibtn(S.selecting ? t("Stop choosing") : t("Select files"), "select-box", () => { S.selecting = !S.selecting; if (!S.selecting) S.selection.clear(); draw(); }, { class: S.selecting ? "on" : "" })),
+      S.selecting ? selHead() : h("div", { class: "row-flex head" }, h("h1", { class: "title grow" }, t("Files")), menu),
       searchBox, places,
       h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
         h("div", { class: "row-flex", style: { gap: "6px" } }, h("div", { class: "grow" }, crumbs), h("span", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, t("{free} free", { free: bytes(st.free) }))),
@@ -263,53 +283,43 @@ export function browseScreen(path) {
     if (!S.selecting) return null;
     const paths = [...S.selection];
     const n = paths.length;
-    const all = () => { st.entries.forEach((e) => S.selection.add(e.path)); draw(); };
-    // Swap: everything not chosen becomes chosen, and the other way round.
-    const invert = () => { const was = new Set(S.selection); S.selection.clear(); st.entries.forEach((e) => !was.has(e.path) && S.selection.add(e.path)); S.selecting = true; draw(); };
-    // Between: choose everything from the first chosen item to the last.
-    const range = () => {
-      const list = sortEntries(st.entries);
-      const idx = list.map((e, i) => (S.selection.has(e.path) ? i : -1)).filter((i) => i >= 0);
-      list.slice(Math.min(...idx), Math.max(...idx) + 1).forEach((e) => S.selection.add(e.path));
-      draw();
-    };
-    // Everything you can do with what is chosen: [label, icon, do it, shown?, main on phones?]
+    // Everything you can do with what is selected, in the order most file managers use:
+    // Move, Copy, Share, Delete first, then the rest. [label, icon, do it, can do it now, main on phones]
     const acts = [
-      [t("All"), "select-box", all, true, false],
-      [t("Swap"), "swap", invert, n > 0, false],
-      [t("Between"), "selection", range, n >= 2, false],
-      [t("Copy"), "copy", () => copyPaths(paths, "copy"), n > 0, true],
       [t("Move"), "move", () => copyPaths(paths, "move"), n > 0 && canEdit(path), true],
+      [t("Copy"), "copy", () => copyPaths(paths, "copy"), n > 0, true],
+      [t("Share"), "share", () => shareLink(paths[0]), n === 1 && canEdit(path), true],
+      [t("Delete"), "bin", () => deletePaths(paths), n > 0 && canEdit(path), true],
       [t("Rename"), "pencil", () => (n === 1 ? renameOne(paths[0]) : renameMany(paths)), n > 0 && canEdit(path), false],
       [t("ZIP"), "file-zip", () => makeArchive(paths, path), n > 0 && canUpload(path), false],
-      [t("Share"), "share", () => shareLink(paths[0]), n === 1 && canEdit(path), false],
       [t("Download"), "download", () => paths.forEach((p) => download(p)), n > 0, false],
       [t("Hide"), "eye-off", () => hidePaths(paths, true), n > 0 && canEdit(path), false],
       [t("Lock"), "lock", () => lockWithPassword(paths, path), n > 0 && canUpload(path), false],
       [t("Send"), "network-drive", () => sendToServer(paths), n > 0 && S.me.user.admin, false],
-      [t("Delete"), "bin", () => deletePaths(paths), n > 0 && canEdit(path), true],
-    ].filter((a) => a[3]);
-    const b = ([label, ic, fn]) => h("button", { onclick: fn, "aria-label": label }, icon(ic, 22), label);
-    const done = b([t("Done"), "close", () => { S.selection.clear(); S.selecting = false; draw(); }]);
-    // A phone has room for a few buttons only: the rest wait under More, so nothing is cut off at the edge.
-    const main = tablet ? acts : acts.filter((a) => a[4]);
-    const rest = tablet ? [] : acts.filter((a) => !a[4]);
-    const more = rest.length ? b([t("More"), "more", () => sheet((close) => [
-      sheetTitle(t("{n} chosen", { n })),
+      [t("Details"), "info", () => details(paths[0]), n === 1, false],
+    ];
+    // The four main buttons always stay in their places (greyed out when they can't be used), so hands learn them.
+    const b = ([label, ic, fn, ok]) => h("button", { onclick: fn, disabled: !ok, "aria-label": label }, icon(ic, 22), label);
+    const main = acts.filter((a) => a[4]);
+    const rest = acts.filter((a) => !a[4] && a[3]);
+    const more = b([t("More"), "more", () => sheet((close) => [
+      sheetTitle(t("{n} selected", { n })),
       h("div", { class: "actgrid" }, rest.map(([label, ic, fn]) => h("button", { onclick: () => { close(); fn(); } }, icon(ic, 24), h("span", null, label)))),
-    ])]) : null;
-    return h("div", { class: "selbar" + (tablet ? "" : " fit"), role: "toolbar", "aria-label": t("Chosen items") },
-      // On a phone: the number on top and "chosen" under it, like the buttons beside it, so it never breaks mid-word.
-      tablet ? h("span", { class: "count" }, t("{n} chosen", { n })) : h("span", { class: "count stack", "aria-label": t("{n} chosen", { n }) }, h("b", null, String(n)), h("small", null, t("chosen"))),
-      main.map(b), more, done);
+    ]), rest.length > 0]);
+    if (tablet) {
+      return h("div", { class: "selbar", role: "toolbar", "aria-label": t("Selected items") },
+        h("span", { class: "count" }, t("{n} selected", { n })), main.map(b), rest.map(b),
+        b([t("Done"), "close", () => { S.selection.clear(); S.selecting = false; draw(); }, true]));
+    }
+    return h("div", { class: "selbar fit", role: "toolbar", "aria-label": t("Selected items") }, main.map(b), more);
   }
 
   function pasteBar() {
     if (!S.clipboard || S.selecting) return null;
-    const c = S.clipboard;
+    const c = S.clipboard, mv = c.op !== "copy";
     return h("div", { class: "selbar", role: "toolbar" },
-      h("span", { class: "count grow" }, c.op === "copy" ? t("{n} ready to copy", { n: c.paths.length }) : t("{n} ready to move", { n: c.paths.length })),
-      canUpload(path) ? h("button", { onclick: () => paste(path) }, icon("download", 22), t("Paste here")) : null,
+      h("span", { class: "count grow" }, mv ? t("{n} ready to move", { n: c.paths.length }) : t("{n} ready to copy", { n: c.paths.length })),
+      canUpload(path) ? h("button", { class: "selmain", onclick: () => paste(path) }, icon(mv ? "move" : "copy", 22), mv ? t("Move here") : t("Copy here")) : null,
       h("button", { onclick: () => { S.clipboard = null; draw(); } }, icon("close", 22), t("Cancel")));
   }
 
@@ -348,17 +358,31 @@ export function browseScreen(path) {
             h("div", { class: "grow scroll", style: { alignSelf: "stretch" } }, holdTip, list), sidePanel())
         : h("div", { class: "scroll" }, holdTip, list);
     }
+    // Computers and wide screens: places and favourites in a list on the left, like Windows Explorer or Mac Finder.
+    // Phones and smaller tablets keep the place buttons above the files.
+    const side = wideScreen() ? sideList() : null;
     swap(root,
-      header(), body,
+      ...(side ? [h("div", { class: "wide-wrap" }, side, h("div", { class: "wide-main" }, header(), body))] : [header(), body]),
       !tablet && (canUpload(path) || S.me.user.admin) && !S.selecting && !S.clipboard ? h("button", { class: "fab", onclick: () => newMenu(path, { withUpload: true }) }, icon("plus", 22, 0.25), t("New")) : null,
       selectionBar(), pasteBar(), tabbar("files"));
     if (tablet) root.querySelector(".scroll")?.style.setProperty("padding-bottom", "120px");
   }
 
+  function sideList() {
+    const here = path.split("/")[0];
+    const row = (label, ic, to, on, k = "") => h("a", { class: "side-row" + (on ? " on" : ""), href: `#files/${encodeURI(to)}`, onclick: (ev) => { ev.preventDefault(); go(`files/${to}`); } },
+      h("span", { class: `tile ${k || "k-place p-" + to.split("/")[0]}`, style: { width: "32px", height: "32px" } }, icon(ic, 18, 0.3)), h("span", { class: "side-txt" }, label));
+    const favs = S.prefs.favourites || [];
+    return h("nav", { class: "side-list", "aria-label": t("Places") },
+      h("div", { class: "side-head" }, t("Places")),
+      S.me.roots.map((r) => row(t(r.label), placeIcon(r.id), r.id, here === r.id && !favs.some((f) => f.path === path))),
+      favs.length ? [h("div", { class: "side-head" }, t("Favourites")), favs.map((f) => row(f.label || nameOf(f.path) || rootLabel(f.path), "folder", f.path, f.path === path, "k-folder"))] : null);
+  }
+
   function pane(p, entries, grid) {
     const panel = h("section", { class: "pane", "aria-label": prettyPath(p) },
       h("div", { class: "pane-head" }, tile("folder", 44), h("div", { class: "grow" }, h("div", { style: { fontSize: "16px", fontWeight: 600 } }, rootLabel(p.split("/")[0])),
-        h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(p) + (S.selection.size ? " · " + t("{n} chosen", { n: S.selection.size }) : ""))),
+        h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(p) + (S.selection.size ? " · " + t("{n} selected", { n: S.selection.size }) : ""))),
         parentOf(p) ? ibtn(t("Up one level"), "arrow-up", () => go(`files/${parentOf(p)}`)) : null),
       h("div", { class: "rows" }, fileList(entries, { onOpen: (e) => openEntry(e), onSelect: select, selected: S.selection, grid: false, dir: p, dragGroup: "local" })));
     panel.addEventListener("dragover", (ev) => ev.dataTransfer.types.includes("application/x-roost") && ev.preventDefault());
@@ -378,7 +402,8 @@ export function browseScreen(path) {
     else if (e.key === "Delete" && paths.length && canEdit(path)) deletePaths(paths);
     else if (e.key === "F2" && paths.length === 1 && canEdit(path)) renameOne(paths[0]);
     else if (e.key === "Escape" && S.selecting) { S.selection.clear(); S.selecting = false; draw(); }
-    else if (e.key === "Backspace" && parentOf(path)) go(`files/${parentOf(path)}`);
+    else if ((e.key === "Backspace" || (e.altKey && e.key === "ArrowUp")) && parentOf(path)) go(`files/${parentOf(path)}`);
+    else if (e.key === "Enter" && paths.length === 1) { const one = st.entries.find((x) => x.path === paths[0]); if (one) open(one); }
   };
   document.addEventListener("keydown", onKey);
   dropTarget(root, () => path);

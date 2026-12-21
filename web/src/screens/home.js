@@ -7,7 +7,7 @@ import { go, tabbar, isTablet } from "../main.js";
 import { openEntry, prettyPath, toggleFav } from "../actions.js";
 import { placeIcon, PLACE_NOTE } from "./browse.js";
 import { COLLECTIONS } from "./collection.js";
-import { helpBtn, networkFolderGuide } from "../help.js";
+import { pageMenu, networkFolderGuide } from "../help.js";
 
 const KIND_LABEL = { pictures: "Pictures", videos: "Videos", sounds: "Sounds", documents: "Documents", archives: "Archives", drawings: "Drawings", code: "Code", other: "Other files" };
 const KIND_COLOR = { pictures: "var(--k-image)", videos: "var(--k-video)", sounds: "var(--k-sound)", documents: "var(--k-lock)", archives: "var(--k-zip)", drawings: "var(--k-drawing)", code: "var(--k-file)", other: "var(--k-folder)" };
@@ -59,11 +59,17 @@ export function homeScreen() {
   const placeTile = (r) => h("button", { class: "ptile", onclick: () => go(`files/${r.id}`) },
     h("div", { class: `tile k-place p-${r.id}`, style: { width: "48px", height: "48px" } }, icon(placeIcon(r.id), 26, 0.3)),
     h("div", { class: "txt" }, h("span", { class: "n" }, t(r.label)), PLACE_NOTE[r.id] ? h("span", { class: "m" }, t(PLACE_NOTE[r.id])) : null));
+  const recentCard = recent.length ? h("section", { class: "card home-recent" },
+    h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Recent")), h("a", { href: "#recent", style: { fontSize: "14px", fontWeight: 600, textDecoration: "none" } }, t("See all"))),
+    recent.map((r) => h("div", { class: "frow", style: { paddingInline: "0" }, onclick: () => openRecent(r.path) }, tile(kindFor(r.path)),
+      h("div", { class: "grow" }, h("div", { class: "name" }, r.path.split("/").pop()), h("div", { class: "meta" }, `${t(r.what)} ${ago(r.at)}`))))) : null;
   root.append(
     h("div", { class: "pad" },
-      h("div", { class: "row-flex head" }, h("h1", { class: "title grow" }, t("Files")), helpBtn("home")),
+      h("div", { class: "row-flex head" }, h("h1", { class: "title grow" }, t("Files")), pageMenu("home")),
       search),
     h("div", { class: "scroll", style: { padding: tablet ? "4px 28px 120px" : "4px 20px 110px", display: "flex", flexDirection: "column", gap: "22px" } },
+      // On a phone the last files come first, as in the Files apps on Android and iPhone.
+      tablet ? null : recentCard,
       h("section", { class: "places" }, roots.map(placeTile)),
       // Every photo, video, song… from all your folders, like the collections on a phone.
       h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
@@ -74,11 +80,7 @@ export function homeScreen() {
         h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Favourites"))),
         h("div", { style: { display: "grid", gridTemplateColumns: `repeat(${tablet ? 4 : 2}, minmax(0,1fr))`, gap: "10px" } }, favs.map(favTile))) : null,
       // Storage on the left and recent files on the right (one under the other on a phone).
-      h("div", { class: "home-pair" + (recent.length ? "" : " one") }, storage,
-      recent.length ? h("section", { class: "card home-recent" },
-        h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Recent")), h("a", { href: "#recent", style: { fontSize: "14px", fontWeight: 600, textDecoration: "none" } }, t("See all"))),
-        recent.map((r) => h("div", { class: "frow", style: { paddingInline: "0" }, onclick: () => openRecent(r.path) }, tile(kindFor(r.path)),
-          h("div", { class: "grow" }, h("div", { class: "name" }, r.path.split("/").pop()), h("div", { class: "meta" }, `${t(r.what)} ${ago(r.at)}`))))) : null),
+      tablet ? h("div", { class: "home-pair" + (recent.length ? "" : " one") }, storage, recentCard) : storage,
       favs.length ? null : h("div", { class: "muted", style: { fontSize: "13px" } }, t("Tip: use ··· › Add to favourites on any folder to keep it on this page."))),
     tabbar("files"));
   return { el: root };

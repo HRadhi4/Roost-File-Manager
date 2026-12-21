@@ -6,6 +6,7 @@ import { canUpload, changed, parentOf } from "../state.js";
 import { go } from "../main.js";
 import { guarded, fail, prettyPath } from "../actions.js";
 import { track } from "../jobs.js";
+import { pageMenu } from "../help.js";
 
 const kindOf = (name, dir) => {
   if (dir) return "folder";
@@ -121,7 +122,7 @@ export function archivePanel(entry, dir, opts = {}) {
       d.truncated ? h("div", { class: "muted", style: { fontSize: "12px" } }, t("Only the first 200,000 entries are shown.")) : null,
       // The buttons stay put at the bottom while the list moves under them.
       writable ? h("div", { class: "archive-actions" },
-        btn(n === st.items.length ? t("Extract all here") : t("Extract {n} chosen here", { n }), () => extract(dir, true, false), "dark", null),
+        btn(n === st.items.length ? t("Extract all here") : t("Extract {n} selected here", { n }), () => extract(dir, true, false), "dark", null),
         h("div", { class: "row-flex" }, btn(t("Extract to…"), chooseDest, "flex"), btn(t("Into a new folder"), () => extract(dir, true, true), "flex")))
         : h("div", { class: "note warn archive-actions" }, icon("info", 18), t("You can look inside, but not extract here.")));
     box.querySelector(".dark")?.toggleAttribute("disabled", n === 0 || !d.fits);
@@ -136,6 +137,6 @@ export function archivePanel(entry, dir, opts = {}) {
 export function archiveScreen(entry) {
   const dir = parentOf(entry.path);
   return h("div", { class: "screen" },
-    h("div", { class: "pad" }, h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => history.back(), { class: "bare" }), h("h1", { class: "title small grow" }, t("Look inside")))),
+    h("div", { class: "pad" }, h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => history.back(), { class: "bare" }), h("h1", { class: "title small grow" }, t("Look inside")), pageMenu("archive"))),
     h("div", { class: "archive-page" }, Object.assign(archivePanel(entry, dir), { className: "aside fill" })));
 }

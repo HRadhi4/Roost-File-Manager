@@ -5,6 +5,7 @@ import { h, ibtn, swap } from "../ui.js";
 import { go, tabbar, isTablet } from "../main.js";
 import { openEntry, fail } from "../actions.js";
 import { fileList } from "./browse.js";
+import { pageMenu } from "../help.js";
 
 /** [id, name, icon, tile colour] — the order they show on the Files home. */
 export const COLLECTIONS = [
@@ -42,7 +43,7 @@ export function collectionScreen(kind) {
         h("div", { class: "row-flex head" },
           ibtn(t("Back"), "arrow-left", () => (history.length > 1 ? history.back() : go("files")), { class: "bare" }),
           h("div", { class: "grow ttl" },
-            h("h1", { class: "title small" }, t(info ? info[1] : "Files")), h("div", { class: "muted" }, count)))),
+            h("h1", { class: "title small" }, t(info ? info[1] : "Files")), h("div", { class: "muted" }, count)), pageMenu("collection"))),
       body, tabbar("files"));
   }
 

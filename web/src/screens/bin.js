@@ -3,7 +3,7 @@ import { get, post } from "../api.js";
 import { t } from "../i18n.js";
 import { h, btn, tile, bytes, ago, ask, toast, swap } from "../ui.js";
 import { tabbar, backBtn } from "../main.js";
-import { helpBtn, networkFolderGuide } from "../help.js";
+import { pageMenu, networkFolderGuide } from "../help.js";
 import { fail, prettyPath } from "../actions.js";
 
 // The last bin seen, shown straight away while it is checked again.
@@ -17,7 +17,7 @@ export function binScreen() {
     swap(root,
       h("div", { class: "pad" },
         h("div", { class: "row-flex head" }, backBtn(), h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, t("Recycle bin")),
-          h("span", { class: "muted" }, t("Files stay {n} days, then go for good", { n: data?.days ?? 30 }))), helpBtn("bin")),
+          h("span", { class: "muted" }, t("Files stay {n} days, then go for good", { n: data?.days ?? 30 }))), pageMenu("bin")),
         data ? h("div", { style: { fontSize: "14px", fontWeight: 600 } }, (items.length === 1 ? t("1 item · {size}", { size: bytes(data.total) }) : t("{n} items · {size}", { n: items.length, size: bytes(data.total) }))) : null),
       h("div", { class: "scroll", style: { paddingBottom: "170px" } }, h("div", { class: "rows" },
         !data ? h("div", { class: "empty" }, t("Opening…"))

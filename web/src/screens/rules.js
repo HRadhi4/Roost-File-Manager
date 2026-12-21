@@ -6,6 +6,7 @@ import { tabbar, go } from "../main.js";
 import { fail, setRow, prettyPath } from "../actions.js";
 import { track } from "../jobs.js";
 import { pickLocalFolder, pickRemoteFolder } from "./network.js";
+import { pageMenu } from "../help.js";
 
 const EVERY = [[1, "Every hour"], [6, "Every 6 hours"], [24, "Every day"], [168, "Every week"]];
 
@@ -31,7 +32,7 @@ export function rulesScreen(tail) {
     swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => go("settings"), { class: "bare" }),
         h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Rules"))),
-        btn(t("New rule"), () => go("rules/new"), "primary", "plus"))),
+        btn(t("New rule"), () => go("rules/new"), "primary", "plus"), pageMenu("rules"))),
       h("div", { class: "scroll", style: { padding: "14px 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } },
         !data ? h("div", { class: "empty" }, t("Opening…"))
           : data.rules.length ? data.rules.map((r) => h("section", { class: "card", style: { padding: "14px", gap: "10px" } },
@@ -77,7 +78,7 @@ function ruleForm(id) {
     name.oninput = () => (st.name = name.value);
     swap(root,
       h("div", { class: "pad" }, h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => go("rules"), { class: "bare" }),
-        h("div", { class: "grow" }, h("h1", { class: "title small" }, id ? t("Change rule") : t("New rule"))))),
+        h("div", { class: "grow" }, h("h1", { class: "title small" }, id ? t("Change rule") : t("New rule"))), pageMenu("rules"))),
       h("div", { class: "scroll", style: { padding: "14px 20px 40px", display: "flex", flexDirection: "column", gap: "12px", maxWidth: "560px", width: "100%", marginInline: "auto" } },
         h("label", { class: "field" }, t("Name"), name),
         h("div", { class: "row-flex", style: { gap: "6px" } },

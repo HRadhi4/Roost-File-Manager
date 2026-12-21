@@ -4,6 +4,7 @@ import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, tile, bytes } from "../ui.js";
 import { tabbar, go } from "../main.js";
 import { openEntry, prettyPath, moreSheet } from "../actions.js";
+import { pageMenu } from "../help.js";
 
 const FILTERS = [["all", "All"], ["image", "Pictures"], ["drawing", "Drawings"], ["document", "Documents"], ["big", "Big files"], ["week", "This week"]];
 
@@ -63,7 +64,7 @@ export function searchScreen(tail) {
 
   root.append(
     h("div", { class: "pad", style: { paddingBottom: "12px" } },
-      h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => history.back(), { class: "bare" }), h("label", { class: "search grow" }, icon("search", 20), input)),
+      h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => history.back(), { class: "bare" }), h("label", { class: "search grow" }, icon("search", 20), input), pageMenu("search")),
       st.within ? h("div", { class: "row-flex muted", style: { fontSize: "13px" } }, t("Only in {where}", { where: prettyPath(st.within) }), h("a", { href: "#", onclick: (e) => { e.preventDefault(); st.within = ""; e.target.parentElement.remove(); run(); } }, t("Search everywhere"))) : null,
       filters),
     body, tabbar("files"));
