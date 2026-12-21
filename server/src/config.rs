@@ -152,8 +152,14 @@ pub fn detect_roots() -> Vec<Root> {
             add(id, label, p, w, &mut out);
         }
     }
+    // A folder mounted straight at /files (with files in it, not only folders) is one place, "Files".
+    let files_is_one = std::fs::read_dir(at("/files")).map(|rd| rd.flatten().any(|e| e.path().is_file())).unwrap_or(false);
+    if files_is_one {
+        add("files", "Files", at("/files"), true, &mut out);
+    }
     // Other folders someone mounted on purpose.
     for base in ["/files", "/mnt"] {
+        if base == "/files" && files_is_one { continue; }
         if let Ok(rd) = std::fs::read_dir(at(base)) {
             let mut kids: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
             kids.sort();

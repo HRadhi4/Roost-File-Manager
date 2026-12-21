@@ -10,6 +10,8 @@
 - Look inside an archive (phone): only the list moves; the Extract buttons stay at the bottom. Sizes no longer break over two lines.
 - Docker: finds Home Assistant's folder and address by itself and shows the same places as the App. Places can be renamed or added, even the whole Docker server. New guide: docs/DOCKER.md.
 - Docker: RFM_PUBLIC_URL is no longer needed; the address in the browser is used.
+- Docker: a folder mounted straight at /files shows as one place, Files.
+- Security: videos open only as real video files from this computer; a file that is secretly a playlist can't make the player read other files or reach the network.
 
 ## 0.8.4
 

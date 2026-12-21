@@ -30,6 +30,11 @@ fn tool(var: &str, name: &str) -> Option<PathBuf> {
 fn ffmpeg() -> Option<PathBuf> { tool("RFM_FFMPEG", "ffmpeg") }
 fn ffprobe() -> Option<PathBuf> { tool("RFM_FFPROBE", "ffprobe") }
 
+/// Only real video containers may be opened, and only as a local file: a "video" that is really a playlist
+/// (HLS, concat…) could otherwise make FFmpeg read other files or reach the network.
+const FORMATS: &str = "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,asf,mpeg,mpegts,mpegvideo,flv,ogg,h264,hevc,m4v,rm,dv,nut,wav,mp3,aac";
+const SAFE: [&str; 4] = ["-protocol_whitelist", "file", "-format_whitelist", FORMATS];
+
 fn slots() -> Arc<Semaphore> {
     static S: OnceLock<Arc<Semaphore>> = OnceLock::new();
     S.get_or_init(|| Arc::new(Semaphore::new(2))).clone()
@@ -56,6 +61,7 @@ pub async fn info(State(app): State<Arc<App>>, user: User, Query(q): Query<InfoQ
         std::time::Duration::from_secs(20),
         Command::new(probe)
             .args(["-v", "error", "-print_format", "json", "-show_format", "-show_streams"])
+            .args(SAFE)
             .arg(format!("file:{}", r.full.display()))
             .stdin(Stdio::null())
             .kill_on_drop(true)
@@ -116,6 +122,7 @@ pub async fn stream(State(app): State<Arc<App>>, user: User, Query(q): Query<Str
     if start > 0.0 {
         cmd.args(["-ss", &format!("{start:.3}")]);
     }
+    cmd.args(SAFE);
     cmd.arg("-i").arg(format!("file:{}", r.full.display()));
     cmd.args(["-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn"]);
     if q.copy {

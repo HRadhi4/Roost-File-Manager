@@ -253,7 +253,7 @@ function fitNames() {
     el.classList.toggle("two", two);
     el.style.whiteSpace = two ? "normal" : "nowrap";
     const fits = () => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= (two ? 42 : el.clientHeight + 1) && (two || el.scrollHeight <= el.clientHeight + 1);
-    el.textContent = soft(name);
+    if (el.textContent !== soft(name)) el.textContent = soft(name);
     if (!el.clientWidth || fits()) continue;
     const dot = name.lastIndexOf(".");
     const tail = Math.max(name.length - (dot > 0 ? dot : name.length), 0) + 6;
@@ -269,6 +269,13 @@ function fitNames() {
   }
 }
 const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitLabels); } };
-new MutationObserver(queueFit).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+// Only new elements (or something shown or hidden) can need fitting. Text that changes all the time, like typing
+// in the code editor or a video's clock, is skipped, so it costs nothing while you type or watch.
+new MutationObserver((records) => {
+  for (const r of records) {
+    if (r.target.closest?.(".cm-editor, .vbar")) continue;
+    if (r.type === "attributes" || [...r.addedNodes].some((n) => n.nodeType === 1)) return queueFit();
+  }
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
 addEventListener("resize", queueFit);
 document.fonts?.ready.then(queueFit);
