@@ -1,5 +1,9 @@
 # Changelog
 
+## Coming next
+
+- The row of place buttons stays where it is when you press one further along, instead of jumping back to the start.
+
 ## 0.8.10
 
 - Storage map: eight clearly different colours, matched exactly by the dots and bars in the list below it (folders inside "Others" take its colour too).

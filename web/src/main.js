@@ -230,6 +230,7 @@ function fitLabels() {
   document.querySelectorAll(".tblock.small").forEach((b) => b.classList.remove("small"));
   cutNames();
   fitBlocks();
+  keepChips();
   const groups = new Map();
   for (const el of document.querySelectorAll(FIT)) {
     if (!el.clientWidth) continue;
@@ -296,6 +297,27 @@ function fitBlocks() {
     const shortCut = name.textContent.includes("…") && name.textContent.length < 9;
     const over = size.scrollWidth > size.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 || shortCut || !el.clientWidth;
     el.classList.toggle("small", over);
+  }
+}
+// Rows of place buttons stay where you left them when the page redraws, and the chosen one is always in view,
+// so pressing a button far along the row doesn't throw the row back to its start.
+const chipScroll = new Map();
+const chipKey = (row) => [...row.querySelectorAll(".chip")].map((c) => c.textContent).join("|");
+document.addEventListener("scroll", (ev) => {
+  const row = ev.target;
+  if (row instanceof Element && row.classList.contains("chips")) chipScroll.set(chipKey(row), row.scrollLeft);
+}, { capture: true, passive: true });
+function keepChips() {
+  for (const row of document.querySelectorAll(".chips")) {
+    if (row.dataset.kept || row.scrollWidth <= row.clientWidth) continue;
+    row.dataset.kept = "1";
+    const saved = chipScroll.get(chipKey(row));
+    if (saved !== undefined) row.scrollLeft = saved;
+    const on = row.querySelector(".chip.on");
+    if (!on) continue;
+    const r = row.getBoundingClientRect(), c = on.getBoundingClientRect();
+    if (c.left < r.left + 8) row.scrollLeft -= r.left + 16 - c.left;
+    else if (c.right > r.right - 8) row.scrollLeft += c.right - r.right + 16;
   }
 }
 const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitLabels); } };
