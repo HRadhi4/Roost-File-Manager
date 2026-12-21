@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.8.5
 
 - Videos: MKV, AVI, WMV, MPEG, FLV, HEVC and older codecs now play. The App converts them while they play, with a bar that can jump anywhere and a choice of 480p, 720p or 1080p. MP4 and WebM still play directly.
 - Popups: tapping outside a popup closes only the popup. It no longer also opens the file or folder underneath.

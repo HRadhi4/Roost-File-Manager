@@ -1,5 +1,5 @@
 name: Roost File Manager
-version: "0.8.4"
+version: "0.8.5"
 slug: roost_file_manager
 description: A friendly, safe file manager for Home Assistant. Upload, search, open archives, edit code and connect servers.
 url: https://github.com/HRadhi4/Roost-File-Manager
