@@ -296,7 +296,7 @@ function videoViewer(e) {
   seek.addEventListener("change", () => { dragging = false; from(+seek.value); });
   qual.addEventListener("change", () => { quality = +qual.value; from(now()); });
   v.addEventListener("error", () => {
-    if (!converting && info?.can_convert) { note.textContent = t("This video is converted while it plays, so it may take a moment to start."); from(0); }
+    if (!converting && info?.can_convert) from(0);
     else if (converting) note.textContent = t("This video couldn't be played. Try a lower quality, or download it.");
     else note.textContent = t("Your browser can't play this video. Download it to watch it.");
   });
@@ -306,7 +306,7 @@ function videoViewer(e) {
     seek.max = String(Math.floor(i.duration || 0));
     if (i.duration) time.textContent = `0:00 / ${fmt(i.duration)}`;
     if (playsHere(i) || !i.can_convert) direct();
-    else { note.textContent = t("This video is converted while it plays, so it may take a moment to start."); from(0); }
+    else from(0);
   }).catch(() => direct());
   return { el: root, cleanup: () => { v.pause(); v.removeAttribute("src"); v.load(); } };
 }
