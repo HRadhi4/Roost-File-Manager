@@ -1,8 +1,8 @@
 # Changelog
 
-## Coming next
+## 0.8.7
 
-- Smaller update: the App now carries its own small FFmpeg, built only for what the players need, instead of the full one (about 15 MB instead of about 100 MB).
+- Smaller update: the App now carries its own small FFmpeg, built only for what the players need, instead of the full one (about 18 MB instead of about 250 MB).
 
 ## 0.8.6
 
