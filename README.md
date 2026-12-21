@@ -144,4 +144,4 @@ MIT. Fonts: Inter, Space Grotesk, JetBrains Mono and IBM Plex Sans Arabic, under
 
 The App's image also carries `dwg2dxf` from [GNU LibreDWG](https://github.com/LibreDWG/libredwg) (version 0.13.4), unchanged, to open DWG drawings. It is a separate program under the GNU GPL version 3 or later, run on its own. Its licence and the exact source address are in the image at `/usr/share/doc/libredwg/`.
 
-It also carries [FFmpeg](https://ffmpeg.org) from Debian, unchanged, to play videos the browser can't (MKV, AVI, WMV, HEVC and older codecs). It is a separate program under the GNU GPL/LGPL, run on its own. Its licence and source are in the image at `/usr/share/doc/ffmpeg/`.
+It also carries a small build of [FFmpeg](https://ffmpeg.org) 7.1.1 with [x264](https://www.videolan.org/developers/x264.html), made only for what the players need, to play videos the browser can't (MKV, AVI, WMV, HEVC and older codecs). They are separate programs under the GNU GPL version 2 or later, run on their own. Their licences and exact source addresses are in the image at `/usr/share/doc/ffmpeg/`.

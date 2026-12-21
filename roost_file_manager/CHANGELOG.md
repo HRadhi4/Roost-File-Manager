@@ -1,5 +1,9 @@
 # Changelog
 
+## Coming next
+
+- Smaller update: the App now carries its own small FFmpeg, built only for what the players need, instead of the full one (about 15 MB instead of about 100 MB).
+
 ## 0.8.6
 
 - New music player: the songs of the folder play one after another, with the song's own cover, shuffle, repeat (all or one song), speed, a sleep timer (15 or 30 minutes, an hour, or the end of the song), volume and Up next. The phone's lock screen shows the song and its controls.

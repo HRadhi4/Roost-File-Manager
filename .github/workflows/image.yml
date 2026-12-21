@@ -41,3 +41,28 @@ jobs:
         run: |
           docker run --rm --entrypoint /usr/local/bin/dwg2dxf rfm-test:amd64 --version
           docker run --rm --entrypoint /bin/cat rfm-test:amd64 /usr/share/doc/libredwg/SOURCE
+      - name: The small FFmpeg does everything the players need
+        if: matrix.arch == 'amd64'
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          mkdir -p t && cd t
+          printf '1\n00:00:01,000 --> 00:00:03,000\nHello\n' > a.srt
+          ffmpeg -v error -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=f=440 -t 6 -c:v libx265 -preset ultrafast -c:a ac3 a.mkv
+          ffmpeg -v error -i a.mkv -i a.srt -map 0 -map 1 -c copy b.mkv
+          ffmpeg -v error -f lavfi -i testsrc2=size=320x240:rate=25 -f lavfi -i sine=f=300 -t 4 -c:v mpeg4 -c:a libmp3lame c.avi
+          ffmpeg -v error -f lavfi -i sine=f=330:d=3 -f lavfi -i testsrc2=size=200x200:d=1 -map 0 -map 1 -c:a libmp3lame -c:v mjpeg -disposition:v attached_pic d.mp3
+          W="-protocol_whitelist file -format_whitelist matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,asf,mpeg,mpegts,mpegvideo,flv,ogg,h264,hevc,m4v,rm,dv,nut,wav,mp3,aac,flac,srt,ass,webvtt"
+          run() { docker run --rm -v "$PWD:/w" -w /w --entrypoint "$1" rfm-test:amd64 "${@:2}"; }
+          run /usr/local/bin/ffprobe -v error -print_format json -show_streams $W file:b.mkv | grep -q '"codec_name": "subrip"'
+          for f in a.mkv c.avi; do
+            run /usr/local/bin/ffmpeg -v error -nostdin -ss 1 $W -i file:$f -map 0:v:0 -map '0:a:0?' -sn -dn -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p -vf "scale=-2:'min(480,ih)'" -c:a aac -b:a 160k -ac 2 -movflags frag_keyframe+empty_moov+default_base_moof -f mp4 out-$f.mp4
+            ffprobe -v error -show_entries stream=codec_name -of csv=p=0 out-$f.mp4 | tr '\n' ' ' | grep -q 'h264 aac'
+          done
+          run /usr/local/bin/ffmpeg -v error -nostdin $W -i file:b.mkv -map 0:s:0 -f webvtt sub.vtt && grep -q Hello sub.vtt
+          run /usr/local/bin/ffmpeg -v error -nostdin -y $W -i file:d.mp3 -map 0:v:0 -frames:v 1 -vf "scale='min(480,iw)':-2" -q:v 4 -f image2 -c:v mjpeg cover.jpg && test -s cover.jpg
+          run /usr/local/bin/ffmpeg -v error -nostdin -y -ss 2 $W -i file:a.mkv -map 0:v:0 -frames:v 1 -vf "scale='min(320,iw)':-2" -q:v 4 -f image2 -c:v mjpeg still.jpg && test -s still.jpg
+          printf '#EXTM3U\n#EXTINF:10,\nfile:///etc/passwd\n' > trick.mkv
+          ! run /usr/local/bin/ffmpeg -v error -nostdin $W -i file:trick.mkv -f mp4 -movflags frag_keyframe+empty_moov pipe:1 | grep -q root
+          run /bin/ls -la /usr/local/bin
+          docker image ls rfm-test:amd64
