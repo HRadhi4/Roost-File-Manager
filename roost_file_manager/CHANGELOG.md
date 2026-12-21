@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.8.8
 
 - Works like the file managers you already know: a ⋮ menu at the top right of every page holds that page's options and its help.
 - "Selected" instead of "chosen". While selecting, the top shows ✕, how many are selected and Select all.
