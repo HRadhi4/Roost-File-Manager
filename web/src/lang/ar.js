@@ -885,5 +885,7 @@ export const AR = {
 "Save a picture of this moment keeps the picture you see, next to the video.": "«حفظ صورة من هذه اللحظة» يحفظ الصورة التي تراها بجانب الفيديو.",
 "A rule does a job by itself, like moving new photos into a folder or emptying a folder every week.": "القاعدة تنجز مهمة بنفسها، مثل نقل الصور الجديدة إلى مجلد أو تفريغ مجلد كل أسبوع.",
 "New rule asks what to do, where and when, in plain steps.": "«قاعدة جديدة» تسألك ماذا تفعل وأين ومتى، بخطوات بسيطة.",
-"Places": "الأماكن"
+"Places": "الأماكن",
+"Others": "أخرى",
+"Show": "عرض"
 };

@@ -883,5 +883,7 @@ export const ZH = {
 "Save a picture of this moment keeps the picture you see, next to the video.": "“保存此刻的画面”会把你看到的画面保存在视频旁边。",
 "A rule does a job by itself, like moving new photos into a folder or emptying a folder every week.": "规则会自动完成工作，例如把新照片移到某个文件夹，或每周清空一个文件夹。",
 "New rule asks what to do, where and when, in plain steps.": "“新建规则”会用简单的步骤询问做什么、在哪里以及何时做。",
-"Places": "位置"
+"Places": "位置",
+"Others": "其他",
+"Show": "显示"
 };

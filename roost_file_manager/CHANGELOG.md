@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.9
+
+- Storage map: every part is named. Big blocks show their name and size inside; tap any block, even a tiny one, to see its name and size under the map, and tap it again to look inside.
+- Very small folders are joined into one "Others" block that lists them.
+- The list of folders uses the same colours as the map, so it works as the map's key. On tablets and computers it sits beside the map.
+
 ## 0.8.8
 
 - Works like the file managers you already know: a ⋮ menu at the top right of every page holds that page's options and its help.

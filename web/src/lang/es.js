@@ -883,5 +883,7 @@ export const ES = {
 "Save a picture of this moment keeps the picture you see, next to the video.": "Guardar una imagen de este momento guarda lo que ves, junto al vídeo.",
 "A rule does a job by itself, like moving new photos into a folder or emptying a folder every week.": "Una regla hace un trabajo sola, como mover fotos nuevas a una carpeta o vaciar una carpeta cada semana.",
 "New rule asks what to do, where and when, in plain steps.": "Nueva regla pregunta qué hacer, dónde y cuándo, en pasos sencillos.",
-"Places": "Lugares"
+"Places": "Lugares",
+"Others": "Otros",
+"Show": "Mostrar"
 };

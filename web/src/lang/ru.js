@@ -883,5 +883,7 @@ export const RU = {
 "Save a picture of this moment keeps the picture you see, next to the video.": "«Сохранить кадр этого момента» сохраняет то, что вы видите, рядом с видео.",
 "A rule does a job by itself, like moving new photos into a folder or emptying a folder every week.": "Правило выполняет работу само, например переносит новые фото в папку или очищает папку каждую неделю.",
 "New rule asks what to do, where and when, in plain steps.": "«Новое правило» спрашивает, что делать, где и когда, простыми шагами.",
-"Places": "Места"
+"Places": "Места",
+"Others": "Другое",
+"Show": "Показать"
 };
