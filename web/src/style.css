@@ -352,7 +352,7 @@ input.num { width: 96px; height: 40px; border-radius: 12px; border: 1px solid va
 .tblock .ts { font-size: 12px; font-weight: 600; white-space: nowrap; max-width: 100%; overflow: hidden; }
 .tblock:hover:not(:disabled) { filter: brightness(0.96); }
 .tblock.small { padding: 0; }
-.tblock.small > span { display: none; }
+.tblock.small > span, .tblock.small > .tn.cut { display: none; }
 .tblock.on { box-shadow: inset 0 0 0 3px currentColor; }
 .tinfo { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .tinfo .tin { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
@@ -600,3 +600,19 @@ video::cue { background: rgba(0,0,0,.65); color: #fff; font-family: var(--font);
 .side-row:hover { background: var(--soft); }
 .side-row.on { background: var(--tab-on); color: var(--deep); font-weight: 600; }
 .side-txt { min-width: 0; overflow-wrap: anywhere; }
+
+/* Storage map colours: eight clearly different colours, the same in the map, the dots and the bars. */
+.sm0 { --c: #2F6FDB; } .sm1 { --c: #E07B00; } .sm2 { --c: #1F9D6B; } .sm3 { --c: #8A4FD8; }
+.sm4 { --c: #D6404E; } .sm5 { --c: #0E9BB0; } .sm6 { --c: #C9A100; } .sm7 { --c: #D24C9E; }
+.sm-loose { --c: #6B7280; } .sm-others { --c: #A39A8A; }
+.tblock[class*="sm"] { background: color-mix(in srgb, var(--c) 30%, var(--card)); color: var(--ink); }
+.tblock[class*="sm"] .ts { color: var(--ink); opacity: 0.8; }
+.tblock[class*="sm"].on { box-shadow: inset 0 0 0 3px var(--c); }
+.sdot[class*="sm"] { background: var(--c); border-color: var(--c); border-radius: 50%; }
+.sbar[class*="sm"] > div { background: var(--c); }
+.sbar[class*="sm"] { background: var(--soft); }
+.cut { white-space: nowrap; overflow: hidden; display: block; min-width: 0; }
+.tinfo .tin { overflow-wrap: normal; }
+.sbody .name.cut { overflow-wrap: normal; }
+:root[data-theme="dark"] .tblock[class*="sm"] { background: color-mix(in srgb, var(--c) 42%, var(--card)); }
+.tblock .tn.cut { display: block; }

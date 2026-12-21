@@ -227,6 +227,9 @@ let fitQueued = false;
 function fitLabels() {
   fitQueued = false;
   fitNames();
+  document.querySelectorAll(".tblock.small").forEach((b) => b.classList.remove("small"));
+  cutNames();
+  fitBlocks();
   const groups = new Map();
   for (const el of document.querySelectorAll(FIT)) {
     if (!el.clientWidth) continue;
@@ -266,6 +269,33 @@ function fitNames() {
     }
     const back = Math.min(tail, Math.max(1, best - 3));
     el.textContent = soft(name.slice(0, best - back)) + "…" + soft(name.slice(name.length - back));
+  }
+}
+// Names in lists and info lines stay on one line; a name too long is cut in the middle ("custom_c…nents"),
+// so its start and end both stay readable.
+function cutNames() {
+  for (const el of document.querySelectorAll(".cut[data-name]")) {
+    const name = el.dataset.name;
+    if (el.textContent !== name) el.textContent = name;
+    if (!el.clientWidth || el.scrollWidth <= el.clientWidth + 1) continue;
+    let lo = 2, hi = name.length - 1, best = 2;
+    const cut = (k) => name.slice(0, Math.ceil(k / 2)) + "…" + name.slice(name.length - Math.floor(k / 2));
+    while (lo <= hi) {
+      const k = (lo + hi) >> 1;
+      el.textContent = cut(k);
+      if (el.scrollWidth <= el.clientWidth + 1) { best = k; lo = k + 1; } else hi = k - 1;
+    }
+    el.textContent = cut(best);
+  }
+}
+// Storage map blocks keep their words only when the size fits whole and the name keeps enough letters to read.
+function fitBlocks() {
+  for (const el of document.querySelectorAll(".tblock")) {
+    const name = el.querySelector(".tn"), size = el.querySelector(".ts");
+    if (!name || !size) continue;
+    const shortCut = name.textContent.includes("…") && name.textContent.length < 9;
+    const over = size.scrollWidth > size.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 || shortCut || !el.clientWidth;
+    el.classList.toggle("small", over);
   }
 }
 const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitLabels); } };

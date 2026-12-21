@@ -1,5 +1,10 @@
 # Changelog
 
+## Coming next
+
+- Storage map: eight clearly different colours, matched exactly by the dots and bars in the list below it (folders inside "Others" take its colour too).
+- Long names stay on one line, cut in the middle (custom_…onents), in the map, under it and in the list.
+
 ## 0.8.9
 
 - Storage map: every part is named. Big blocks show their name and size inside; tap any block, even a tiny one, to see its name and size under the map, and tap it again to look inside.

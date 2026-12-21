@@ -23,16 +23,20 @@ export function storageScreen(tail) {
   const share = (n, of) => { if (!(of > 0)) return ""; const v = (n / of) * 100; return n > 0 && v < 1 ? "<1%" : `${Math.round(v)}%`; };
 
   // One colour per folder, the same in the map and in the list under it, so the list works as the map's key.
-  const TONES = ["k-folder", "k-image", "k-zip", "k-video", "k-drawing", "k-sound", "k-lock", "k-code"];
-  const toneOf = (g, i) => (g.name === "(files here)" ? "k-file" : TONES[i % TONES.length]);
-  const nameOf = (g) => (g.name === "(files here)" ? t("Files in this folder") : g.name);
+  // Eight clearly different colours, so each block is easy to match with its line in the list.
+  const toneOf = (g, i) => (g.name === "(files here)" ? "sm-loose" : `sm${i % 8}`);
+  const nameOf = (g) => (g.name === "(files here)" ? t("Files here") : g.name);
+  const nm = (text, cls = "") => h("span", { class: `cut ${cls}`, "data-name": text }, text);
   // Parts too small to show in the map (under 2%) are joined into one "Others" block.
   function parts() {
-    const rows = data.groups.filter((g) => g.size > 0).map((g, i) => ({ ...g, tone: toneOf(g, i) }));
+    let n = 0;
+    const rows = data.groups.filter((g) => g.size > 0).map((g) => ({ ...g, tone: g.name === "(files here)" ? toneOf(g) : toneOf(g, n++) }));
     const sum = rows.reduce((n, g) => n + g.size, 0) || 1;
     const big = [], small = [];
     rows.forEach((g, i) => ((i < 3 || g.size / sum >= 0.02) && big.length < 16 ? big : small).push(g));
     if (small.length === 1) big.push(small.pop());
+    // Folders inside "Others" take its colour in the list too, so the list always matches the map.
+    small.forEach((g) => { g.tone = "sm-others"; });
     return { rows, big, small };
   }
   let picked = null; // the block whose name and size show under the map
@@ -68,7 +72,7 @@ export function storageScreen(tail) {
    *  Blocks too small for words stay plain; tapping any block shows its name and size under the map. */
   function treemap() {
     const { big, small } = parts();
-    const items = small.length ? [...big, { name: t("Others"), others: small, size: small.reduce((n, g) => n + g.size, 0), tone: "k-file" }] : big;
+    const items = small.length ? [...big, { name: t("Others"), others: small, size: small.reduce((n, g) => n + g.size, 0), tone: "sm-others" }] : big;
     if (!items.length) return null;
     const box = h("div", { class: "tmap", role: "list", "aria-label": t("Storage map") });
     // Every block gets at least a finger-sized piece of the map (the numbers still say the real size).
@@ -113,7 +117,7 @@ export function storageScreen(tail) {
       const inside = g.others ? () => othersSheet(g.others) : g.name === "(files here)" ? null : () => go(`storage/${g.path}`, { replace: true });
       info.replaceChildren(
         h("span", { class: `sdot ${g.tone}` }),
-        h("div", { class: "grow", style: { minWidth: 0 } }, h("div", { class: "tin" }, g.others ? `${t("Others")} (${g.others.length})` : nameOf(g)), h("div", { class: "muted tis" }, `${bytes(g.size)} · ${share(g.size, data.used)}`)),
+        h("div", { class: "grow", style: { minWidth: 0 } }, nm(g.others ? `${t("Others")} (${g.others.length})` : nameOf(g), "tin"), h("div", { class: "muted tis" }, `${bytes(g.size)} · ${share(g.size, data.used)}`)),
         inside ? btn(g.others ? t("Show") : t("Look inside"), inside, "sm") : null,
         !g.others && g.name !== "(files here)" ? ibtn(t("Open {name}", { name: nameOf(g) }), "folder", () => go(`files/${g.path}`)) : null);
     };
@@ -129,18 +133,12 @@ export function storageScreen(tail) {
         // First tap shows what it is; tapping it again goes inside, like a double click.
         onclick: () => (el.classList.contains("on") && (g.others || g.name !== "(files here)") ? (g.others ? othersSheet(g.others) : go(`storage/${g.path}`, { replace: true })) : show(g, el)),
         onpointerenter: (ev) => { if (ev.pointerType === "mouse") show(g, el); },
-      }, h("span", { class: "tn" }, label), h("span", { class: "ts" }, `${bytes(g.size)} · ${share(g.size, data.used)}`));
+      }, nm(label, "tn"), h("span", { class: "ts" }, `${bytes(g.size)} · ${share(g.size, data.used)}`));
       blocks.push(el); box.append(el);
       if ((g.others ? "\u0000others" : g.path) === picked) first = [g, el];
     });
     box.style.aspectRatio = `100 / ${H}`;
-    // Words stay only in blocks where they fit whole; never cut in the middle of a word or number.
-    const fit = () => blocks.forEach((el) => {
-      el.classList.remove("small");
-      const over = [...el.children].some((c) => c.scrollWidth > c.clientWidth + 1) || el.scrollHeight > el.clientHeight + 1;
-      el.classList.toggle("small", over);
-    });
-    new ResizeObserver(fit).observe(box);
+    new ResizeObserver(() => window.dispatchEvent(new Event("resize"))).observe(box);
     show(...(first || [out[0].g, blocks[0]]));
     return h("section", { class: "card smap-map" }, h("h2", { class: "sub" }, t("Storage map")), box, info);
   }
@@ -151,7 +149,7 @@ export function storageScreen(tail) {
     h("div", { class: "smap-list", style: { padding: 0, background: "none", border: 0 } }, list.map((g) => h("div", { class: "srow" },
       h("button", { class: "grow sbody", disabled: g.name === "(files here)", onclick: () => { close(); go(`storage/${g.path}`, { replace: true }); } },
         h("span", { class: `sdot ${g.tone}` }),
-        h("span", { class: "name grow" }, nameOf(g)), h("b", { class: "sz" }, bytes(g.size)), h("span", { class: "muted pc" }, share(g.size, data.used)))))),
+        nm(nameOf(g), "name grow"), h("b", { class: "sz" }, bytes(g.size)), h("span", { class: "muted pc" }, share(g.size, data.used)))))),
   ]);
 
   /** Folders by size, biggest first. Tap one to look inside it here; the folder button opens it. */
@@ -162,12 +160,12 @@ export function storageScreen(tail) {
       h("h2", { class: "sub" }, t("What takes the space")),
       rows.length ? rows.map((g) => {
         const here = g.name === "(files here)";
-        const name = here ? t("Files in this folder") : g.name;
+        const name = nameOf(g);
         return h("div", { class: "srow" },
           h("button", { class: "grow sbody", disabled: here, onclick: () => go(`storage/${g.path}`, { replace: true }), "aria-label": here ? name : t("Look inside {name}", { name }) },
             h("span", { class: `sdot ${g.tone}` }),
             h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "5px", minWidth: 0 } },
-              h("div", { class: "row-flex", style: { gap: "8px" } }, h("span", { class: "name grow" }, name), h("b", { class: "sz" }, bytes(g.size)), h("span", { class: "muted pc" }, share(g.size, data.used))),
+              h("div", { class: "row-flex", style: { gap: "8px" } }, nm(name, "name grow"), h("b", { class: "sz" }, bytes(g.size)), h("span", { class: "muted pc" }, share(g.size, data.used))),
               h("div", { class: `sbar ${g.tone}` }, h("div", { style: { width: `${pct(g.size, top)}%` } })))),
           ibtn(t("Open {name}", { name }), "folder", () => go(`files/${g.path}`), { class: "bare" }));
       }) : h("div", { class: "muted" }, t("This folder is empty.")),
