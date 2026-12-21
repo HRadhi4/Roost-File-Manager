@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.8.10
 
 - Storage map: eight clearly different colours, matched exactly by the dots and bars in the list below it (folders inside "Others" take its colour too).
 - Long names stay on one line, cut in the middle (custom_…onents), in the map, under it and in the list.
