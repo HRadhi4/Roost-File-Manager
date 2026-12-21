@@ -889,5 +889,8 @@ export const AR = {
 "Others": "أخرى",
 "Show": "عرض",
 "Press and hold a file to select several. The ··· button shows everything you can do with one.": "اضغط مطولًا على ملف لتحديد عدة ملفات. زر ··· يعرض كل ما يمكنك فعله بملف واحد.",
-"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "انقر بالزر الأيمن على ملف، أو اضغط ···، لترى كل ما يمكنك فعله به. اضغط Ctrl مع النقر لتحديد عدة ملفات."
+"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "انقر بالزر الأيمن على ملف، أو اضغط ···، لترى كل ما يمكنك فعله به. اضغط Ctrl مع النقر لتحديد عدة ملفات.",
+"Press and hold a file, then More, for everything else you can do with it: lock, hide, favourites and more.": "اضغط مطولًا على ملف، ثم «المزيد»، لكل ما يمكنك فعله به: القفل والإخفاء والمفضلة وغير ذلك.",
+"Press and hold a file to select it. More shows everything else you can do with it.": "اضغط مطولًا على ملف لتحديده. «المزيد» يعرض كل ما يمكنك فعله به.",
+"Right-click a file to see everything you can do with it. Hold Ctrl to select several.": "انقر بالزر الأيمن على ملف لترى كل ما يمكنك فعله به. اضغط Ctrl مع النقر لتحديد عدة ملفات."
 };

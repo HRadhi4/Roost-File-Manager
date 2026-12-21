@@ -130,12 +130,11 @@ function fileList(entries, opts) {
       common.ondragleave = (ev) => ev.currentTarget.classList.remove("drop");
       common.ondrop = (ev) => { ev.preventDefault(); ev.stopPropagation(); ev.currentTarget.classList.remove("drop"); handleDrop(ev, e.path); };
     }
-    const right = S.selecting || isSel
-      ? h("span", { class: "check" }, icon(isSel ? "check" : "select-box", 24, isSel ? 0.3 : 0))
-      : h("button", { class: "ibtn bare", "aria-label": t("More for {name}", { name: e.name }), title: t("More"), onclick: (ev) => { ev.stopPropagation(); moreSheet(e, dir); } }, icon("more", 22, 0));
+    // No ⋯ on each file: press and hold (or right-click) selects it, and More in the bar below holds the rest.
+    const right = S.selecting || isSel ? h("span", { class: "check" }, icon(isSel ? "check" : "select-box", 24, isSel ? 0.3 : 0)) : null;
     if (grid) {
       wrap.append(h("div", { class: `gtile ${isSel ? "sel" : ""}`, ...common },
-        S.selecting || isSel ? h("span", { class: "gcheck" + (isSel ? " on" : ""), "aria-hidden": "true" }, isSel ? icon("check", 18, 0) : null) : h("button", { class: "ibtn bare gmore", "aria-label": t("More for {name}", { name: e.name }), title: t("More"), onclick: (ev) => { ev.stopPropagation(); moreSheet(e, dir); } }, icon("more", 20, 0)),
+        S.selecting || isSel ? h("span", { class: "gcheck" + (isSel ? " on" : ""), "aria-hidden": "true" }, isSel ? icon("check", 18, 0) : null) : null,
         h("div", { class: `pic k-${e.kind}` }, thumbOr(e, "big")),
         h("div", { class: "txt" }, h("span", { class: "n cut", title: e.name, "data-name": e.name }, e.name), h("span", { class: "m" }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : S.prefs.grid_size === "small" ? bytes(e.size) : `${bytes(e.size)} · ${when(e.modified)}`))));
     } else {
@@ -303,13 +302,15 @@ export function browseScreen(path) {
     const b = ([label, ic, fn, ok]) => h("button", { onclick: fn, disabled: !ok, "aria-label": label }, icon(ic, 22), label);
     const main = acts.filter((a) => a[4]);
     const rest = acts.filter((a) => !a[4] && a[3]);
-    const more = b([t("More"), "more", () => sheet((close) => [
+    const one = n === 1 ? st.entries.find((x) => x.path === paths[0]) : null;
+    const more = one ? b([t("More"), "more", () => moreSheet(one, path, { skip: main.map((a) => a[0]) }), true]) : b([t("More"), "more", () => sheet((close) => [
       sheetTitle(t("{n} selected", { n })),
       h("div", { class: "actgrid" }, rest.map(([label, ic, fn]) => h("button", { onclick: () => { close(); fn(); } }, icon(ic, 24), h("span", null, label)))),
     ]), rest.length > 0]);
     if (tablet) {
       return h("div", { class: "selbar", role: "toolbar", "aria-label": t("Selected items") },
         h("span", { class: "count" }, t("{n} selected", { n })), main.map(b), rest.map(b),
+        one ? b([t("More"), "more", () => moreSheet(one, path, { skip: [...main, ...rest].map((a) => a[0]) }), true]) : null,
         b([t("Done"), "close", () => { S.selection.clear(); S.selecting = false; draw(); }, true]));
     }
     return h("div", { class: "selbar fit", role: "toolbar", "aria-label": t("Selected items") }, main.map(b), more);
@@ -352,8 +353,8 @@ export function browseScreen(path) {
       // Shown once, until "Got it": the actions that are otherwise hidden behind a press.
       const touch = matchMedia("(pointer: coarse)").matches;
       const holdTip = st.entries.length ? tip("hold", touch
-        ? t("Press and hold a file to select several. The ··· button shows everything you can do with one.")
-        : t("Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.")) : null;
+        ? t("Press and hold a file to select it. More shows everything else you can do with it.")
+        : t("Right-click a file to see everything you can do with it. Hold Ctrl to select several.")) : null;
       body = tablet
         ? h("div", { class: "row-flex", style: { gap: "20px", alignItems: "flex-start", flexGrow: 1, minHeight: 0, padding: "0 28px" } },
             h("div", { class: "grow scroll", style: { alignSelf: "stretch" } }, holdTip, list), sidePanel())

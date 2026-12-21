@@ -156,7 +156,7 @@ Support the work on [Patreon](https://www.patreon.com/c/HRadhi4).
 
 ## Licence
 
-MIT. Fonts: Inter, Space Grotesk, JetBrains Mono and IBM Plex Sans Arabic, under the SIL Open Font License.
+MIT. Fonts: Inter, JetBrains Mono and IBM Plex Sans Arabic, under the SIL Open Font License.
 
 The App's image also carries `dwg2dxf` from [GNU LibreDWG](https://github.com/LibreDWG/libredwg) (version 0.13.4), unchanged, to open DWG drawings. It is a separate program under the GNU GPL version 3 or later, run on its own. Its licence and the exact source address are in the image at `/usr/share/doc/libredwg/`.
 

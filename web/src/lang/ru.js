@@ -887,5 +887,8 @@ export const RU = {
 "Others": "Другое",
 "Show": "Показать",
 "Press and hold a file to select several. The ··· button shows everything you can do with one.": "Нажмите и удерживайте файл, чтобы выбрать несколько. Кнопка ··· показывает всё, что можно сделать с одним файлом.",
-"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "Щёлкните файл правой кнопкой или нажмите ···, чтобы увидеть все действия с ним. Удерживайте Ctrl, чтобы выбрать несколько."
+"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "Щёлкните файл правой кнопкой или нажмите ···, чтобы увидеть все действия с ним. Удерживайте Ctrl, чтобы выбрать несколько.",
+"Press and hold a file, then More, for everything else you can do with it: lock, hide, favourites and more.": "Нажмите и удерживайте файл, затем «Ещё» — там всё остальное: блокировка, скрытие, избранное и другое.",
+"Press and hold a file to select it. More shows everything else you can do with it.": "Нажмите и удерживайте файл, чтобы выбрать его. «Ещё» показывает все остальные действия с ним.",
+"Right-click a file to see everything you can do with it. Hold Ctrl to select several.": "Щёлкните файл правой кнопкой, чтобы увидеть все действия с ним. Удерживайте Ctrl, чтобы выбрать несколько."
 };

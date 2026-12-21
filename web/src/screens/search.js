@@ -14,6 +14,7 @@ function marked(text, q) {
   return [text.slice(0, i), h("mark", null, text.slice(i, i + q.length)), text.slice(i + q.length)];
 }
 
+let holdT = 0, held = false;
 export function searchScreen(tail) {
   const [qRaw, withinRaw] = tail.split("?");
   const st = { q: decodeURIComponent(qRaw || ""), within: decodeURIComponent(withinRaw || ""), filter: "all", res: null, error: null };
@@ -54,10 +55,12 @@ export function searchScreen(tail) {
       h("div", { class: "muted", style: { fontSize: "13px", padding: "0 20px 6px" } },
         r.results.length ? t("{n} found in {places} · names and words inside files", { n: r.results.length + (r.truncated ? "+" : ""), places: r.places.join(", ") }) : t("Nothing found.")),
       h("div", { class: "rows", style: { marginTop: 0 } }, r.results.map((e) => [
-        h("div", { class: "frow", onclick: () => openEntry(e) }, tile(e.kind),
+        h("div", { class: "frow", onclick: () => { if (!held) openEntry(e); held = false; }, oncontextmenu: (ev) => { ev.preventDefault(); moreSheet(e, e.where); },
+          // Press and hold shows everything you can do with it, as in the folders.
+          onpointerdown: () => { clearTimeout(holdT); holdT = setTimeout(() => { held = true; moreSheet(e, e.where); }, 500); },
+          onpointerup: () => clearTimeout(holdT), onpointercancel: () => clearTimeout(holdT), onpointermove: (ev) => { if (Math.abs(ev.movementY) > 4) clearTimeout(holdT); } }, tile(e.kind),
           h("div", { class: "grow" }, h("div", { class: "name" }, marked(e.name, st.q)),
-            h("div", { class: "meta" }, e.line ? t("{where} · found inside, line {n}", { where: prettyPath(e.where), n: e.line }) : `${prettyPath(e.where)}${e.dir ? "" : " · " + bytes(e.size)}`)),
-          h("button", { class: "ibtn bare", "aria-label": t("More for {name}", { name: e.name }), onclick: (ev) => { ev.stopPropagation(); moreSheet(e, e.where); } }, icon("more", 22, 0))),
+            h("div", { class: "meta" }, e.line ? t("{where} · found inside, line {n}", { where: prettyPath(e.where), n: e.line }) : `${prettyPath(e.where)}${e.dir ? "" : " · " + bytes(e.size)}`)),),
         e.snippet ? h("div", { class: "snippet" }, marked(e.snippet, st.q)) : null,
       ])));
   }

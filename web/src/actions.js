@@ -341,7 +341,7 @@ export function prettyPath(p) {
 }
 
 /** The "…" menu of one file or folder. */
-export function moreSheet(e, dir) {
+export function moreSheet(e, dir, { skip = [] } = {}) {
   const p = e.path;
   const items = [
     [t("Open"), e.dir ? "folder" : "eye", () => openEntry(e)],
@@ -361,9 +361,9 @@ export function moreSheet(e, dir) {
     [isFav(p) ? t("Remove from favourites") : t("Add to favourites"), "star", () => toggleFav(p)],
     [t("Details"), "info", () => details(p)],
     canEdit(p) && [t("Delete"), "bin", () => deletePaths([p]), "danger"],
-  ].filter(Boolean);
+  ].filter(Boolean).filter(([label]) => !skip.includes(label));
   sheet((close) => [
-    h("div", { class: "row-flex" }, tile(e.kind, 44), h("div", { class: "grow" }, h("div", { style: { fontWeight: 600, fontSize: "16px", overflowWrap: "anywhere" } }, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : `${bytes(e.size)} · ${when(e.modified)}`))),
+    h("div", { class: "row-flex" }, tile(e.kind, 44), h("div", { class: "grow" }, h("span", { class: "cut", "data-name": e.name, style: { fontWeight: 600, fontSize: "16px" } }, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : `${bytes(e.size)} · ${when(e.modified)}`))),
     h("div", { style: { display: "flex", flexDirection: "column" } }, items.map(([label, ic, fn, cls]) =>
       h("button", { class: "frow", style: { paddingInline: "4px", color: cls === "danger" ? "var(--bad-fg)" : "" }, onclick: () => { close(); fn(); } }, icon(ic, 22), h("span", { style: { fontSize: "15px", fontWeight: 500 } }, label)))),
   ]);

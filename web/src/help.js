@@ -15,7 +15,7 @@ const HELP = {
   folder: [
     ["folder", "Tap a folder to open it, and a file to look at it or change it."],
     ["select-box", "Press and hold (or right-click) to select several. Then move, copy, share or delete them together."],
-    ["more", "The ··· button shows everything you can do with one file: rename, share, lock, hide and more."],
+    ["more", "Press and hold a file, then More, for everything else you can do with it: lock, hide, favourites and more."],
     ["upload", "Upload puts files from this phone or computer here. You can also drag files onto the page."],
     ["undo", "Made a mistake? Delete, move and copy can be undone from the message that shows after."],
   ],

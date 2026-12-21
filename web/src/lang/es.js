@@ -887,5 +887,8 @@ export const ES = {
 "Others": "Otros",
 "Show": "Mostrar",
 "Press and hold a file to select several. The ··· button shows everything you can do with one.": "Mantén pulsado un archivo para seleccionar varios. El botón ··· muestra todo lo que puedes hacer con uno.",
-"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "Haz clic derecho en un archivo, o pulsa ···, para ver todo lo que puedes hacer con él. Mantén Ctrl para seleccionar varios."
+"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "Haz clic derecho en un archivo, o pulsa ···, para ver todo lo que puedes hacer con él. Mantén Ctrl para seleccionar varios.",
+"Press and hold a file, then More, for everything else you can do with it: lock, hide, favourites and more.": "Mantén pulsado un archivo y luego Más para todo lo demás que puedes hacer: bloquear, ocultar, favoritos y más.",
+"Press and hold a file to select it. More shows everything else you can do with it.": "Mantén pulsado un archivo para seleccionarlo. Más muestra todo lo demás que puedes hacer con él.",
+"Right-click a file to see everything you can do with it. Hold Ctrl to select several.": "Haz clic derecho en un archivo para ver todo lo que puedes hacer con él. Mantén Ctrl para seleccionar varios."
 };

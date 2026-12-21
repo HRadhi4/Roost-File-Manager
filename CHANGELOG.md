@@ -1,5 +1,10 @@
 # Changelog
 
+## Coming next
+
+- One font for everything in each language (Inter, IBM Plex Sans Arabic for Arabic, the system's Chinese font for Chinese); the separate heading font is gone, which also makes the App a little smaller.
+- No ··· button on every file and folder. Press and hold to select, then More in the bar holds everything else (Open, Download, Look inside, Lock, Hide, Favourites, Details…). Right-click still works on computers, and press and hold works in search results.
+
 ## 0.8.11
 
 - The row of place buttons stays where it is when you press one further along, instead of jumping back to the start.

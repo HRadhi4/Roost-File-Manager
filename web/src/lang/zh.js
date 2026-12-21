@@ -887,5 +887,8 @@ export const ZH = {
 "Others": "其他",
 "Show": "显示",
 "Press and hold a file to select several. The ··· button shows everything you can do with one.": "长按一个文件可选择多个。··· 按钮会显示可对单个文件执行的所有操作。",
-"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "右键单击文件或点按 ···，即可查看可对它执行的所有操作。按住 Ctrl 可选择多个。"
+"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "右键单击文件或点按 ···，即可查看可对它执行的所有操作。按住 Ctrl 可选择多个。",
+"Press and hold a file, then More, for everything else you can do with it: lock, hide, favourites and more.": "长按文件，再点“更多”，即可进行其他操作：加锁、隐藏、收藏等。",
+"Press and hold a file to select it. More shows everything else you can do with it.": "长按文件即可选中。“更多”会显示可对它执行的其他所有操作。",
+"Right-click a file to see everything you can do with it. Hold Ctrl to select several.": "右键单击文件即可查看可对它执行的所有操作。按住 Ctrl 可选择多个。"
 };
