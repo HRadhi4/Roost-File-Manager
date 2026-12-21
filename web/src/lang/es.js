@@ -885,5 +885,7 @@ export const ES = {
 "New rule asks what to do, where and when, in plain steps.": "Nueva regla pregunta qué hacer, dónde y cuándo, en pasos sencillos.",
 "Places": "Lugares",
 "Others": "Otros",
-"Show": "Mostrar"
+"Show": "Mostrar",
+"Press and hold a file to select several. The ··· button shows everything you can do with one.": "Mantén pulsado un archivo para seleccionar varios. El botón ··· muestra todo lo que puedes hacer con uno.",
+"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "Haz clic derecho en un archivo, o pulsa ···, para ver todo lo que puedes hacer con él. Mantén Ctrl para seleccionar varios."
 };

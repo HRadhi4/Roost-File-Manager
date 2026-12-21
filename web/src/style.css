@@ -173,7 +173,7 @@ h2.sub { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
 .tablet .sheet { border-radius: 28px; padding-top: 24px; }
 .handle { width: 40px; height: 5px; border-radius: 3px; background: #D9D2C3; align-self: center; flex-shrink: 0; }
 .tablet .handle { display: none; }
-.sheet h1 { margin: 0; font-family: var(--head); font-size: 23px; font-weight: 600; }
+.sheet h1 { margin: 0; font-family: var(--font); font-size: 22px; font-weight: 600; letter-spacing: -0.2px; }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sheet, .sheet-wrap { animation: none; } .bar > div { transition: none; } }
@@ -375,7 +375,7 @@ body:not(.tablet) .keys::-webkit-scrollbar { display: none; }
 /* Boxes side by side always match in size, whatever the language: they grow together with the longest text. */
 .even-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
 .theme-opt { justify-content: flex-start; text-align: center; overflow-wrap: normal; word-break: normal; }
-.places, .kinds, .actgrid, .grid { grid-auto-rows: 1fr; }
+.places, .kinds, .actgrid { grid-auto-rows: 1fr; }
 .ptile, .ktile, .gtile { height: 100%; }
 
 /* Grid tile sizes, chosen in View. */
@@ -616,3 +616,12 @@ video::cue { background: rgba(0,0,0,.65); color: #fff; font-family: var(--font);
 .sbody .name.cut { overflow-wrap: normal; }
 :root[data-theme="dark"] .tblock[class*="sm"] { background: color-mix(in srgb, var(--c) 42%, var(--card)); }
 .tblock .tn.cut { display: block; }
+
+/* Grid tiles: all the same size, name on one line (cut in the middle when long), like phone file managers. */
+.gtile .n.cut { overflow-wrap: normal; }
+.grid.gs-small .gtile { padding: 8px; gap: 8px; border-radius: 16px; }
+.grid.gs-small .gtile .txt { padding: 0 2px 2px; }
+.grid.gs-small .gtile .m { font-size: 12px; }
+.grid.gs-small .gtile .gmore { top: 10px; inset-inline-end: 10px; width: 28px; height: 28px; }
+body:not(.tablet) .grid { padding-inline: 16px; margin-top: 10px; gap: 10px; }
+.fab svg path:first-child:not(:last-child) { display: none; }

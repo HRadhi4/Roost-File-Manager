@@ -885,5 +885,7 @@ export const ZH = {
 "New rule asks what to do, where and when, in plain steps.": "“新建规则”会用简单的步骤询问做什么、在哪里以及何时做。",
 "Places": "位置",
 "Others": "其他",
-"Show": "显示"
+"Show": "显示",
+"Press and hold a file to select several. The ··· button shows everything you can do with one.": "长按一个文件可选择多个。··· 按钮会显示可对单个文件执行的所有操作。",
+"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "右键单击文件或点按 ···，即可查看可对它执行的所有操作。按住 Ctrl 可选择多个。"
 };

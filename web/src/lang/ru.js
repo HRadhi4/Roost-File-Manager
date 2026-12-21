@@ -885,5 +885,7 @@ export const RU = {
 "New rule asks what to do, where and when, in plain steps.": "«Новое правило» спрашивает, что делать, где и когда, простыми шагами.",
 "Places": "Места",
 "Others": "Другое",
-"Show": "Показать"
+"Show": "Показать",
+"Press and hold a file to select several. The ··· button shows everything you can do with one.": "Нажмите и удерживайте файл, чтобы выбрать несколько. Кнопка ··· показывает всё, что можно сделать с одним файлом.",
+"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "Щёлкните файл правой кнопкой или нажмите ···, чтобы увидеть все действия с ним. Удерживайте Ctrl, чтобы выбрать несколько."
 };

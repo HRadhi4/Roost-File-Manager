@@ -887,5 +887,7 @@ export const AR = {
 "New rule asks what to do, where and when, in plain steps.": "«قاعدة جديدة» تسألك ماذا تفعل وأين ومتى، بخطوات بسيطة.",
 "Places": "الأماكن",
 "Others": "أخرى",
-"Show": "عرض"
+"Show": "عرض",
+"Press and hold a file to select several. The ··· button shows everything you can do with one.": "اضغط مطولًا على ملف لتحديد عدة ملفات. زر ··· يعرض كل ما يمكنك فعله بملف واحد.",
+"Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.": "انقر بالزر الأيمن على ملف، أو اضغط ···، لترى كل ما يمكنك فعله به. اضغط Ctrl مع النقر لتحديد عدة ملفات."
 };

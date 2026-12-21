@@ -137,7 +137,7 @@ function fileList(entries, opts) {
       wrap.append(h("div", { class: `gtile ${isSel ? "sel" : ""}`, ...common },
         S.selecting || isSel ? h("span", { class: "gcheck" + (isSel ? " on" : ""), "aria-hidden": "true" }, isSel ? icon("check", 18, 0) : null) : h("button", { class: "ibtn bare gmore", "aria-label": t("More for {name}", { name: e.name }), title: t("More"), onclick: (ev) => { ev.stopPropagation(); moreSheet(e, dir); } }, icon("more", 20, 0)),
         h("div", { class: `pic k-${e.kind}` }, thumbOr(e, "big")),
-        h("div", { class: "txt" }, h("span", { class: "n", title: e.name }, nameText(e.name)), h("span", { class: "m" }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : `${bytes(e.size)} · ${when(e.modified)}`))));
+        h("div", { class: "txt" }, h("span", { class: "n cut", title: e.name, "data-name": e.name }, e.name), h("span", { class: "m" }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : S.prefs.grid_size === "small" ? bytes(e.size) : `${bytes(e.size)} · ${when(e.modified)}`))));
     } else {
       wrap.append(h("div", { class: `frow ${isSel ? "sel" : ""}`, ...common },
         thumbOr(e), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("div", { class: "name", title: e.name }, nameText(e.name)), h("div", { class: "meta" }, meta(e))), right));
@@ -351,8 +351,8 @@ export function browseScreen(path) {
       // Shown once, until "Got it": the actions that are otherwise hidden behind a press.
       const touch = matchMedia("(pointer: coarse)").matches;
       const holdTip = st.entries.length ? tip("hold", touch
-        ? t("Press and hold a file to choose several. The ··· button shows everything you can do with one.")
-        : t("Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to choose several.")) : null;
+        ? t("Press and hold a file to select several. The ··· button shows everything you can do with one.")
+        : t("Right-click a file, or press ···, to see everything you can do with it. Hold Ctrl to select several.")) : null;
       body = tablet
         ? h("div", { class: "row-flex", style: { gap: "20px", alignItems: "flex-start", flexGrow: 1, minHeight: 0, padding: "0 28px" } },
             h("div", { class: "grow scroll", style: { alignSelf: "stretch" } }, holdTip, list), sidePanel())

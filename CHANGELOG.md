@@ -4,6 +4,8 @@
 
 - Storage map: eight clearly different colours, matched exactly by the dots and bars in the list below it (folders inside "Others" take its colour too).
 - Long names stay on one line, cut in the middle (custom_…onents), in the map, under it and in the list.
+- Grid view: tiles stay compact; one long name no longer stretches every tile. Names stay on one line, cut in the middle when long.
+- The New menu's title uses the same letters as the rest of the menu.
 
 ## 0.8.9
 
