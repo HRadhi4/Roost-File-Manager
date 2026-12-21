@@ -3,6 +3,7 @@ import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, toast, ask } from "../ui.js";
 import { nameOf, parentOf, canEdit, canUpload, changed } from "../state.js";
+import { addFiles } from "../upload.js";
 import { go, isTablet, backBtn } from "../main.js";
 import { guarded, fail, download, prettyPath, shareLink } from "../actions.js";
 import { archiveScreen } from "./archive.js";
@@ -190,61 +191,182 @@ function svgViewer(e) {
 }
 
 // ---------- sound ----------
+// A music player: the songs of the same folder play one after another, with shuffle, repeat, speed, a sleep timer,
+// volume and Home Assistant speakers. Changing song keeps playing in place (no page reload); the address follows.
+const SPEEDS = [1, 1.25, 1.5, 2, 0.5, 0.75];
+const extOf = (n) => (n.includes(".") ? n.split(".").pop().toUpperCase() : "");
+let volumeNow = 1;
+
+async function folderOf(e, kind) {
+  try {
+    const r = await get("list", { path: parentOf(e.path) });
+    const list = (r.entries || []).filter((x) => !x.dir && x.kind === kind && !x.protected);
+    list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    return list.length ? list : [e];
+  } catch { return [e]; }
+}
+
 function soundViewer(e) {
-  const root = h("div", { class: "screen" });
-  const audio = h("audio", { src: url("raw", { path: e.path }), preload: "metadata" });
-  const bars = 48;
-  const wave = h("div", { class: "wave", role: "slider", "aria-label": t("Position"), tabindex: "0" });
-  let peaks = Array.from({ length: bars }, (_, i) => 0.25 + 0.75 * Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.21)));
-  const timeL = h("span"), timeR = h("span", { style: { marginInlineStart: "auto" } });
-  const playBtn = h("button", { "aria-label": t("Play"), style: { width: "64px", height: "64px", borderRadius: "32px", border: 0, background: "var(--accent)", color: "#1E1C18", display: "flex", alignItems: "center", justifyContent: "center" } }, icon("play", 28));
-  const fmt = (s) => (isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
-  const draw = () => {
-    const p = audio.duration ? audio.currentTime / audio.duration : 0;
-    wave.replaceChildren(...peaks.map((v, i) => h("div", { class: i / bars < p ? "p" : "", style: { height: Math.round(8 + v * 46) + "px" } })));
-    wave.setAttribute("aria-valuenow", Math.round(p * 100));
-    timeL.textContent = fmt(audio.currentTime);
-    timeR.textContent = fmt(audio.duration);
-    playBtn.replaceChildren(icon(audio.paused ? "play" : "pause", 28));
-    playBtn.setAttribute("aria-label", audio.paused ? t("Play") : t("Pause"));
-  };
-  ["timeupdate", "play", "pause", "loadedmetadata", "ended"].forEach((ev) => audio.addEventListener(ev, draw));
-  playBtn.onclick = () => (audio.paused ? audio.play() : audio.pause());
-  wave.onclick = (ev) => { const r = wave.getBoundingClientRect(); let x = (ev.clientX - r.left) / r.width; if (document.dir === "rtl") x = 1 - x; audio.currentTime = x * (audio.duration || 0); };
-  wave.onkeydown = (ev) => { if (ev.key === "ArrowRight") audio.currentTime += 5; if (ev.key === "ArrowLeft") audio.currentTime -= 5; };
-  // The real shape of the sound, for files small enough to read quickly.
-  if (e.size < 25e6 && window.AudioContext) {
-    fetch(url("raw", { path: e.path })).then((r) => r.arrayBuffer()).then((b) => new AudioContext().decodeAudioData(b)).then((buf) => {
-      const d = buf.getChannelData(0), step = Math.floor(d.length / bars);
-      peaks = Array.from({ length: bars }, (_, i) => { let m = 0; for (let j = i * step; j < (i + 1) * step; j += 64) m = Math.max(m, Math.abs(d[j])); return m; });
-      const max = Math.max(...peaks, 0.01);
-      peaks = peaks.map((v) => 0.12 + (0.88 * v) / max);
-      draw();
-    }).catch(() => {});
+  const tablet = isTablet();
+  const root = h("div", { class: "screen mplayer" + (tablet ? " wide" : "") });
+  const audio = h("audio", { preload: "metadata" });
+  audio.volume = volumeNow;
+  let list = [e], idx = 0, shuffle = false, repeat = "off", sleepAt = 0, sleepEnd = false, sleepTick = 0, order = [0];
+  const cur = () => list[idx];
+
+  // Picture: the song's own cover when it has one, else the sound's shape.
+  const art = h("div", { class: "mart" });
+  const nameEl = h("h2", { class: "mname" });
+  const metaEl = h("div", { class: "mmeta" });
+  const seek = h("input", { type: "range", min: "0", max: "1000", step: "1", value: "0", class: "mseek", "aria-label": t("Position") });
+  const tL = h("span"), tR = h("span");
+  const playB = h("button", { class: "mplay", "aria-label": t("Play") }, icon("play", 30, 0));
+  const shuffleB = ibtn(t("Shuffle"), "shuffle", () => { shuffle = !shuffle; makeOrder(); draw(); }, { class: "bare round" });
+  const repeatB = ibtn(t("Repeat"), "repeat", () => { repeat = { off: "all", all: "one", one: "off" }[repeat]; draw(); }, { class: "bare round" });
+  const prevB = ibtn(t("Previous"), "skip-previous", () => step(-1), { class: "round mside" });
+  const nextB = ibtn(t("Next"), "skip-next", () => step(1), { class: "round mside" });
+  const speedB = btn("1×", () => { const i = (SPEEDS.indexOf(audio.playbackRate) + 1) % SPEEDS.length; audio.playbackRate = SPEEDS[i]; draw(); }, "sm");
+  const sleepB = btn(t("Sleep"), () => sleepSheet(), "sm", "sleep-timer");
+  const volB = btn("", () => volumeSheet(), "sm", "volume-up");
+  const speakerB = btn(t("Play on a speaker"), () => toSpeaker(cur()), "sm", "speaker");
+  const upnext = h("div", { class: "mqueue", role: "list" });
+  const queueHead = h("div", { class: "mqhead" }, h("h2", null, t("Up next")), h("span", { class: "muted" }));
+
+  const fmt2 = (s) => (isFinite(s) ? fmt(s) : "0:00");
+  function makeOrder() {
+    order = list.map((_, i) => i);
+    if (shuffle) { const rest = order.filter((i) => i !== idx); for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; } order = [idx, ...rest]; }
   }
-  const speeds = [1, 1.25, 1.5, 2, 0.75];
-  const speedBtn = btn("1×", () => { const i = (speeds.indexOf(audio.playbackRate) + 1) % speeds.length; audio.playbackRate = speeds[i]; speedBtn.lastChild.textContent = speeds[i] + "×"; }, "sm");
-  const repeatBtn = ibtn(t("Repeat"), "refresh", () => { audio.loop = !audio.loop; repeatBtn.classList.toggle("on", audio.loop); });
-  const inMedia = e.path.startsWith("media/");
-  const speaker = btn(t("Play on a speaker"), async () => {
-    if (!inMedia) return toast(t("Move it into Media to play it on a speaker."), { bad: true });
+  const nextIndex = (dir) => {
+    const at = order.indexOf(idx);
+    const n = at + dir;
+    if (n < 0) return repeat === "all" ? order[order.length - 1] : null;
+    if (n >= order.length) return repeat === "all" ? order[0] : null;
+    return order[n];
+  };
+  function load(i, play) {
+    idx = i;
+    const x = cur();
+    audio.src = url("raw", { path: x.path });
+    if (play) audio.play().catch(() => {});
+    history.replaceState(history.state, "", "#view/" + x.path.split("/").map(encodeURIComponent).join("/"));
+    // The cover, when the song has one; otherwise the sound tile.
+    art.replaceChildren(h("div", { class: "mart-ph" }, waveArt(), h("div", { class: "mart-ic" }, icon("music", 46, 0.3))));
+    const img = h("img", { alt: "", src: url("video/still", { path: x.path, w: 640 }), class: "mart-img" });
+    img.onload = () => art.replaceChildren(img);
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: x.name.replace(/\.[^.]+$/, ""), artist: prettyPath(parentOf(x.path)), artwork: [{ src: url("video/still", { path: x.path, w: 512 }), sizes: "512x512", type: "image/jpeg" }] });
+    }
+    draw(); drawQueue();
+  }
+  function step(dir) {
+    if (dir < 0 && audio.currentTime > 4) { audio.currentTime = 0; return; }
+    const n = nextIndex(dir);
+    if (n != null) load(n, true);
+  }
+  const waveArt = () => {
+    const bars = 26;
+    return h("div", { class: "mwave", "aria-hidden": "true" }, Array.from({ length: bars }, (_, i) => h("span", { style: { height: Math.round(18 + 70 * Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.31))) + "%" } })));
+  };
+  function draw() {
+    const x = cur();
+    nameEl.textContent = x.name.replace(/\.[^.]+$/, "");
+    metaEl.textContent = [extOf(x.name), bytes(x.size), list.length > 1 ? t("{n} of {total}", { n: idx + 1, total: list.length }) : ""].filter(Boolean).join(" · ");
+    const d = audio.duration || 0;
+    if (document.activeElement !== seek) seek.value = d ? String(Math.round((audio.currentTime / d) * 1000)) : "0";
+    seek.style.setProperty("--p", (d ? (audio.currentTime / d) * 100 : 0) + "%");
+    tL.textContent = fmt2(audio.currentTime);
+    tR.textContent = d ? "−" + fmt2(d - audio.currentTime) : "0:00";
+    playB.replaceChildren(icon(audio.paused ? "play" : "pause", 30, 0));
+    playB.setAttribute("aria-label", audio.paused ? t("Play") : t("Pause"));
+    shuffleB.classList.toggle("on", shuffle); shuffleB.setAttribute("aria-pressed", String(shuffle));
+    repeatB.classList.toggle("on", repeat !== "off"); repeatB.replaceChildren(icon(repeat === "one" ? "repeat-one" : "repeat", 20, 0.22));
+    repeatB.setAttribute("aria-label", { off: t("Repeat: off"), all: t("Repeat: all"), one: t("Repeat: this song") }[repeat]);
+    prevB.disabled = nextIndex(-1) == null && audio.currentTime <= 4;
+    nextB.disabled = nextIndex(1) == null;
+    speedB.lastChild.textContent = audio.playbackRate + "×";
+    const left = sleepAt ? Math.max(0, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
+    sleepB.lastChild.textContent = sleepEnd ? t("Sleep: end of song") : sleepAt ? t("Sleep in {n} min", { n: left }) : t("Sleep");
+    sleepB.classList.toggle("on", !!(sleepAt || sleepEnd));
+    volB.lastChild.textContent = Math.round(audio.volume * 100) + "%";
+    volB.firstChild.replaceWith(icon(audio.volume === 0 ? "mute" : "volume-up", 18));
+  }
+  function drawQueue() {
+    const ahead = [];
+    for (let k = 1, n = idx; k <= list.length - 1; k++) { n = order[(order.indexOf(idx) + k) % order.length]; if (order.indexOf(idx) + k >= order.length && repeat !== "all") break; ahead.push(n); }
+    const show = tablet ? [idx, ...ahead] : ahead.slice(0, 3);
+    queueHead.lastChild.textContent = list.length > 1 ? (tablet ? t("{n} songs", { n: list.length }) : t("from this folder")) : "";
+    upnext.replaceChildren(...(show.length ? show.map((i) => {
+      const x = list[i], here = i === idx;
+      return h("button", { class: "mqrow" + (here ? " here" : ""), role: "listitem", onclick: () => (here ? (audio.paused ? audio.play() : audio.pause()) : load(i, true)) },
+        h("span", { class: "tile k-sound", style: { width: "40px", height: "40px" } }, icon(here ? (audio.paused ? "play" : "pause") : "music", 20, 0.3)),
+        h("span", { class: "mqtxt" }, h("b", null, x.name.replace(/\.[^.]+$/, "")), h("small", null, [extOf(x.name), bytes(x.size)].join(" · "))));
+    }) : [h("div", { class: "muted", style: { fontSize: "13px", padding: "6px 4px" } }, list.length > 1 ? t("That's the last song. Turn on Repeat to start again.") : t("No other songs in this folder."))]));
+    queueHead.hidden = list.length <= 1 && !tablet;
+  }
+  async function sleepSheet() {
+    const pick = await ask(t("Stop playing after…"), null, [
+      { label: t("15 minutes"), value: 15, icon: "sleep-timer" }, { label: t("30 minutes"), value: 30, icon: "sleep-timer" },
+      { label: t("1 hour"), value: 60, icon: "sleep-timer" }, { label: t("The end of this song"), value: "end", icon: "music" },
+      ...(sleepAt || sleepEnd ? [{ label: t("Turn off the sleep timer"), value: "off", icon: "close" }] : []),
+    ]);
+    if (pick == null) return;
+    sleepEnd = pick === "end"; sleepAt = typeof pick === "number" ? Date.now() + pick * 60000 : 0;
+    clearInterval(sleepTick);
+    if (sleepAt) sleepTick = setInterval(() => { if (Date.now() >= sleepAt) { audio.pause(); sleepAt = 0; clearInterval(sleepTick); toast(t("Sleep timer: stopped playing.")); } draw(); }, 15000);
+    draw();
+  }
+  function volumeSheet() {
+    sheet((close) => {
+      const r = h("input", { type: "range", min: "0", max: "100", step: "1", value: String(Math.round(audio.volume * 100)), class: "mvol", "aria-label": t("Volume") });
+      const v = h("b", null, Math.round(audio.volume * 100) + "%");
+      r.oninput = () => { audio.volume = volumeNow = +r.value / 100; v.textContent = r.value + "%"; draw(); };
+      return [sheetTitle(t("Volume")), h("div", { class: "row-flex", style: { gap: "12px" } }, icon("volume-down", 22), r, icon("volume-up", 22), v), btn(t("Done"), close, "primary big")];
+    });
+  }
+  ["timeupdate", "play", "pause", "loadedmetadata", "ratechange", "volumechange"].forEach((ev) => audio.addEventListener(ev, () => { draw(); if (ev === "play" || ev === "pause") drawQueue(); }));
+  audio.addEventListener("ended", () => {
+    if (sleepEnd) { sleepEnd = false; draw(); return; }
+    if (repeat === "one") { audio.currentTime = 0; audio.play(); return; }
+    const n = nextIndex(1);
+    if (n != null) load(n, true); else draw();
+  });
+  playB.onclick = () => (audio.paused ? audio.play() : audio.pause());
+  seek.oninput = () => { const d = audio.duration || 0; tL.textContent = fmt2((+seek.value / 1000) * d); };
+  seek.onchange = () => { const d = audio.duration || 0; audio.currentTime = (+seek.value / 1000) * d; seek.blur(); };
+  if ("mediaSession" in navigator) {
+    const ms = navigator.mediaSession;
     try {
-      const r = await get("speakers");
-      if (!r.speakers.length) return toast(t("No speakers found in Home Assistant."), { bad: true });
-      const pick = await ask(t("Play on which speaker?"), null, r.speakers.map((s) => ({ label: s.name, value: s.id, icon: "speaker" })));
-      if (pick) { await post("speaker", { path: e.path, entity_id: pick }); toast(t("Playing on the speaker.")); }
-    } catch (er) { fail(er); }
-  }, "sm dark grow", "speaker");
-  draw();
-  root.append(header(e.name, prettyPath(parentOf(e.path)) + " · " + bytes(e.size), null),
-    h("div", { class: "scroll", style: { padding: "14px 20px 30px", maxWidth: "620px", width: "100%", marginInline: "auto" } },
-      h("section", { class: "card" },
-        h("div", { class: "row-flex", style: { gap: "12px" } }, tile("sound"), h("div", { class: "grow" }, h("div", { style: { fontSize: "15px", fontWeight: 600, overflowWrap: "anywhere" } }, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(e.path)) + " · " + bytes(e.size)))),
-        wave, h("div", { class: "row-flex muted", style: { fontSize: "13px" } }, timeL, timeR),
-        h("div", { class: "row-flex", style: { justifyContent: "center", gap: "18px" } },
-          ibtn(t("Back 5 seconds"), "skip-previous", () => (audio.currentTime -= 5), { class: "round" }), playBtn, ibtn(t("Forward 5 seconds"), "skip-next", () => (audio.currentTime += 5), { class: "round" })),
-        h("div", { class: "row-flex", style: { gap: "8px" } }, speedBtn, repeatBtn, speaker), audio)));
-  return { el: root, cleanup: () => audio.pause() };
+      ms.setActionHandler("play", () => audio.play()); ms.setActionHandler("pause", () => audio.pause());
+      ms.setActionHandler("previoustrack", () => step(-1)); ms.setActionHandler("nexttrack", () => step(1));
+      ms.setActionHandler("seekto", (d) => { audio.currentTime = d.seekTime; });
+    } catch {}
+  }
+
+  const player = h("section", { class: "card mcard" },
+    art,
+    h("div", { class: "minfo" }, nameEl, metaEl),
+    h("div", { class: "mbar" }, seek, h("div", { class: "mtimes" }, tL, tR)),
+    h("div", { class: "mctl" }, shuffleB, prevB, playB, nextB, repeatB));
+  const extras = h("div", { class: "mextras" }, speedB, sleepB, volB, e.path.startsWith("media/") ? speakerB : null);
+  const queue = h("section", { class: tablet ? "card mside-panel" : "mqueue-wrap" }, queueHead, upnext);
+  root.append(header(e.name, prettyPath(parentOf(e.path)), null),
+    h("div", { class: "scroll mbody" }, tablet
+      ? h("div", { class: "mwide" }, h("div", { class: "mmain" }, (player.append(extras), player)), queue)
+      : [player, extras, queue], audio));
+  load(0, false);
+  folderOf(e, "sound").then((l) => { list = l; idx = Math.max(0, list.findIndex((x) => x.path === e.path)); makeOrder(); draw(); drawQueue(); });
+  return { el: root, cleanup: () => { audio.pause(); clearInterval(sleepTick); if ("mediaSession" in navigator) navigator.mediaSession.metadata = null; } };
+}
+
+async function toSpeaker(x) {
+  if (!x.path.startsWith("media/")) return toast(t("Move it into Media to play it on a speaker."), { bad: true });
+  try {
+    const r = await get("speakers");
+    if (!r.speakers.length) return toast(t("No speakers found in Home Assistant."), { bad: true });
+    const pick = await ask(t("Play on which speaker?"), null, r.speakers.map((s) => ({ label: s.name, value: s.id, icon: /tv|television/i.test(s.id + s.name) ? "tv" : "speaker" })));
+    if (pick) { await post("speaker", { path: x.path, entity_id: pick }); toast(t("Playing on the speaker.")); }
+  } catch (er) { fail(er); }
 }
 
 // ---------- video ----------
@@ -255,17 +377,67 @@ const SOUNDS = new Set(["aac", "mp3", "opus", "vorbis", "flac", null, undefined]
 const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
 
 function videoViewer(e) {
+  const tablet = isTablet();
   const v = h("video", { playsinline: true, preload: "metadata", class: "vplayer" });
-  const stage = h("div", { class: "vstage" }, v);
-  const note = h("div", { class: "muted", style: { fontSize: "13px" } });
-  const bar = h("div", { class: "vbar", hidden: true });
-  const root = h("div", { class: "screen" }, header(e.name, bytes(e.size), null),
-    h("div", { class: "scroll", style: { padding: "14px 20px 30px", maxWidth: "980px", width: "100%", marginInline: "auto" } },
-      h("section", { class: "card", style: { padding: "12px" } }, stage, bar, note,
-        h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex", "download"), canEdit(e.path) ? btn(t("Share"), () => shareLink(e.path), "flex", "share") : null))));
+  const big = h("button", { class: "vbig", "aria-label": t("Play") }, icon("play", 28, 0));
+  const seek = h("input", { type: "range", min: "0", max: "1000", step: "1", value: "0", class: "vseek", "aria-label": t("Position") });
+  const time = h("span", { class: "vtime" }, "0:00");
+  const qBadge = h("span", { class: "vbadge", hidden: true });
+  const playB = ibtn(t("Play"), "play", () => toggle(), { class: "round vctl" });
+  const backB = ibtn(t("Back 10 seconds"), "replay-10", () => jump(-10), { class: "round vctl" });
+  const fwdB = ibtn(t("Forward 10 seconds"), "forward-10", () => jump(10), { class: "round vctl" });
+  const muteB = ibtn(t("Sound"), "volume-up", () => { v.muted = !v.muted; paint(); }, { class: "round vctl" });
+  const subB = ibtn(t("Subtitles"), "subtitles", () => pickSubs(), { class: "round vctl", attrs: { hidden: true } });
+  const speedB = h("button", { class: "vpill vctl", onclick: () => { const i = (SPEEDS.indexOf(v.playbackRate) + 1) % SPEEDS.length; v.playbackRate = SPEEDS[i]; paint(); } }, "1×");
+  const qualB = h("button", { class: "vpill vctl", hidden: true, onclick: () => pickQuality() }, "720p");
+  const pipB = document.pictureInPictureEnabled ? ibtn(t("Picture in picture"), "picture-in-picture", () => (document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()).catch(() => {}), { class: "round vctl" }) : null;
+  const fullB = ibtn(t("Full screen"), "expand", () => (document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.().catch(() => {})), { class: "round vctl" });
+  const bar = h("div", { class: "vover-bar" }, seek, h("div", { class: "vrow" }, tablet ? [playB, backB, fwdB] : null, time, h("span", { class: "grow" }), tablet ? [muteB, subB, speedB, qualB, pipB, fullB] : null));
+  const stage = h("div", { class: "vstage" }, v, big, h("div", { class: "vover" }, bar));
+  const tools = tablet ? null : h("div", { class: "vtools" }, backB, fwdB, h("span", { class: "grow" }), qualB, speedB, subB, pipB);
+  const chips = h("div", { class: "vchips" });
+  const note = h("div", { class: "note bad", hidden: true });
+  const more = h("div", { class: "vmore", role: "list" });
+  const dir = parentOf(e.path);
+  const shotB = canUpload(dir) ? btn(t("Save a picture of this moment"), () => snapshot(), "sm", "camera-photo") : null;
+  const actions = h("div", { class: "vactions" }, btn(t("Download"), () => download(e.path), "sm", "download"), canEdit(e.path) ? btn(t("Share"), () => shareLink(e.path), "sm", "share") : null, shotB,
+    e.path.startsWith("media/") ? btn(t("Play on a TV"), () => toSpeaker(e), "sm", "tv") : null);
+  const about = h("section", { class: "card vabout" }, h("h2", { class: "sub" }, t("About this video")), chips, note);
+  const moreCard = h("section", { class: "card vmore-card", hidden: true }, h("h2", { class: "sub" }, t("More in {place}", { place: nameOf(dir) || prettyPath(dir) })), more);
+  const root = h("div", { class: "screen vplayer-page" + (tablet ? " wide" : "") }, header(e.name, prettyPath(dir), null),
+    h("div", { class: "scroll vbody" }, tablet
+      ? h("div", { class: "vwide" }, h("div", { class: "vmain" }, stage, actions), h("div", { class: "vsidecol" }, about, moreCard))
+      : [stage, tools, about, actions, moreCard]));
 
-  let info = null, converting = false, offset = 0, quality = isTablet() ? 1080 : 720, dragging = false;
-  const direct = () => { converting = false; bar.hidden = true; v.controls = true; v.src = url("raw", { path: e.path }); };
+  let info = null, converting = false, offset = 0, quality = tablet ? 1080 : 720, dragging = false, subs = [], subOn = null, hideT = 0;
+  const dur = () => (converting ? info?.duration || 0 : v.duration || info?.duration || 0);
+  const now = () => (converting ? offset : 0) + (v.currentTime || 0);
+  const toggle = () => (v.paused ? v.play().catch(() => {}) : v.pause());
+  const jump = (s) => { const to = Math.max(0, Math.min(dur() || 1e9, now() + s)); if (converting) from(to); else v.currentTime = to; };
+  function paint() {
+    const d = dur(), n = now();
+    if (!dragging) seek.value = d ? String(Math.round((n / d) * 1000)) : "0";
+    seek.style.setProperty("--p", (d ? (n / d) * 100 : 0) + "%");
+    time.textContent = `${fmt(dragging ? (+seek.value / 1000) * d : n)} / ${fmt(d)}`;
+    const ic = v.paused ? "play" : "pause";
+    playB.replaceChildren(icon(ic, 20, 0)); playB.setAttribute("aria-label", v.paused ? t("Play") : t("Pause"));
+    big.hidden = !v.paused;
+    muteB.replaceChildren(icon(v.muted ? "mute" : "volume-up", 20, 0));
+    speedB.textContent = v.playbackRate + "×";
+    qualB.textContent = quality + "p"; qualB.hidden = !converting;
+    qBadge.textContent = quality + "p"; qBadge.hidden = !converting;
+    subB.hidden = !subs.length; subB.classList.toggle("on", !!subOn);
+  }
+  // Controls on the picture fade away while it plays, and come back with a touch or a move.
+  const wake = () => { stage.classList.remove("idle"); clearTimeout(hideT); hideT = setTimeout(() => { if (!v.paused) stage.classList.add("idle"); }, 3000); };
+  ["pointermove", "pointerdown", "focusin"].forEach((ev) => stage.addEventListener(ev, wake));
+  v.addEventListener("click", () => { if (stage.classList.contains("idle")) return wake(); toggle(); });
+  big.onclick = toggle;
+  ["timeupdate", "play", "pause", "loadedmetadata", "ratechange", "volumechange"].forEach((ev) => v.addEventListener(ev, () => { paint(); if (ev === "pause") stage.classList.remove("idle"); if (ev === "play") wake(); }));
+  seek.addEventListener("input", () => { dragging = true; paint(); });
+  seek.addEventListener("change", () => { dragging = false; const to = (+seek.value / 1000) * dur(); if (converting) from(to); else v.currentTime = to; });
+
+  const direct = () => { converting = false; v.src = url("raw", { path: e.path }); paint(); };
   const playsHere = (i) => {
     if (!i?.probed) return true;
     const ext = e.name.split(".").pop().toLowerCase();
@@ -274,41 +446,74 @@ function videoViewer(e) {
     if (!box || !codec || !SOUNDS.has(i.audio)) return false;
     return v.canPlayType(`${box}; codecs="${codec}"`) !== "";
   };
-  // Our controls for a converted video: play, a bar that can jump anywhere, time, quality and full screen.
-  const playB = ibtn(t("Play"), "play", () => (v.paused ? v.play() : v.pause()), { class: "round" });
-  const seek = h("input", { type: "range", min: "0", step: "1", value: "0", class: "vseek", "aria-label": t("Position") });
-  const time = h("span", { class: "vtime" }, "0:00");
-  const qual = h("select", { class: "vq", "aria-label": t("Picture quality") }, [480, 720, 1080].map((q) => h("option", { value: String(q), selected: q === quality }, `${q}p`)));
-  const full = ibtn(t("Full screen"), "expand", () => (document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.().catch(() => {})), { class: "bare" });
-  bar.append(playB, seek, time, qual, full);
-  const from = (at) => {
-    converting = true; offset = at; bar.hidden = false; v.controls = false;
+  function from(at) {
+    converting = true; offset = at;
     const copy = info?.video === "h264" && (info?.pix_fmt === "yuv420p" || !info?.pix_fmt) && (info?.height || 0) <= quality;
+    const rate = v.playbackRate;
     v.src = url("video/stream", { path: e.path, start: at.toFixed(1), h: quality, copy: copy ? "true" : "false" });
+    v.playbackRate = rate;
+    if (subOn) showSub(subOn);
     v.play().catch(() => {});
-  };
-  const now = () => offset + (v.currentTime || 0);
-  v.addEventListener("timeupdate", () => { if (!converting) return; if (!dragging) seek.value = String(Math.floor(now())); time.textContent = `${fmt(now())} / ${fmt(info?.duration)}`; });
-  v.addEventListener("play", () => playB.replaceChildren(icon("pause", 22)));
-  v.addEventListener("pause", () => playB.replaceChildren(icon("play", 22)));
-  v.addEventListener("click", () => { if (converting) v.paused ? v.play() : v.pause(); });
-  seek.addEventListener("input", () => { dragging = true; time.textContent = `${fmt(+seek.value)} / ${fmt(info?.duration)}`; });
-  seek.addEventListener("change", () => { dragging = false; from(+seek.value); });
-  qual.addEventListener("change", () => { quality = +qual.value; from(now()); });
+    paint();
+  }
+  async function pickQuality() {
+    const q = await ask(t("Picture quality"), t("Lower is lighter on your Home Assistant."), [480, 720, 1080].map((x) => ({ label: x + "p", value: x, icon: x === quality ? "check" : "tv" })));
+    if (q) { quality = q; from(now()); }
+  }
+  function showSub(id) {
+    [...v.querySelectorAll("track")].forEach((x) => x.remove());
+    subOn = id;
+    if (id) {
+      const tr = h("track", { kind: "subtitles", default: true, srclang: (subs.find((s) => s.id === id)?.lang || "und").slice(0, 3), label: subs.find((s) => s.id === id)?.label || "", src: url("video/sub", { path: e.path, id, start: converting ? offset.toFixed(1) : "0" }) });
+      v.append(tr);
+      tr.addEventListener("load", () => { tr.track.mode = "showing"; });
+      tr.track.mode = "showing";
+    }
+    paint();
+  }
+  async function pickSubs() {
+    const id = await ask(t("Subtitles"), null, [{ label: t("Off"), value: "off", icon: subOn ? "close" : "check" }, ...subs.map((s) => ({ label: s.label || s.lang || t("Subtitles"), value: s.id, icon: s.id === subOn ? "check" : "subtitles" }))]);
+    if (id) showSub(id === "off" ? null : id);
+  }
+  function snapshot() {
+    if (!v.videoWidth) return toast(t("Start the video first."), { bad: true });
+    const c = h("canvas", { width: v.videoWidth, height: v.videoHeight });
+    c.getContext("2d").drawImage(v, 0, 0);
+    c.toBlob(async (blob) => {
+      if (!blob) return toast(t("Couldn't take the picture."), { bad: true });
+      const s = Math.floor(now()), stamp = `${Math.floor(s / 60)}m${String(s % 60).padStart(2, "0")}s`;
+      const file = new File([blob], `${e.name.replace(/\.[^.]+$/, "")} ${stamp}.jpg`, { type: "image/jpeg" });
+      try { await addFiles([file], dir); toast(t("Saved next to the video.")); } catch (er) { fail(er); }
+    }, "image/jpeg", 0.92);
+  }
   v.addEventListener("error", () => {
-    if (!converting && info?.can_convert) from(0);
-    else if (converting) note.textContent = t("This video couldn't be played. Try a lower quality, or download it.");
-    else note.textContent = t("Your browser can't play this video. Download it to watch it.");
+    if (!converting && info?.can_convert) return from(0);
+    note.hidden = false;
+    note.replaceChildren(icon("warning", 18), converting ? t("This video couldn't be played. Try a lower quality, or download it.") : t("Your browser can't play this video. Download it to watch it."));
   });
 
   get("video/info", { path: e.path }).then((i) => {
     info = i;
-    seek.max = String(Math.floor(i.duration || 0));
-    if (i.duration) time.textContent = `0:00 / ${fmt(i.duration)}`;
-    if (playsHere(i) || !i.can_convert) direct();
-    else from(0);
+    const chip = (txt, cls = "") => h("span", { class: "vchip " + cls }, txt);
+    chips.replaceChildren(...[
+      i.width && i.height ? chip(`${i.width} × ${i.height}`, "k") : null,
+      i.duration ? chip(fmt(i.duration)) : null,
+      i.video ? chip([String(i.video).toUpperCase(), i.audio ? String(i.audio).toUpperCase() : ""].filter(Boolean).join(" · ")) : null,
+      chip(bytes(e.size)),
+    ].filter(Boolean));
+    if (playsHere(i) || !i.can_convert) direct(); else from(0);
   }).catch(() => direct());
-  return { el: root, cleanup: () => { v.pause(); v.removeAttribute("src"); v.load(); } };
+  get("video/subs", { path: e.path }).then((r) => { subs = r.tracks || []; paint(); }).catch(() => {});
+  folderOf(e, "video").then((l) => {
+    const others = l.filter((x) => x.path !== e.path).slice(0, tablet ? 6 : 4);
+    if (!others.length) return;
+    moreCard.hidden = false;
+    more.replaceChildren(...others.map((x) => h("button", { class: "vmrow", role: "listitem", onclick: () => go(`view/${x.path}`, { replace: true }) },
+      h("span", { class: "vthumb" }, h("img", { alt: "", loading: "lazy", src: url("video/still", { path: x.path, w: 320 }), onerror: (ev) => ev.target.remove() })),
+      h("span", { class: "vmtxt" }, h("b", null, x.name), h("small", null, bytes(x.size))))));
+  });
+  paint();
+  return { el: root, cleanup: () => { clearTimeout(hideT); v.pause(); v.removeAttribute("src"); v.load(); if (document.pictureInPictureElement === v) document.exitPictureInPicture().catch(() => {}); } };
 }
 
 // ---------- PDF ----------

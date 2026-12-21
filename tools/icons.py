@@ -10,7 +10,8 @@ select-box upload download camera-photo history router bin settings chevron-left
 check warning info undo redo save expand collapse crop share link link-off copy move pencil two-panes swap sliders compare server cube play
 pause skip-next skip-previous refresh speaker music eye eye-off key layers ruler star sun moon text nest arrow-right arrow-left arrow-up
 power person family cloud wifi home light-dark palette tablet phone desktop image-add fingerprint selection title
-home-config media folder-shared backup folder-apps certificate network-drive sort""".split()
+home-config media folder-shared backup folder-apps certificate network-drive sort
+shuffle repeat repeat-one subtitles picture-in-picture replay-10 forward-10 queue-music sleep-timer volume-up volume-down mute tv""".split()
 
 src = open(sys.argv[1], encoding="utf8").read()
 start = src.index("{", src.index("const ROOST_ICONS"))

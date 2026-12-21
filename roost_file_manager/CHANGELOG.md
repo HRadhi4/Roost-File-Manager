@@ -1,5 +1,12 @@
 # Changelog
 
+## Coming next
+
+- New music player: the songs of the folder play one after another, with the song's own cover, shuffle, repeat (all or one song), speed, a sleep timer (15 or 30 minutes, an hour, or the end of the song), volume and Up next. The phone's lock screen shows the song and its controls.
+- New video player: controls on the picture that fade away while it plays, back and forward 10 seconds, speed, quality, subtitles (inside the video or a .srt, .vtt or .ass file beside it), picture in picture and full screen. Details of the video, and More in the same folder with pictures.
+- Videos: Save a picture of this moment (saved next to the video), and Play on a TV through Home Assistant.
+- New icons for the players, added to the Roost pack.
+
 ## 0.8.5
 
 - Videos: MKV, AVI, WMV, MPEG, FLV, HEVC and older codecs now play. The App converts them while they play, with a bar that can jump anywhere and a choice of 480p, 720p or 1080p. MP4 and WebM still play directly.
