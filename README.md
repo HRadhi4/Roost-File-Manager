@@ -1,6 +1,22 @@
 <p align="center"><img src="docs/icon.png" width="96" alt=""></p>
+
 <h1 align="center">Roost File Manager</h1>
-<p align="center">A friendly, safe file manager for Home Assistant. Upload with one tap, open archives, edit your YAML without fear, and reach your NAS, all from the sidebar.</p>
+
+<p align="center"><b>Every file in your home, one tap away. Upload, open, edit and share, with nothing to learn.</b><br>
+A file manager for Home Assistant that feels like the one on your phone · photos, videos, music, archives and YAML · your NAS and FTP · safe by default</p>
+
+<p align="center">
+<a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg" alt="HACS"></a>
+<a href="https://github.com/HRadhi4/Roost-File-Manager/releases/latest"><img src="https://img.shields.io/github/v/release/HRadhi4/Roost-File-Manager?color=6D4BFF" alt="Release"></a>
+<a href="https://github.com/HRadhi4/Roost-File-Manager/actions/workflows/validate.yml"><img src="https://github.com/HRadhi4/Roost-File-Manager/actions/workflows/validate.yml/badge.svg" alt="Validate"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/HRadhi4/Roost-File-Manager?color=2BC4A8" alt="License"></a>
+<a href="https://ko-fi.com/hradhi4"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
+</p>
+
+<p align="center">
+<a href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FHRadhi4%2FRoost-File-Manager"><img src="https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg" alt="Add the Roost File Manager App to Home Assistant"></a>
+<a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=HRadhi4&repository=Roost-File-Manager&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open the Roost File Manager integration in HACS"></a>
+</p>
 
 <p align="center">
   <img src="docs/screenshots/phone-home.png" width="200" alt="Your folders first, then files by type">
@@ -16,14 +32,14 @@
 | **Browse** | Your folders come first (Home Assistant, Media, Shared, Backups, Apps' files, Certificates), as a list on phones and a grid on tablets, with picture previews, favourites, recent files, a storage bar and how many folders and files each one holds. |
 | **By type** | Photos, Videos, Music, Documents, Archives and Drawings from all your folders in one place, newest first, with **Open its folder** to jump to where each one lives. |
 | **Upload in one tap** | Choose files, take a photo, or drop files onto the page. Big files go up in pieces and carry on after a dropped Wi-Fi connection. |
-| **Everyday file work** | One **New** button for a folder, an empty file or a server. Rename, rename many at once (date + number, add or replace words), copy, cut, paste, move, download, details, **hide** and show again. Choose all, **swap** what is chosen, or choose everything **between** two files. Keyboard: Ctrl+C / X / V / A, Delete, F2. |
+| **Everyday file work** | One **New** button for a folder, an empty file or a server. Rename, rename many at once (date + number, add or replace words), copy, cut, paste, move, download, details, **hide** and show again. Select all, **swap** what is selected, or select everything **between** two files. Keyboard: Ctrl+C / X / V / A, Delete, F2. |
 | **Lock with a password** | Put files in a locked 7z (AES-256) that only opens with the password, and send the originals to the bin if you like. |
 | **Recycle bin** | Deleting moves things to the bin for 30 days (you choose), with Undo right after and Restore later. |
 | **Archives** | Look inside ZIP, RAR, 7z, TAR, TAR.GZ, TAR.BZ2 and GZ without unpacking. Extract all or only the parts you tick. Make ZIP (with password), 7z (with password) or TAR.GZ. |
-| **Easy code editor** | Works like VS Code, only easier: a small bar over chosen text, Select more (word, line, block, all), several cursors, move lines, comment, go to line. Problems are written right on their line. Devices and actions are checked against your home, with the right name suggested. Colours, line numbers, indentation guides, undo and redo, find and replace. Mistakes are found as you type, in plain words, with a one-tap **Fix it** ("servce" → "service"). Device suggestions from your home. Ready pieces (automation, trigger, condition, action, script). Typing helpers for tablets. Saving is checked first and a copy is kept before every save, with compare and take-back from older copies. |
+| **Easy code editor** | Works like VS Code, only easier: a small bar over selected text, Select more (word, line, block, all), several cursors, move lines, comment, go to line. Problems are written right on their line. Devices and actions are checked against your home, with the right name suggested. Colours, line numbers, indentation guides, undo and redo, find and replace. Mistakes are found as you type, in plain words, with a one-tap **Fix it** ("servce" → "service"). Device suggestions from your home. Ready pieces (automation, trigger, condition, action, script). Typing helpers for tablets. Saving is checked first, with compare and take-back from older copies. |
 | **Viewers** | Pictures with **crop and resize** (save as a copy or replace the original, which goes to the bin), SVG with code view, sound with waveform and **play on a speaker**, video, PDF with find, and drawings: DWG and DXF in full, with blocks, layers and measuring. |
 | **Search** | By name and by words inside files, with quick filters: pictures, drawings, documents, big files, this week. |
-| **Storage map** | What fills the drive by type of file on the Home screen, what fills each folder, the biggest files, and copies of the same file. |
+| **Storage map** | A colour map of what fills each folder (tap any block for its name and size, tiny folders grouped as Others), what fills the drive by type of file, the biggest files, and copies of the same file. |
 | **Two panes** | On tablets and computers: two folders side by side, or a folder and a server. Drag across to copy (hold Shift to move). |
 | **Network** | FTP, FTPS and SFTP servers. **Send to a server** from any file's menu, and copy from one server straight to another. Windows and NAS shares added in Home Assistant's own *Network storage* show up here too. |
 | **Share links** | Send one file to someone for 1 hour, 1 day or 7 days, with an optional 4-number PIN, and a notification when it is downloaded. Off until an admin switches it on. |
@@ -34,7 +50,7 @@
 
 <p align="center">
   <img src="docs/screenshots/tablet-home.png" width="420" alt="The Files start screen on a tablet">
-  <img src="docs/screenshots/tablet-browse.png" width="420" alt="A photo chosen, with its side panel and everything you can do">
+  <img src="docs/screenshots/tablet-browse.png" width="420" alt="A photo selected, with its side panel and everything you can do">
 </p>
 <p align="center">
   <img src="docs/screenshots/tablet-storage.png" width="420" alt="Storage map: what takes the space, and the biggest files">
@@ -101,7 +117,7 @@ What you get:
 
 - **Actions:** `roost_file_manager.copy`, `move`, `delete`, `create_folder`, `rename`, `make_archive`, `extract`, `clean_folder` and `run_rule`. Paths are written as in the App, like `media/camera/front.jpg`.
 - **Sensors:** free space, used space, space used (%), recycle bin size and items, active share links, tasks running, and the size of each folder.
-- **Events:** `roost_file_manager_file_added` (a new file in a folder you watch, chosen in the App's *Settings › Automations*), `roost_file_manager_upload_done`, `roost_file_manager_share_downloaded` and `roost_file_manager_rule_done`.
+- **Events:** `roost_file_manager_file_added` (a new file in a folder you watch, set in the App's *Settings › Automations*), `roost_file_manager_upload_done`, `roost_file_manager_share_downloaded` and `roost_file_manager_rule_done`.
 
 Automations can't open protected files, change settings, unlock anything, make share links or reach servers directly. Their work shows in the activity log as *Home Assistant automations*.
 
