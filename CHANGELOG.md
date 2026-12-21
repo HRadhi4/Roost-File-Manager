@@ -7,6 +7,7 @@
 - Grid view: tiles stay compact; one long name no longer stretches every tile. Names stay on one line, cut in the middle when long.
 - The New menu's title uses the same letters as the rest of the menu.
 - Opening a menu or a pop-up no longer makes the page jump.
+- Code editor: no more wrong "Did you mean…" warnings. Words are only marked where Home Assistant accepts a fixed list (the top of each automation and script) and would refuse anything else; dashboards, cards and integration settings are never guessed at.
 
 ## 0.8.9
 

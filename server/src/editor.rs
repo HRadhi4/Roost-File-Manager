@@ -145,22 +145,6 @@ pub struct Problem {
     pub fix: Option<(String, String)>,
 }
 
-/// Words Home Assistant uses in YAML. A word one or two letters away from one of these is likely a typo.
-const HA_WORDS: &[&str] = &[
-    "alias", "description", "id", "mode", "max", "trigger", "triggers", "condition", "conditions", "action", "actions", "service",
-    "target", "entity_id", "device_id", "area_id", "floor_id", "label_id", "data", "data_template", "platform", "event", "event_type",
-    "event_data", "offset", "at", "to", "from", "for", "above", "below", "attribute", "state", "value_template", "template", "sequence",
-    "delay", "wait_template", "wait_for_trigger", "timeout", "continue_on_timeout", "choose", "default", "conditions", "if", "then",
-    "else", "repeat", "count", "while", "until", "for_each", "variables", "stop", "parallel", "enabled", "continue_on_error",
-    "response_variable", "name", "icon", "unique_id", "unit_of_measurement", "device_class", "state_class", "friendly_name", "zone",
-    "weekday", "after", "before", "hours", "minutes", "seconds", "milliseconds", "brightness", "brightness_pct", "color_temp",
-    "rgb_color", "transition", "temperature", "hvac_mode", "fan_mode", "position", "volume_level", "message", "title", "domain",
-    "type", "subtype", "command", "payload", "topic", "webhook_id", "local_only", "allowed_methods", "use_blueprint", "path", "input",
-    "homeassistant", "automation", "script", "scene", "sensor", "binary_sensor", "input_boolean", "input_number", "input_select",
-    "input_text", "input_datetime", "group", "light", "switch", "cover", "climate", "fan", "media_player", "notify", "packages",
-    "customize", "recorder", "logger", "default_config", "frontend", "http", "template", "entities", "options", "initial", "min",
-    "step", "unit", "lovelace", "views", "cards", "resources", "url", "show_name", "show_state",
-];
 
 fn yaml_problems(text: &str) -> Vec<Problem> {
     let mut out = Vec::new();
@@ -176,25 +160,63 @@ fn yaml_problems(text: &str) -> Vec<Problem> {
         let m = e.marker();
         out.push(Problem { line: m.line(), col: m.col() + 1, level: "error", message: plain_yaml_error(&e.to_string()), fix: None });
     }
-    // Keys that look like a typo of a Home Assistant word.
-    let key_re = regex::Regex::new(r"^(\s*(?:-\s+)?)([A-Za-z_][A-Za-z0-9_]*):(\s|$)").unwrap();
-    for (i, line) in text.lines().enumerate() {
-        if let Some(c) = key_re.captures(line) {
-            let key = &c[2];
-            let lower = key.to_lowercase();
-            if HA_WORDS.contains(&lower.as_str()) || lower.len() < 4 {
-                continue;
-            }
-            if let Some(best) = HA_WORDS.iter().filter(|w| w.len() >= 4).map(|w| (w, strsim::damerau_levenshtein(&lower, w))).filter(|(_, d)| *d == 1 || (*d == 2 && lower.len() > 7)).min_by_key(|(_, d)| *d).map(|(w, _)| *w) {
-                out.push(Problem {
-                    line: i + 1,
-                    col: c[1].len() + 1,
-                    level: "error",
-                    message: format!("“{key}” isn't a word Home Assistant knows. Did you mean “{best}”?"),
-                    fix: Some((format!("{key}:"), format!("{best}:"))),
-                });
-            }
+    out.extend(key_problems(text));
+    out
+}
+
+/// The only keys an automation can have at its top level (Home Assistant refuses any other).
+const AUTOMATION_KEYS: &[&str] = &[
+    "id", "alias", "description", "mode", "max", "max_exceeded", "trigger", "triggers", "condition", "conditions", "action",
+    "actions", "variables", "trigger_variables", "trace", "initial_state", "use_blueprint",
+];
+/// The only keys a script can have at its top level.
+const SCRIPT_KEYS: &[&str] = &["alias", "description", "icon", "mode", "max", "max_exceeded", "fields", "variables", "sequence", "trace", "use_blueprint"];
+
+/// Wrong keys, found only where Home Assistant allows a fixed list of words: the top level of each automation
+/// (automations.yaml) and of each script (scripts.yaml). Anywhere else (cards, integrations, templates) keys are
+/// free, so nothing there is guessed at: a word is only marked when Home Assistant would refuse it for certain.
+fn key_problems(text: &str) -> Vec<Problem> {
+    use yaml_rust2::Yaml;
+    let Ok(docs) = yaml_rust2::YamlLoader::load_from_str(text) else { return vec![] };
+    let Some(doc) = docs.first() else { return vec![] };
+    let has = |h: &yaml_rust2::yaml::Hash, k: &str| h.contains_key(&Yaml::String(k.into()));
+    let (allowed, automations): (&[&str], bool) = match doc {
+        Yaml::Array(items) if !items.is_empty() && items.iter().all(|i| matches!(i, Yaml::Hash(h) if has(h, "triggers") || has(h, "trigger") || has(h, "use_blueprint"))) => (AUTOMATION_KEYS, true),
+        Yaml::Hash(top) if !top.is_empty() && top.values().all(|v| matches!(v, Yaml::Hash(h) if has(h, "sequence") || has(h, "use_blueprint"))) => (SCRIPT_KEYS, false),
+        _ => return vec![],
+    };
+    // Where those keys sit: the column of the first key inside an item.
+    let lines: Vec<&str> = text.lines().collect();
+    let col = if automations {
+        lines.iter().find_map(|l| { let t = l.trim_start(); (t.starts_with("- ") && !l.trim().starts_with('#')).then(|| l.len() - t.len() + 2) })
+    } else {
+        lines.iter().find_map(|l| { let ind = l.len() - l.trim_start().len(); (ind > 0 && !l.trim().is_empty() && !l.trim().starts_with('#')).then_some(ind) })
+    };
+    let Some(col) = col else { return vec![] };
+    let key_re = regex::Regex::new(r"^([A-Za-z_][A-Za-z0-9_]*):(\s|$)").unwrap();
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        // The key's own place: exactly `col` spaces in, or straight after the item's "- ".
+        let rest = if line.len() > col && line[..col].trim().is_empty() && !line[col..].starts_with(' ') { &line[col..] }
+            else if automations && line.len() > col && line[..col - 2].trim().is_empty() && line[col - 2..].starts_with("- ") { &line[col..] }
+            else { continue };
+        let Some(c) = key_re.captures(rest) else { continue };
+        let key = &c[1];
+        if allowed.contains(&key) {
+            continue;
         }
+        let best = allowed.iter().map(|w| (*w, strsim::damerau_levenshtein(&key.to_lowercase(), w))).filter(|(_, d)| *d <= 2).min_by_key(|(_, d)| *d).map(|(w, _)| w);
+        let what = if automations { "an automation" } else { "a script" };
+        out.push(Problem {
+            line: i + 1,
+            col: col + 1,
+            level: "error",
+            message: match best {
+                Some(b) => format!("Home Assistant doesn't accept “{key}” in {what}. Did you mean “{b}”?"),
+                None => format!("Home Assistant doesn't accept “{key}” in {what}."),
+            },
+            fix: best.map(|b| (format!("{key}:"), format!("{b}:"))),
+        });
     }
     out
 }
@@ -286,11 +308,27 @@ mod tests {
     use super::*;
     #[test]
     fn finds_typo() {
-        let p = yaml_problems("- alias: x\n  action:\n    - servce: light.turn_on\n");
-        assert!(p.iter().any(|p| p.message.contains("service") && p.line == 3));
+        let p = yaml_problems("- alias: x\n  triggers: []\n  actoins:\n    - action: light.turn_on\n");
+        assert!(p.iter().any(|p| p.message.contains("“actions”") && p.line == 3), "{p:?}");
+        assert_eq!(p.len(), 1, "{p:?}");
+        // Inside actions, data and triggers any word may be right, so nothing is marked there.
+        let p = yaml_problems("- alias: x\n  triggers:\n    - trigger: state\n      entity_id: a\n  actions:\n    - action: light.turn_on\n      data:\n        brightnes: 5\n");
+        assert!(p.is_empty(), "{p:?}");
+        let p = yaml_problems("wake_up:\n  alias: Wake\n  sequnce:\n    - delay: 1\n");
+        assert!(p.is_empty(), "not a script without sequence: {p:?}");
+        let p = yaml_problems("wake_up:\n  alias: Wake\n  sequence: []\n  icn: mdi:sun\n");
+        assert!(p.iter().any(|p| p.line == 4 && p.message.contains("“icon”")), "{p:?}");
+        let p = yaml_problems("  - id: '1'\n    alias: a\n    triggers: []\n    actions: []\n    descripton: x\n");
+        assert!(p.iter().any(|p| p.line == 5 && p.message.contains("“description”")), "indented lists too: {p:?}");
     }
     #[test]
     fn finds_tab() {
+        let p = yaml_problems("- type: conditional\n  card:\n    type: entities\n");
+        assert!(p.is_empty(), "card is a real word: {p:?}");
+        let p = yaml_problems("views:\n  - cards:\n      - type: custom:button-card\n        stlye: x\n");
+        assert!(p.is_empty(), "dashboards are not guessed at: {p:?}");
+        let p = yaml_problems("template:\n  - sensor:\n      - name: a\n        attributes:\n          b: 1\n");
+        assert!(p.is_empty(), "attributes is a real word: {p:?}");
         let p = yaml_problems("a:\n\tb: 1\n");
         assert!(p.iter().any(|p| p.message.contains("Tab")));
     }
