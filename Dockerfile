@@ -57,7 +57,7 @@ RUN set -eux; \
     make -j"$(nproc)"; make install; \
     cd /src/ffmpeg; PKG_CONFIG_PATH=/opt/x264/lib/pkgconfig ./configure $FX \
       --prefix=/opt/ffmpeg --pkg-config=pkg-config --pkg-config-flags=--static --extra-ldflags=-static --extra-cflags=-I/opt/x264/include --extra-ldflags=-L/opt/x264/lib \
-      --enable-gpl --enable-libx264 --enable-static --disable-shared --disable-autodetect --disable-doc --disable-debug --disable-network \
+      --enable-small --enable-gpl --enable-libx264 --enable-static --disable-shared --disable-autodetect --disable-doc --disable-debug --disable-network \
       --disable-everything --disable-ffplay --enable-ffmpeg --enable-ffprobe --enable-swscale --enable-swresample --enable-avfilter \
       --enable-protocol=file,pipe \
       --enable-demuxer=matroska,mov,avi,asf,mpegps,mpegts,mpegvideo,flv,ogg,h264,hevc,m4v,rm,dv,nut,wav,mp3,aac,flac,srt,ass,webvtt \
