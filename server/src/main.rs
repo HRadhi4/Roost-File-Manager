@@ -6,6 +6,7 @@ mod auth;
 mod bin;
 mod config;
 mod drawing;
+mod video;
 mod editor;
 mod error;
 mod fsops;
@@ -134,6 +135,8 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/image/edit", post(imgedit::edit))
         .route("/api/dwg_preview", get(admin::dwg_preview))
         .route("/api/dwg_dxf", get(drawing::dwg_dxf))
+        .route("/api/video/info", get(video::info))
+        .route("/api/video/stream", get(video::stream))
         .route("/api/net", get(net::list_places).post(net::save_place))
         .route("/api/net/test", post(net::test_place))
         .route("/api/net/copy", post(net::remote_copy))
@@ -162,7 +165,16 @@ fn public_shares(app: Arc<App>) -> Router {
 async fn main() {
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::new(std::env::var("RFM_LOG").unwrap_or_else(|_| "info".into()))).init();
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let cfg = config::Config::from_env();
+    let mut cfg = config::Config::from_env();
+    if cfg.mode == config::Mode::Standalone && !cfg.ha_url_set {
+        match config::find_home_assistant().await {
+            Some(u) => { tracing::info!(url = %u, "found Home Assistant"); cfg.ha_url = u; }
+            None => tracing::warn!("Home Assistant not found by itself: set RFM_HA_URL"),
+        }
+    }
+    for r in &cfg.roots {
+        tracing::info!(place = %r.label, path = %r.path.display(), writable = r.writable, "place");
+    }
     let _ = std::fs::create_dir_all(&cfg.data);
     tracing::info!(mode = ?cfg.mode, roots = cfg.roots.len(), "Roost File Manager {}", env!("CARGO_PKG_VERSION"));
     let app = Arc::new(App::new(cfg.clone()));

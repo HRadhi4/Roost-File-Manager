@@ -263,10 +263,34 @@ impl Ha {
 
     // ---- standalone sign-in (OAuth with Home Assistant) ----
 
+    /// The Home Assistant sign-in page, at an address the browser can open. RFM_HA_BROWSER_URL wins. When
+    /// Home Assistant was reached by a name only containers know (homeassistant, host.docker.internal…),
+    /// the browser uses the same server as this app, on Home Assistant's port.
+    pub fn browser_base(&self, public: &str) -> String {
+        if let Ok(u) = std::env::var("RFM_HA_BROWSER_URL") {
+            if !u.trim().is_empty() {
+                return u.trim().trim_end_matches('/').to_string();
+            }
+        }
+        let host_of = |u: &str| u.split("://").nth(1).unwrap_or("").split('/').next().unwrap_or("").to_string();
+        let ha_host = host_of(&self.base);
+        let name = ha_host.rsplit_once(':').map(|(h, _)| h.to_string()).unwrap_or(ha_host.clone());
+        let internal = matches!(name.as_str(), "homeassistant" | "home-assistant" | "hass" | "host.docker.internal" | "172.17.0.1" | "localhost" | "127.0.0.1")
+            || (!name.contains('.') && !name.contains(':') && name.parse::<std::net::Ipv4Addr>().is_err());
+        if !internal {
+            return self.base.clone();
+        }
+        let port = ha_host.rsplit_once(':').map(|(_, p)| p.to_string()).unwrap_or_else(|| "8123".into());
+        let pub_host = host_of(public);
+        let pub_name = if pub_host.starts_with('[') { pub_host.split(']').next().map(|x| format!("{x}]")).unwrap_or(pub_host.clone()) } else { pub_host.rsplit_once(':').map(|(h, _)| h.to_string()).unwrap_or(pub_host.clone()) };
+        let scheme = if public.starts_with("https") && port == "443" { "https" } else { "http" };
+        format!("{scheme}://{pub_name}:{port}")
+    }
+
     pub fn authorize_url(&self, public: &str, state: &str) -> String {
         format!(
             "{}/auth/authorize?client_id={}&redirect_uri={}&state={}&response_type=code",
-            self.base,
+            self.browser_base(public),
             urlencoding::encode(&format!("{public}/")),
             urlencoding::encode(&format!("{public}/auth/callback")),
             urlencoding::encode(state)

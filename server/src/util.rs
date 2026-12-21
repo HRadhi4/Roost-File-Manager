@@ -47,7 +47,7 @@ pub fn kind_of(name: &str, is_dir: bool) -> &'static str {
     match ext(name).as_str() {
         "jpg" | "jpeg" | "png" | "gif" | "webp" | "bmp" | "tif" | "tiff" | "avif" | "heic" | "ico" => "image",
         "svg" => "svg",
-        "mp4" | "m4v" | "mov" | "mkv" | "webm" | "avi" | "mpg" | "mpeg" | "3gp" => "video",
+        "mp4" | "m4v" | "mov" | "mkv" | "webm" | "avi" | "mpg" | "mpeg" | "3gp" | "wmv" | "flv" | "m2ts" | "mts" | "vob" | "ogv" | "asf" | "divx" | "rmvb" | "f4v" => "video",
         "mp3" | "wav" | "ogg" | "oga" | "flac" | "m4a" | "aac" | "opus" | "wma" => "sound",
         "zip" | "rar" | "7z" | "tar" | "gz" | "tgz" | "tar.gz" | "bz2" | "tar.bz2" | "xz" | "tar.xz" | "zst" | "tar.zst" => "zip",
         "pdf" => "pdf",

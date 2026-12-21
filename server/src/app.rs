@@ -27,6 +27,8 @@ pub struct User {
 pub struct Session {
     pub user: User,
     pub refresh: String,
+    /// The address this session signed in at (Home Assistant ties the sign-in to it).
+    pub public: String,
     pub access_until: Instant,
     pub expires: Instant,
 }
@@ -45,7 +47,8 @@ pub struct App {
     pub pw_fails: Mutex<HashMap<String, Vec<Instant>>>,
     pub pending_codes: Mutex<HashMap<String, (String, String, Instant)>>,
     pub sessions: Mutex<HashMap<String, Session>>,
-    pub oauth_states: Mutex<HashMap<String, Instant>>,
+    /// Sign-ins in progress: when each began and the address it began at.
+    pub oauth_states: Mutex<HashMap<String, (Instant, String)>>,
     pub uploads: crate::upload::Uploads,
     log_lock: Mutex<()>,
     /// The private key the Home Assistant integration uses.

@@ -1,7 +1,7 @@
 // Looking inside an archive and extracting all of it or just the ticked parts (the tablet ZIP mockup).
 import { post } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, btn, tile, bytes, sheet, sheetTitle } from "../ui.js";
+import { h, icon, ibtn, btn, tile, bytes, sheet, sheetTitle , nameText } from "../ui.js";
 import { canUpload, changed, parentOf } from "../state.js";
 import { go } from "../main.js";
 import { guarded, fail, prettyPath } from "../actions.js";
@@ -12,7 +12,7 @@ const kindOf = (name, dir) => {
   const e = name.toLowerCase().split(".").pop();
   if (["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp"].includes(e)) return "image";
   if (["yaml", "yml", "json", "js", "py", "sh", "conf", "ini", "toml", "xml", "html", "css"].includes(e)) return "code";
-  if (["mp4", "mov", "mkv", "webm", "avi"].includes(e)) return "video";
+  if (["mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "mpg", "mpeg", "flv", "m2ts", "mts"].includes(e)) return "video";
   if (["mp3", "wav", "ogg", "flac", "m4a"].includes(e)) return "sound";
   if (["zip", "rar", "7z", "tar", "gz"].includes(e)) return "zip";
   if (e === "pdf") return "pdf";
@@ -111,7 +111,7 @@ export function archivePanel(entry, dir, opts = {}) {
         const cb = h("input", { type: "checkbox", checked: st.chosen.has(i.name) });
         cb.onchange = () => { cb.checked ? st.chosen.add(i.name) : st.chosen.delete(i.name); draw(); };
         return h("label", null, cb, h("span", { class: `k-${k}`, style: { background: "none", display: "flex" } }, icon({ folder: "folder", code: "file-code", lock: "lock", image: "image" }[k] || "file", 18, 0.3)),
-          h("span", { class: "grow", style: { overflowWrap: "anywhere" } }, i.name), h("span", { class: "muted", style: { fontSize: "13px" } }, k === "lock" ? t("Protected") : i.dir ? "" : bytes(i.size)));
+          h("span", { class: "grow aname" }, nameText(i.name)), h("span", { class: "muted asize" }, k === "lock" ? t("Protected") : i.dir ? "" : bytes(i.size)));
       }));
     const n = st.chosen.size;
     const writable = canUpload(dir);
@@ -119,10 +119,11 @@ export function archivePanel(entry, dir, opts = {}) {
       st.unsafe ? h("div", { class: "note warn" }, icon("warning", 18), t("{n} unsafe entries will be skipped (they try to write outside the folder).", { n: st.unsafe })) : null,
       h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Inside")), list,
       d.truncated ? h("div", { class: "muted", style: { fontSize: "12px" } }, t("Only the first 200,000 entries are shown.")) : null,
-      writable ? h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
+      // The buttons stay put at the bottom while the list moves under them.
+      writable ? h("div", { class: "archive-actions" },
         btn(n === st.items.length ? t("Extract all here") : t("Extract {n} chosen here", { n }), () => extract(dir, true, false), "dark", null),
         h("div", { class: "row-flex" }, btn(t("Extract to…"), chooseDest, "flex"), btn(t("Into a new folder"), () => extract(dir, true, true), "flex")))
-        : h("div", { class: "note warn" }, icon("info", 18), t("You can look inside, but not extract here.")));
+        : h("div", { class: "note warn archive-actions" }, icon("info", 18), t("You can look inside, but not extract here.")));
     box.querySelector(".dark")?.toggleAttribute("disabled", n === 0 || !d.fits);
   }
 
@@ -136,5 +137,5 @@ export function archiveScreen(entry) {
   const dir = parentOf(entry.path);
   return h("div", { class: "screen" },
     h("div", { class: "pad" }, h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => history.back(), { class: "bare" }), h("h1", { class: "title small grow" }, t("Look inside")))),
-    h("div", { class: "scroll", style: { padding: "14px 20px 40px" } }, archivePanel(entry, dir)));
+    h("div", { class: "archive-page" }, Object.assign(archivePanel(entry, dir), { className: "aside fill" })));
 }

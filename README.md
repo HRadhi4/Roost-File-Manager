@@ -85,7 +85,9 @@ Open **Files** in the sidebar. Admins can choose who may use it in **Settings â€
 
 ### Home Assistant in Docker (no Apps section)
 
-Run the same program next to it and sign in with your Home Assistant account. See [`docker/compose.yaml`](docker/compose.yaml) and set `RFM_HA_URL`, `RFM_PUBLIC_URL` and the folders in `RFM_ROOTS`.
+Run the same program next to it and sign in with your Home Assistant account. Mount Home Assistant's folder and start [`docker/compose.yaml`](docker/compose.yaml). It finds Home Assistant by itself and shows the same places as the App: Home Assistant, Media, Shared, Backups and Apps' files. You can rename the places, add your own (even the whole Docker server) or make them look-only.
+
+**Full guide: [docs/DOCKER.md](docs/DOCKER.md)**
 
 ### The integration, for automations (HACS)
 
@@ -141,3 +143,5 @@ Support the work on [Patreon](https://www.patreon.com/c/HRadhi4).
 MIT. Fonts: Inter, Space Grotesk, JetBrains Mono and IBM Plex Sans Arabic, under the SIL Open Font License.
 
 The App's image also carries `dwg2dxf` from [GNU LibreDWG](https://github.com/LibreDWG/libredwg) (version 0.13.4), unchanged, to open DWG drawings. It is a separate program under the GNU GPL version 3 or later, run on its own. Its licence and the exact source address are in the image at `/usr/share/doc/libredwg/`.
+
+It also carries [FFmpeg](https://ffmpeg.org) from Debian, unchanged, to play videos the browser can't (MKV, AVI, WMV, HEVC and older codecs). It is a separate program under the GNU GPL/LGPL, run on its own. Its licence and source are in the image at `/usr/share/doc/ffmpeg/`.

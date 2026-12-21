@@ -1,5 +1,16 @@
 # Changelog
 
+## Coming next
+
+- Videos: MKV, AVI, WMV, MPEG, FLV, HEVC and older codecs now play. The App converts them while they play, with a bar that can jump anywhere and a choice of 480p, 720p or 1080p. MP4 and WebM still play directly.
+- Popups: tapping outside a popup closes only the popup. It no longer also opens the file or folder underneath.
+- Words in labels never break in the middle (“Document / s”). A word too wide for its tile gets slightly smaller, the same for tiles side by side.
+- Long file names in headers fit in two lines, keeping the start and the ending (dashboard_backup_home-ta…-11-18.json).
+- Code editor: the line under the file name shows only where the file is.
+- Look inside an archive (phone): only the list moves; the Extract buttons stay at the bottom. Sizes no longer break over two lines.
+- Docker: finds Home Assistant's folder and address by itself and shows the same places as the App. Places can be renamed or added, even the whole Docker server. New guide: docs/DOCKER.md.
+- Docker: RFM_PUBLIC_URL is no longer needed; the address in the browser is used.
+
 ## 0.8.4
 
 - Phones: choosing several files works again. While choosing, a tap adds or removes a file, and each tile shows a round tick.

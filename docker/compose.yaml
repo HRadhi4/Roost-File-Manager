@@ -1,24 +1,38 @@
 # Roost File Manager next to a Home Assistant that runs in Docker (no Apps section).
-# People sign in with their Home Assistant account.
+# People sign in with their Home Assistant account. Full guide: docs/DOCKER.md
+#
+# Most setups only need the folders below. Roost File Manager finds Home Assistant by itself and shows the
+# same places as the Home Assistant App: Home Assistant, Media, Shared, Backups and Apps' files.
 services:
   roost-file-manager:
-    image: ghcr.io/hradhi4/amd64-roost-file-manager:latest   # use aarch64-… on a Raspberry Pi
+    image: ghcr.io/hradhi4/amd64-roost-file-manager:latest   # aarch64-roost-file-manager on a Raspberry Pi
     container_name: roost-file-manager
     restart: unless-stopped
     ports:
-      - "8099:8099"
-    environment:
-      RFM_MODE: standalone
-      # Your Home Assistant, as this container can reach it:
-      RFM_HA_URL: http://homeassistant.local:8123
-      # The address you will open Roost File Manager at (used for signing in):
-      RFM_PUBLIC_URL: http://192.168.1.10:8099
-      # The folders it may show, as name=path inside the container (add :ro for look only):
-      RFM_ROOTS: config=/config,media=/media,share=/share
-      # Optional: a long-lived token from your Home Assistant profile, for device names in the editor.
-      # RFM_HA_TOKEN: ...
+      - "8099:8099"            # the App
+      - "8100:8100"            # share links (leave out if you don't share files)
+      - "2121:2121"            # "Let other devices in" (FTP); leave out if you don't use it
+      - "30100-30104:30100-30104"
     volumes:
-      - ./data:/data
+      - ./roost-data:/data                         # its own settings, recycle bin and previews
+      # Home Assistant's folder (the one with configuration.yaml). Found by itself at /config.
       - /path/to/homeassistant/config:/config
+      # Optional: these show as Media, Shared and Backups.
       - /path/to/media:/media
       - /path/to/share:/share
+      - /path/to/homeassistant/backups:/backup
+      # Optional: any other folder of yours shows as its own place, named after the folder.
+      # - /srv/photos:/files/Photos
+      # Optional: the whole Docker server, shown as "Docker server". Be careful: everything is editable.
+      # - /:/host
+    environment:
+      RFM_MODE: standalone
+      # Everything below is optional.
+      # Home Assistant's address, if it isn't found by itself (see the log):
+      # RFM_HA_URL: http://192.168.1.10:8123
+      # The address you open Roost File Manager at, if it sits behind a proxy with another name:
+      # RFM_PUBLIC_URL: https://files.example.com
+      # Your own list of places instead of the automatic one: Name=path, comma between, :ro for look only.
+      # RFM_ROOTS: "Home Assistant=/config,Media=/media,Docker server=/host:ro"
+      # A long-lived token from your Home Assistant profile, for device names in the code editor:
+      # RFM_HA_TOKEN: ...

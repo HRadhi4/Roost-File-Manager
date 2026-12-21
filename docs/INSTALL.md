@@ -92,7 +92,7 @@ Press **Add**, then **Submit**. There's nothing to type.
 
 ![Connect](install/7-connect.jpg)
 
-**Home Assistant in Docker (no Apps):**
+**Home Assistant in Docker (no Apps):** first set up Roost File Manager itself with the [Docker guide](DOCKER.md). Then:
 
 1. Press **Add integration › Roost File Manager**.
 2. Type the App's address, for example `http://192.168.1.20:8099`.

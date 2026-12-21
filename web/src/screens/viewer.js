@@ -10,7 +10,7 @@ import { archiveScreen } from "./archive.js";
 const header = (title, sub, right) =>
   h("div", { class: "pad" }, h("div", { class: "row-flex head" },
     backBtn(() => (history.length > 1 ? history.back() : go("files"))),
-    h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, title), sub ? h("span", { class: "muted" }, sub) : null),
+    h("div", { class: "grow ttl" }, h("h1", { class: "title small nm", title, "data-name": title }, title), sub ? h("span", { class: "muted" }, sub) : null),
     right));
 
 export function viewerScreen(path) {
@@ -248,13 +248,67 @@ function soundViewer(e) {
 }
 
 // ---------- video ----------
+// Browsers play MP4/WebM with H.264, VP9 or AV1 by themselves. Anything else (MKV, AVI, WMV, MPEG, HEVC on most
+// browsers…) is converted on the fly by the App and played with our own controls, which can jump anywhere.
+const PLAYS = { h264: 'avc1.640028', vp8: "vp8", vp9: "vp09.00.10.08", av1: "av01.0.05M.08", hevc: "hvc1.1.6.L93.B0", mpeg4: "mp4v.20.9", theora: "theora" };
+const SOUNDS = new Set(["aac", "mp3", "opus", "vorbis", "flac", null, undefined]);
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+
 function videoViewer(e) {
-  const v = h("video", { src: url("raw", { path: e.path }), controls: true, playsinline: true, preload: "metadata", style: { width: "100%", maxHeight: "70vh", borderRadius: "14px", background: "#000" } });
+  const v = h("video", { playsinline: true, preload: "metadata", class: "vplayer" });
+  const stage = h("div", { class: "vstage" }, v);
+  const note = h("div", { class: "muted", style: { fontSize: "13px" } });
+  const bar = h("div", { class: "vbar", hidden: true });
   const root = h("div", { class: "screen" }, header(e.name, bytes(e.size), null),
     h("div", { class: "scroll", style: { padding: "14px 20px 30px", maxWidth: "980px", width: "100%", marginInline: "auto" } },
-      h("section", { class: "card", style: { padding: "12px" } }, v,
+      h("section", { class: "card", style: { padding: "12px" } }, stage, bar, note,
         h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex", "download"), canEdit(e.path) ? btn(t("Share"), () => shareLink(e.path), "flex", "share") : null))));
-  return { el: root, cleanup: () => v.pause() };
+
+  let info = null, converting = false, offset = 0, quality = isTablet() ? 1080 : 720, dragging = false;
+  const direct = () => { converting = false; bar.hidden = true; v.controls = true; v.src = url("raw", { path: e.path }); };
+  const playsHere = (i) => {
+    if (!i?.probed) return true;
+    const ext = e.name.split(".").pop().toLowerCase();
+    const box = ["mp4", "m4v", "mov", "webm"].includes(ext) ? (ext === "webm" ? "video/webm" : "video/mp4") : null;
+    const codec = PLAYS[i.video];
+    if (!box || !codec || !SOUNDS.has(i.audio)) return false;
+    return v.canPlayType(`${box}; codecs="${codec}"`) !== "";
+  };
+  // Our controls for a converted video: play, a bar that can jump anywhere, time, quality and full screen.
+  const playB = ibtn(t("Play"), "play", () => (v.paused ? v.play() : v.pause()), { class: "round" });
+  const seek = h("input", { type: "range", min: "0", step: "1", value: "0", class: "vseek", "aria-label": t("Position") });
+  const time = h("span", { class: "vtime" }, "0:00");
+  const qual = h("select", { class: "vq", "aria-label": t("Picture quality") }, [480, 720, 1080].map((q) => h("option", { value: String(q), selected: q === quality }, `${q}p`)));
+  const full = ibtn(t("Full screen"), "expand", () => (document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.().catch(() => {})), { class: "bare" });
+  bar.append(playB, seek, time, qual, full);
+  const from = (at) => {
+    converting = true; offset = at; bar.hidden = false; v.controls = false;
+    const copy = info?.video === "h264" && (info?.pix_fmt === "yuv420p" || !info?.pix_fmt) && (info?.height || 0) <= quality;
+    v.src = url("video/stream", { path: e.path, start: at.toFixed(1), h: quality, copy: copy ? "true" : "false" });
+    v.play().catch(() => {});
+  };
+  const now = () => offset + (v.currentTime || 0);
+  v.addEventListener("timeupdate", () => { if (!converting) return; if (!dragging) seek.value = String(Math.floor(now())); time.textContent = `${fmt(now())} / ${fmt(info?.duration)}`; });
+  v.addEventListener("play", () => playB.replaceChildren(icon("pause", 22)));
+  v.addEventListener("pause", () => playB.replaceChildren(icon("play", 22)));
+  v.addEventListener("click", () => { if (converting) v.paused ? v.play() : v.pause(); });
+  seek.addEventListener("input", () => { dragging = true; time.textContent = `${fmt(+seek.value)} / ${fmt(info?.duration)}`; });
+  seek.addEventListener("change", () => { dragging = false; from(+seek.value); });
+  qual.addEventListener("change", () => { quality = +qual.value; from(now()); });
+  v.addEventListener("error", () => {
+    if (!converting && info?.can_convert) { note.textContent = t("This video is converted while it plays, so it may take a moment to start."); from(0); }
+    else if (converting) note.textContent = t("This video couldn't be played. Try a lower quality, or download it.");
+    else note.textContent = t("Your browser can't play this video. Download it to watch it.");
+  });
+
+  get("video/info", { path: e.path }).then((i) => {
+    info = i;
+    seek.max = String(Math.floor(i.duration || 0));
+    if (i.duration) time.textContent = `0:00 / ${fmt(i.duration)}`;
+    if (playsHere(i) || !i.can_convert) direct();
+    else { note.textContent = t("This video is converted while it plays, so it may take a moment to start."); from(0); }
+  }).catch(() => direct());
+  return { el: root, cleanup: () => { v.pause(); v.removeAttribute("src"); v.load(); } };
 }
 
 // ---------- PDF ----------

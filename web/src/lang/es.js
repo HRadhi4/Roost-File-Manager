@@ -818,5 +818,9 @@ export const ES = {
 "Windows File Explorer and Mac Finder can't open encrypted connections. Use an app like FileZilla or WinSCP and choose “FTP with explicit TLS”, or switch off “Only encrypted connections” below to use them at home.": "El Explorador de archivos de Windows y el Finder de Mac no pueden abrir conexiones cifradas. Usa una app como FileZilla o WinSCP y elige \"FTP with explicit TLS\", o desactiva \"Solo conexiones cifradas\" abajo para usarlos en casa.",
 "Works in Windows File Explorer, Mac Finder and FTP apps. Anyone on your home network could read what is sent, so use it only at home.": "Funciona en el Explorador de archivos de Windows, el Finder de Mac y apps de FTP. Cualquiera en tu red de casa podría leer lo que se envía, así que úsalo solo en casa.",
 "Safer. Windows File Explorer and Mac Finder can't connect this way.": "Más seguro. El Explorador de archivos de Windows y el Finder de Mac no pueden conectarse así.",
-"chosen": "elegidos"
+"chosen": "elegidos",
+"Picture quality": "Calidad de imagen",
+"This video is converted while it plays, so it may take a moment to start.": "Este vídeo se convierte mientras se reproduce, así que puede tardar un momento en empezar.",
+"This video couldn't be played. Try a lower quality, or download it.": "No se pudo reproducir este vídeo. Prueba una calidad más baja o descárgalo.",
+"Your browser can't play this video. Download it to watch it.": "Tu navegador no puede reproducir este vídeo. Descárgalo para verlo."
 };

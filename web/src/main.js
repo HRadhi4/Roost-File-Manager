@@ -218,3 +218,57 @@ async function start() {
   }
 }
 start();
+
+
+// Words in labels (tiles, tabs, bar buttons) are never split in the middle. When one word is wider than its box,
+// for example "Documents" with large phone text, the label's text gets smaller until the word fits.
+const FIT = ".ktile span, .tabbar button, .selbar button, .selbar .count small, .actgrid button span, .theme-opt, .ptile .n, .seg .chip, .chips button";
+let fitQueued = false;
+function fitLabels() {
+  fitQueued = false;
+  fitNames();
+  const groups = new Map();
+  for (const el of document.querySelectorAll(FIT)) {
+    if (!el.clientWidth) continue;
+    if (el.dataset.fit) { el.style.fontSize = ""; delete el.dataset.fit; }
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    const floor = Math.max(9, size * 0.6);
+    while (el.scrollWidth > el.clientWidth + 1 && size > floor) { size -= 0.5; el.style.fontSize = size + "px"; el.dataset.fit = "1"; }
+    // Labels side by side share one size, so one long word doesn't make its tile look different.
+    const box = el.closest(".kinds, .tabbar, .selbar, .actgrid, .even-row, .places, .seg, .chips") || el;
+    const g = groups.get(box) || { min: Infinity, els: [] };
+    g.min = Math.min(g.min, size); g.els.push(el); groups.set(box, g);
+  }
+  for (const { min, els } of groups.values()) for (const el of els) {
+    if (parseFloat(getComputedStyle(el).fontSize) > min) { el.style.fontSize = min + "px"; el.dataset.fit = "1"; }
+  }
+}
+// File names in headers: fit in the lines they have by cutting from the middle, keeping the start and the ending.
+const soft = (n) => n.replace(/([._\- ])/g, "$1\u200b");
+function fitNames() {
+  for (const el of document.querySelectorAll(".head h1.nm[data-name]")) {
+    const name = el.dataset.name;
+    const ttl = el.closest(".ttl");
+    const two = !!ttl && ttl.children.length === 1 && ttl.firstElementChild.contains(el);
+    el.classList.toggle("two", two);
+    el.style.whiteSpace = two ? "normal" : "nowrap";
+    const fits = () => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= (two ? 42 : el.clientHeight + 1) && (two || el.scrollHeight <= el.clientHeight + 1);
+    el.textContent = soft(name);
+    if (!el.clientWidth || fits()) continue;
+    const dot = name.lastIndexOf(".");
+    const tail = Math.max(name.length - (dot > 0 ? dot : name.length), 0) + 6;
+    let lo = 1, hi = name.length - 1, best = 1;
+    while (lo <= hi) {
+      const keep = (lo + hi) >> 1;
+      const back = Math.min(tail, Math.max(1, keep - 3));
+      el.textContent = soft(name.slice(0, keep - back)) + "…" + soft(name.slice(name.length - back));
+      if (fits()) { best = keep; lo = keep + 1; } else hi = keep - 1;
+    }
+    const back = Math.min(tail, Math.max(1, best - 3));
+    el.textContent = soft(name.slice(0, best - back)) + "…" + soft(name.slice(name.length - back));
+  }
+}
+const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fitLabels); } };
+new MutationObserver(queueFit).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+addEventListener("resize", queueFit);
+document.fonts?.ready.then(queueFit);

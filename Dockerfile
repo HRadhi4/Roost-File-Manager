@@ -52,11 +52,12 @@ RUN set -eux; \
     cargo build --release --locked --target "$T"; \
     cp "target/$T/release/roost-file-manager" /roost-file-manager
 
+# FFmpeg (a separate program) plays videos the browser can't: MKV, AVI, WMV, HEVC and older codecs.
 FROM debian:bookworm-slim
 ARG BUILD_VERSION=dev
 ARG BUILD_ARCH=amd64
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates tini \
+ && apt-get install -y --no-install-recommends ca-certificates tini ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=server /roost-file-manager /usr/local/bin/roost-file-manager
 COPY --from=dwg /out/dwg2dxf /usr/local/bin/dwg2dxf

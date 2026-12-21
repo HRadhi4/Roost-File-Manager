@@ -163,7 +163,7 @@ export function editorScreen(path) {
   const status = h("div", { class: "statusline" });
   const side = h("div", { style: { width: "300px", flexShrink: 0, display: "flex", flexDirection: "column", gap: "14px", overflow: "auto" } });
   const problemPill = h("button", { class: "btn" });
-  const badge = h("span", { class: "badge", style: { visibility: "hidden" } }, t("Not saved yet"));
+  const badge = h("span", { class: "badge", hidden: true }, t("Not saved yet"));
 
   function drawStatus() {
     if (!view) return;
@@ -172,7 +172,7 @@ export function editorScreen(path) {
     const last = st.versions[0];
     status.replaceChildren(h("span", null, ext.toUpperCase()), h("span", null, t("2 spaces")), h("span", null, t("Line {l}, column {c}", { l: line.number, c: pos - line.from + 1 })),
       h("span", { style: { marginInlineStart: "auto" } }, last ? t("Last copy: {when}", { when: ago(last.at) }) + " · " : "", h("a", { href: "#", onclick: (e) => { e.preventDefault(); olderVersions(); } }, t("Older versions"))));
-    badge.style.visibility = st.dirty ? "visible" : "hidden";
+    badge.hidden = !st.dirty;
   }
 
   function drawSide() {
@@ -330,9 +330,9 @@ export function editorScreen(path) {
     const codeWrap = h("div", { class: "code-wrap" });
     view = new EditorView({ state, parent: codeWrap });
     codeWrap.append(status);
-    const subLine = () => h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(path)) + " · " + t("a copy is kept before every save"));
+    const subLine = () => h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(path)));
     const title = h("div", { class: "grow ttl" },
-      h("div", { class: "row-flex", style: { gap: "8px", minWidth: 0 } }, h("h1", { class: "title small", title: name, style: { flex: "0 1 auto" } }, name), badge,
+      h("div", { class: "row-flex", style: { gap: "8px", minWidth: 0 } }, h("h1", { class: "title small nm", title: name, "data-name": name, style: { flex: "1 1 0", minWidth: 0 } }, name), badge,
         st.readOnly ? h("span", { class: "badge" }, t("Look only")) : null),
       // On a phone the line under the name gets the full width (below), so it isn't squeezed.
       tablet ? subLine() : null);

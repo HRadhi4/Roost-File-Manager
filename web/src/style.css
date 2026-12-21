@@ -160,7 +160,7 @@ h2.sub { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
 .tabbar { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 68px; padding: 0 6px; gap: 4px; border-radius: 22px; background: var(--glass);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--line); display: flex; justify-content: space-around; align-items: center; z-index: 6; }
 .tabbar button { flex: 1 1 0; min-width: 0; height: 56px; padding: 0 4px; border: 0; border-radius: 16px; background: transparent; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 12px; font-weight: 500; line-height: 15px; text-align: center; overflow-wrap: anywhere; }
+  align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 12px; font-weight: 500; line-height: 15px; text-align: center; overflow-wrap: normal; word-break: normal; }
 .tabbar button.on { background: var(--tab-on); color: var(--deep); font-weight: 600; }
 .tablet .tabbar { left: 50%; right: auto; bottom: 20px; transform: translateX(-50%); height: 64px; padding: 0 10px; gap: 4px; justify-content: center; box-shadow: 0 10px 30px rgba(30,28,24,0.10); }
 [dir="rtl"] .tablet .tabbar { transform: translateX(50%); left: auto; right: 50%; }
@@ -217,7 +217,18 @@ h2.sub { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
 .aside { width: 360px; flex-shrink: 0; padding: 20px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); display: flex;
   flex-direction: column; gap: 14px; align-self: flex-start; max-height: 100%; overflow: auto; }
 .aside h2 { margin: 0; font-family: var(--head); font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
-.inside label { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px; font-size: 14px; }
+.inside label { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 6px; font-size: 14px; }
+.inside label > * { flex-shrink: 0; }
+.inside .aname { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.inside .asize { font-size: 13px; white-space: nowrap; flex-shrink: 0; text-align: end; min-width: 56px; }
+/* Phone "Look inside" page: only the list of names moves; the details above and the buttons below stay in place. */
+.archive-page { flex: 1 1 auto; min-height: 0; display: flex; padding: 14px 20px 20px; }
+.aside.fill { width: 100%; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.aside.fill .inside { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 0 8px; }
+.aside.fill > * { flex-shrink: 0; }
+.aside.fill > .inside { flex-shrink: 1; }
+.archive-actions { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.archive-actions .row-flex { gap: 8px; }
 .inside input { width: 18px; height: 18px; accent-color: var(--bar); }
 
 .dropzone { margin: 4px 14px 8px; height: 56px; border-radius: 14px; border: 2px dashed var(--accent); background: var(--hi); display: flex;
@@ -300,7 +311,7 @@ input.num { width: 96px; height: 40px; border-radius: 12px; border: 1px solid va
 .kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .tablet .kinds { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
 .ktile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; font-size: 14px; font-weight: 600; text-align: center; min-width: 0; }
-.ktile span { overflow-wrap: anywhere; }
+.ktile span { overflow-wrap: normal; word-break: normal; max-width: 100%; }
 .ktile:hover { border-color: var(--accent); }
 
 /* Phone selection bar: the buttons share the width, so none is cut off at the edge. */
@@ -314,7 +325,7 @@ input.num { width: 96px; height: 40px; border-radius: 12px; border: 1px solid va
 /* The More window: every other action as a big tile. */
 .actgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .actgrid button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; text-align: center; }
-.actgrid button span { overflow-wrap: anywhere; }
+.actgrid button span { overflow-wrap: normal; word-break: normal; max-width: 100%; }
 
 /* Storage map: a plain summary, then ranked lists. */
 .smap-sum { padding: 16px; gap: 10px; }
@@ -354,7 +365,7 @@ body:not(.tablet) .keys::-webkit-scrollbar { display: none; }
 
 /* Boxes side by side always match in size, whatever the language: they grow together with the longest text. */
 .even-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
-.theme-opt { justify-content: flex-start; text-align: center; overflow-wrap: anywhere; }
+.theme-opt { justify-content: flex-start; text-align: center; overflow-wrap: normal; word-break: normal; }
 .places, .kinds, .actgrid, .grid { grid-auto-rows: 1fr; }
 .ptile, .ktile, .gtile { height: 100%; }
 
@@ -442,3 +453,22 @@ details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 .gcheck { position: absolute; top: 10px; inset-inline-end: 10px; width: 28px; height: 28px; border-radius: 14px; border: 2px solid var(--line);
   background: var(--card); display: flex; align-items: center; justify-content: center; z-index: 1; }
 .gcheck.on { background: var(--accent); border-color: var(--accent); color: #1E1C18; }
+
+/* Labels never break inside a word: they wrap between words, and a word too wide for its box gets a smaller size (see fitLabels). */
+.selbar button { overflow-wrap: normal; word-break: normal; }
+
+/* A file name in a page header: up to two lines when it has the header to itself, one line when a second line sits
+   under it. It breaks after _ - . and a space, and a name still too long keeps its start and its ending (…-18.json). */
+.head h1.nm { white-space: normal; overflow-wrap: anywhere; word-break: normal; text-overflow: clip; }
+.head h1.nm.two { font-size: 16px; line-height: 20px; max-height: 40px; }
+.head .ttl h1.nm { width: 100%; }
+
+/* Video: the picture, and our own controls when a video is converted while it plays. */
+.vstage { position: relative; border-radius: 14px; overflow: hidden; background: #000; }
+.vplayer { display: block; width: 100%; max-height: 70vh; background: #000; }
+.vstage:fullscreen .vplayer { max-height: 100vh; height: 100%; }
+.vbar { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.vbar[hidden] { display: none; }
+.vseek { flex: 1 1 auto; min-width: 0; accent-color: var(--bar); height: 28px; }
+.vtime { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.vq { height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 6px; font: inherit; font-size: 13px; }

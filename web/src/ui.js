@@ -155,7 +155,15 @@ export function sheet(build, opts = {}) {
   const onKey = (e) => e.key === "Escape" && close();
   const box = h("section", { class: "sheet", style: opts.height ? { minHeight: opts.height } : null }, h("div", { class: "handle" }));
   wrap.append(box);
-  wrap.addEventListener("pointerdown", (e) => e.target === wrap && close());
+  // Tapping outside closes the sheet on finger lift and swallows that tap, so it never also presses the file or
+  // button underneath (closing on finger-down let the phone's click land on whatever was below).
+  let downOutside = false;
+  wrap.addEventListener("pointerdown", (e) => { downOutside = e.target === wrap; });
+  wrap.addEventListener("click", (e) => {
+    if (e.target !== wrap || !downOutside) return;
+    e.preventDefault(); e.stopPropagation();
+    close();
+  });
   const handle = box.firstChild;
   const redraw = () => { box.replaceChildren(handle); add(box, [build(close, redraw)]); };
   add(box, [build(close, redraw)]);

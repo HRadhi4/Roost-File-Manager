@@ -61,16 +61,15 @@ impl FromRequestParts<Arc<App>> for User {
             }
             Mode::Standalone => {
                 let sid = cookie(&parts.headers, COOKIE).ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "Please sign in."))?;
-                let (user, refresh, needs_refresh) = {
+                let (user, refresh, public, needs_refresh) = {
                     let mut m = app.sessions.lock().unwrap();
                     m.retain(|_, s| s.expires > Instant::now());
                     let s = m.get(&sid).ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "Please sign in again."))?;
-                    (s.user.clone(), s.refresh.clone(), s.access_until <= Instant::now() + Duration::from_secs(60))
+                    (s.user.clone(), s.refresh.clone(), s.public.clone(), s.access_until <= Instant::now() + Duration::from_secs(60))
                 };
                 if !needs_refresh {
                     return Ok(user);
                 }
-                let public = app.cfg.public_url.clone().unwrap_or_default();
                 let (token, secs) = app.ha.refresh(&public, &refresh).await.map_err(|_| ApiError::new(StatusCode::UNAUTHORIZED, "Please sign in again."))?;
                 let mut m = app.sessions.lock().unwrap();
                 if let Some(s) = m.get_mut(&sid) {
@@ -138,15 +137,31 @@ pub async fn headers(req: axum::extract::Request, next: Next) -> Response {
 
 // ---------- standalone sign-in ----------
 
-pub async fn login(State(app): State<Arc<App>>) -> Response {
-    let Some(public) = app.cfg.public_url.clone() else {
-        return (StatusCode::INTERNAL_SERVER_ERROR, "Set RFM_PUBLIC_URL to the address you open this app at.").into_response();
+/// The address people opened this app at. RFM_PUBLIC_URL wins; without it, the address in the browser's
+/// request is used (only its scheme and host:port, checked to be a plain host name or IP address).
+fn public_base(app: &App, h: &axum::http::HeaderMap) -> Option<String> {
+    if let Some(p) = app.cfg.public_url.clone() {
+        return Some(p);
+    }
+    let host = h.get("x-forwarded-host").or_else(|| h.get(axum::http::header::HOST))?.to_str().ok()?.split(',').next()?.trim().to_string();
+    let ok = !host.is_empty() && host.len() <= 255 && host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:[]".contains(c));
+    if !ok {
+        return None;
+    }
+    let proto = h.get("x-forwarded-proto").and_then(|v| v.to_str().ok()).map(|v| v.split(',').next().unwrap_or("").trim().to_lowercase());
+    let proto = if proto.as_deref() == Some("https") { "https" } else { "http" };
+    Some(format!("{proto}://{host}"))
+}
+
+pub async fn login(State(app): State<Arc<App>>, h: axum::http::HeaderMap) -> Response {
+    let Some(public) = public_base(&app, &h) else {
+        return (StatusCode::BAD_REQUEST, "Set RFM_PUBLIC_URL to the address you open this app at.").into_response();
     };
     let state = crate::util::random_id(18);
     {
         let mut s = app.oauth_states.lock().unwrap();
-        s.retain(|_, t| t.elapsed() < Duration::from_secs(600));
-        s.insert(state.clone(), Instant::now());
+        s.retain(|_, (t, _)| t.elapsed() < Duration::from_secs(600));
+        s.insert(state.clone(), (Instant::now(), public.clone()));
     }
     Redirect::to(&app.ha.authorize_url(&public, &state)).into_response()
 }
@@ -158,10 +173,9 @@ pub struct Callback {
 }
 
 pub async fn callback(State(app): State<Arc<App>>, Query(q): Query<Callback>) -> Response {
-    if app.oauth_states.lock().unwrap().remove(&q.state).is_none() {
+    let Some((_, public)) = app.oauth_states.lock().unwrap().remove(&q.state) else {
         return (StatusCode::BAD_REQUEST, "This sign-in link has expired. Please try again.").into_response();
-    }
-    let public = app.cfg.public_url.clone().unwrap_or_default();
+    };
     let Ok((access, refresh, secs)) = app.ha.exchange_code(&public, &q.code).await else {
         return (StatusCode::BAD_REQUEST, "Home Assistant did not accept the sign-in.").into_response();
     };
@@ -174,6 +188,7 @@ pub async fn callback(State(app): State<Arc<App>>, Query(q): Query<Callback>) ->
         Session {
             user: User { id: me.id, name: me.name, admin: me.admin, token: Some(access), username: None },
             refresh,
+            public: public.clone(),
             access_until: Instant::now() + Duration::from_secs(secs),
             expires: Instant::now() + Duration::from_secs(12 * 3600),
         },

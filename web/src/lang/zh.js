@@ -818,5 +818,9 @@ export const ZH = {
 "Windows File Explorer and Mac Finder can't open encrypted connections. Use an app like FileZilla or WinSCP and choose “FTP with explicit TLS”, or switch off “Only encrypted connections” below to use them at home.": "Windows 文件资源管理器和 Mac 访达无法打开加密连接。请使用 FileZilla 或 WinSCP 这类应用并选择 \"FTP with explicit TLS\"，或在下方关闭“仅限加密连接”，以便在家中使用它们。",
 "Works in Windows File Explorer, Mac Finder and FTP apps. Anyone on your home network could read what is sent, so use it only at home.": "可在 Windows 文件资源管理器、Mac 访达和 FTP 应用中使用。你家庭网络中的任何人都可能读取传输的内容，因此请只在家中使用。",
 "Safer. Windows File Explorer and Mac Finder can't connect this way.": "更安全。Windows 文件资源管理器和 Mac 访达无法以这种方式连接。",
-"chosen": "已选"
+"chosen": "已选",
+"Picture quality": "画质",
+"This video is converted while it plays, so it may take a moment to start.": "此视频会在播放时转换，因此可能需要片刻才能开始播放。",
+"This video couldn't be played. Try a lower quality, or download it.": "无法播放此视频。请尝试较低画质，或下载后观看。",
+"Your browser can't play this video. Download it to watch it.": "你的浏览器无法播放此视频。请下载后观看。"
 };
