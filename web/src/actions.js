@@ -39,7 +39,7 @@ export function unlock(path) {
           if (r.needs_code) {
             needCode = true;
             codeField.style.display = "";
-            code.focus();
+            code.focus({ preventScroll: true });
             return;
           }
           done = true;

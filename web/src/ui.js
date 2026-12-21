@@ -172,7 +172,7 @@ export function sheet(build, opts = {}) {
   add(box, [build(close, redraw)]);
   root.append(wrap);
   document.addEventListener("keydown", onKey);
-  setTimeout(() => box.querySelector("input:not([type=checkbox]),button.primary,button")?.focus(), 30);
+  setTimeout(() => box.querySelector("input:not([type=checkbox]),button.primary,button")?.focus({ preventScroll: true }), 30);
   return close;
 }
 
@@ -211,7 +211,7 @@ export function askText(title, label, value = "", okLabel = t("Save")) {
         const inp = h("input", { value, "aria-label": label, autocomplete: "off", spellcheck: "false" });
         const ok = () => { done = true; close(); res(inp.value.trim() || null); };
         inp.addEventListener("keydown", (e) => e.key === "Enter" && ok());
-        setTimeout(() => { inp.focus(); const dot = value.lastIndexOf("."); inp.setSelectionRange(0, dot > 0 ? dot : value.length); }, 40);
+        setTimeout(() => { inp.focus({ preventScroll: true }); const dot = value.lastIndexOf("."); inp.setSelectionRange(0, dot > 0 ? dot : value.length); }, 40);
         return [sheetTitle(title), h("label", { class: "field" }, label, inp), h("div", { class: "row-flex" }, btn(t("Cancel"), () => close(), "big flex"), btn(okLabel, ok, "primary big flex"))];
       },
       { onclose: () => !done && res(null) },
