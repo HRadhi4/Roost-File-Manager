@@ -3,6 +3,8 @@
 ## Coming next
 
 - The row of place buttons stays where it is when you press one further along, instead of jumping back to the start.
+- Rename is in the selection bar (Move, Copy, Rename, Delete, More).
+- Share buttons only show when share links are switched on in Settings.
 
 ## 0.8.10
 

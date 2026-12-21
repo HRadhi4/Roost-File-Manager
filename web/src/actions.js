@@ -353,7 +353,7 @@ export function moreSheet(e, dir) {
     canUpload(dir) && [t("Make an archive"), "file-zip", () => makeArchive([p], dir)],
     e.kind === "zip" && [t("Look inside"), "file-zip", () => go(`view/${p}`)],
     e.editable && !e.dir && [t("Edit"), "file-code", () => go(`edit/${p}`)],
-    canEdit(p) && [t("Share link"), "share", () => shareLink(p)],
+    canEdit(p) && S.me.share_links && [t("Share link"), "share", () => shareLink(p)],
     S.me.user.admin && [t("Send to a server"), "network-drive", () => sendToServer([p])],
     canUpload(parentOf(p)) && !e.protected && [t("Lock with a password"), "lock", () => lockWithPassword([p], parentOf(p))],
     canEdit(p) && [isHidden(p) ? t("Show it again") : t("Hide"), isHidden(p) ? "eye" : "eye-off", () => hidePaths([p], !isHidden(p))],

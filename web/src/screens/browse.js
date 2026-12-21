@@ -284,13 +284,14 @@ export function browseScreen(path) {
     const paths = [...S.selection];
     const n = paths.length;
     // Everything you can do with what is selected, in the order most file managers use:
-    // Move, Copy, Share, Delete first, then the rest. [label, icon, do it, can do it now, main on phones]
+    // Move, Copy, Rename, Delete first, then the rest. [label, icon, do it, can do it now, main on phones]
     const acts = [
       [t("Move"), "move", () => copyPaths(paths, "move"), n > 0 && canEdit(path), true],
       [t("Copy"), "copy", () => copyPaths(paths, "copy"), n > 0, true],
-      [t("Share"), "share", () => shareLink(paths[0]), n === 1 && canEdit(path), true],
+      [t("Rename"), "pencil", () => (n === 1 ? renameOne(paths[0]) : renameMany(paths)), n > 0 && canEdit(path), true],
       [t("Delete"), "bin", () => deletePaths(paths), n > 0 && canEdit(path), true],
-      [t("Rename"), "pencil", () => (n === 1 ? renameOne(paths[0]) : renameMany(paths)), n > 0 && canEdit(path), false],
+      // A share link only where links are switched on, so the button never just says "no".
+      [t("Share"), "share", () => shareLink(paths[0]), n === 1 && canEdit(path) && !!S.me.share_links, false],
       [t("ZIP"), "file-zip", () => makeArchive(paths, path), n > 0 && canUpload(path), false],
       [t("Download"), "download", () => paths.forEach((p) => download(p)), n > 0, false],
       [t("Hide"), "eye-off", () => hidePaths(paths, true), n > 0 && canEdit(path), false],
@@ -333,7 +334,7 @@ export function browseScreen(path) {
         ibtn(t("Close"), "close", () => { st.focus = null; S.selection.clear(); S.selecting = false; draw(); }, { class: "bare" })),
       e.kind === "image" && !e.protected ? h("img", { src: url("thumb", { path: e.path, s: 768 }), alt: "", style: { width: "100%", borderRadius: "14px", background: "var(--soft)" } }) : null,
       btn(e.editable ? t("Edit") : t("Open"), () => openEntry(e), "dark", e.editable ? "file-code" : "eye"),
-      h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex"), canEdit(e.path) ? btn(t("Share"), () => shareLink(e.path), "flex") : null),
+      h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex"), canEdit(e.path) && S.me.share_links ? btn(t("Share"), () => shareLink(e.path), "flex") : null),
       h("div", { class: "row-flex" }, canEdit(e.path) ? btn(t("Rename"), () => renameOne(e.path), "flex") : null, btn(t("Details"), () => details(e.path), "flex")),
       canEdit(e.path) ? btn(t("Delete"), () => deletePaths([e.path]), "danger") : null);
   }
