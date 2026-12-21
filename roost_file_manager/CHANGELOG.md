@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.8.11
 
 - The row of place buttons stays where it is when you press one further along, instead of jumping back to the start.
 - Rename is in the selection bar (Move, Copy, Rename, Delete, More).
