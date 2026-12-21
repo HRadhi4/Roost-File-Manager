@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.8.4
 
 - Phones: choosing several files works again. While choosing, a tap adds or removes a file, and each tile shows a round tick.
 - Phones: the choosing bar shows the number above “chosen”, so the word no longer breaks over two lines.
