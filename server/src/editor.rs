@@ -32,15 +32,44 @@ pub async fn read(State(app): State<Arc<App>>, user: User, Query(q): Query<PathQ
         text::end_on_a_line(&mut bytes);
     }
     let content = text::decode(&bytes).ok_or_else(|| ApiError::bad("This isn't a text file."))?.content;
+    let origin = crate::peek::origin(&app, &r);
+    let server = origin.as_ref().map(|o| json!({"id": o.net, "path": o.path, "name": app.places.read(|l| l.iter().find(|p| p.id == o.net).map(|p| if p.name.is_empty() { p.host.clone() } else { p.name.clone() }))}));
     Ok(Json(json!({
         "path": r.vpath(), "name": r.name(), "content": content, "modified": util::mtime(&m), "size": m.len(),
-        "can_edit": !cut && app.level(&user, &r.root.id) >= Level::Edit, "cut": cut,
+        "can_edit": !cut && (app.level(&user, &r.root.id) >= Level::Edit || (origin.is_some() && user.admin)), "cut": cut, "server": server,
         "language": util::ext(&r.name()),
     })))
 }
 
-fn versions_dir(app: &App, vpath: &str) -> PathBuf {
-    app.data("versions").join(blake3::hash(vpath.as_bytes()).to_hex().to_string())
+pub fn versions_dir(app: &App, vpath: &str) -> PathBuf {
+    // A file on a server keeps its older copies under its address there, not under today's preview name.
+    let own = app.resolve(vpath).ok().and_then(|r| crate::peek::origin(app, &r)).map(|o| format!("net:{}:{}", o.net, o.path));
+    app.data("versions").join(blake3::hash(own.as_deref().unwrap_or(vpath).as_bytes()).to_hex().to_string())
+}
+
+/// Keep a copy of the file as it is now, before it changes. Gives the copy's name.
+pub fn keep_version(app: &App, vpath: &str, full: &std::path::Path) -> std::io::Result<String> {
+    let dir = versions_dir(app, vpath);
+    std::fs::create_dir_all(&dir)?;
+    let id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0).to_string();
+    std::fs::copy(full, dir.join(&id))?;
+    let mut all: Vec<_> = std::fs::read_dir(&dir)?.flatten().map(|e| e.path()).collect();
+    all.sort();
+    while all.len() > KEEP_VERSIONS {
+        let _ = std::fs::remove_file(all.remove(0));
+    }
+    Ok(id)
+}
+
+/// Write next to the file, then swap in one step, keeping its permissions and its way of saving text.
+pub fn write_text(real: &std::path::Path, content: &str) -> std::io::Result<()> {
+    let before = std::fs::read(real).ok();
+    let tmp = real.with_file_name(format!(".rfm-save-{}", util::random_id(6)));
+    std::fs::write(&tmp, text::encode(content, before.as_deref()))?;
+    if let Ok(m) = std::fs::metadata(real) {
+        let _ = std::fs::set_permissions(&tmp, m.permissions());
+    }
+    std::fs::rename(&tmp, real).inspect_err(|_| { let _ = std::fs::remove_file(&tmp); })
 }
 
 #[derive(Deserialize)]
@@ -59,7 +88,8 @@ pub async fn save(State(app): State<Arc<App>>, user: User, Json(q): Json<SaveQ>)
         return Err(ApiError::bad("That is too much text to save here."));
     }
     let exists = std::fs::symlink_metadata(app.resolve(&q.path)?.full).is_ok();
-    let r = app.check(&user, &q.path, if exists { Level::Edit } else { Level::Upload })?;
+    let from_server = crate::peek::origin(&app, &app.resolve(&q.path)?).is_some();
+    let r = app.check(&user, &q.path, if from_server { Level::View } else if exists { Level::Edit } else { Level::Upload })?;
     app.require_open(&user, &r)?;
     if let (Some(expected), Ok(m)) = (q.modified, std::fs::metadata(&r.full)) {
         if util::mtime(&m) != expected && !q.force {
@@ -76,30 +106,18 @@ pub async fn save(State(app): State<Arc<App>>, user: User, Json(q): Json<SaveQ>)
         return Err(ApiError::new(axum::http::StatusCode::UNPROCESSABLE_ENTITY, "There are mistakes to fix first. Nothing was changed.").with(json!(problems)));
     }
     if exists && app.settings.read(|s| s.copy_before_save) {
-        let dir = versions_dir(&app, &r.vpath());
-        std::fs::create_dir_all(&dir)?;
-        std::fs::copy(&r.full, dir.join(format!("{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0))))?;
-        let mut all: Vec<_> = std::fs::read_dir(&dir)?.flatten().map(|e| e.path()).collect();
-        all.sort();
-        while all.len() > KEEP_VERSIONS {
-            let _ = std::fs::remove_file(all.remove(0));
-        }
+        keep_version(&app, &r.vpath(), &r.full)?;
+    }
+    if from_server {
+        let bytes = text::encode(&q.content, std::fs::read(&r.full).ok().as_deref());
+        crate::peek::save_back(&app, &user, &r, bytes, q.force).await?;
+        return Ok(Json(json!({"modified": util::mtime(&std::fs::metadata(&r.full)?), "warnings": problems})));
     }
     // A link is saved through to the file it points to (always inside the same place), so the
     // link stays a link.
     let real = if exists { std::fs::canonicalize(&r.full).unwrap_or_else(|_| r.full.clone()) } else { r.full.clone() };
     crate::app::check_inside(&r.root.path, &real)?;
-    // Write next to it, then swap in one step, keeping the file's permissions.
-    let tmp = real.with_file_name(format!(".rfm-save-{}", util::random_id(6)));
-    let before = if exists { std::fs::read(&real).ok() } else { None };
-    std::fs::write(&tmp, text::encode(&q.content, before.as_deref()))?;
-    if let Ok(m) = std::fs::metadata(&real) {
-        let _ = std::fs::set_permissions(&tmp, m.permissions());
-    }
-    if let Err(e) = std::fs::rename(&tmp, &real) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e.into());
-    }
+    write_text(&real, &q.content)?;
     let m = std::fs::metadata(&r.full)?;
     app.log(&user, "edit", &r.vpath(), &format!("{} bytes", q.content.len()));
     Ok(Json(json!({"modified": util::mtime(&m), "warnings": problems})))
@@ -254,6 +272,15 @@ fn json_problems(text: &str) -> Vec<Problem> {
     match serde_json::from_str::<Value>(text) {
         Ok(_) => vec![],
         Err(e) => vec![Problem { line: e.line(), col: e.column(), level: "error", message: format!("This isn't valid JSON: {e}"), fix: None }],
+    }
+}
+
+/// How many mistakes stop this file from being read (wrong layout, not wrong names).
+pub fn layout_errors(name: &str, text: &str) -> usize {
+    match util::ext(name).as_str() {
+        "yaml" | "yml" => yaml_problems(text).iter().filter(|p| p.level == "error").count(),
+        "json" => json_problems(text).len(),
+        _ => 0,
     }
 }
 

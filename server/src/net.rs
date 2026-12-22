@@ -705,14 +705,59 @@ pub async fn remote_get(State(app): State<Arc<App>>, user: User, AxPath(id): AxP
 }
 
 /// Fetch a single file, to look at it.
-pub fn take_one(app: &App, id: &str, password: &str, path: &str, dst: &Path, job: &Job, rt: &tokio::runtime::Handle) -> Result<()> {
+pub fn take_one(app: &App, id: &str, password: &str, path: &str, dst: &Path, job: &Job, rt: &tokio::runtime::Handle) -> Result<(u64, i64)> {
     let (p, mut c) = connect(app, id, password, rt)?;
     let full = remote_path(&p, path)?;
     let (dir, name) = full.rsplit_once('/').ok_or_else(|| anyhow!("bad path"))?;
     let list = c.list(if dir.is_empty() { "/" } else { dir })?;
     let e = list.iter().find(|e| e.name == name && !e.dir).ok_or_else(|| anyhow!(ApiError::not_found("That file isn't there any more.")))?;
     crate::peek::size_ok(job, e.size)?;
-    c.get(&full, dst, job)
+    c.get(&full, dst, job)?;
+    Ok((e.size, e.modified))
+}
+
+/// Replace a file on a server with a changed copy. The new one is sent complete under another name first, so a lost
+/// connection never leaves half a file; only then do they swap. Gives the file's new size and date.
+pub fn put_back(app: &App, o: &crate::peek::Origin, src: &Path, force: bool, job: &Job, rt: &tokio::runtime::Handle) -> Result<(u64, i64)> {
+    let (p, mut c) = connect(app, &o.net, &o.password, rt)?;
+    let full = remote_path(&p, &o.path)?;
+    let (dir, name) = full.rsplit_once('/').map(|(a, b)| (if a.is_empty() { "/" } else { a }.to_string(), b.to_string())).ok_or_else(|| anyhow!("bad path"))?;
+    let find = |c: &mut Conn| -> Result<Option<(u64, i64)>> { Ok(c.list(&dir)?.into_iter().find(|e| e.name == name && !e.dir).map(|e| (e.size, e.modified))) };
+    let now = find(&mut c)?;
+    if !force && now != Some((o.size, o.modified)) {
+        bail!(ApiError::conflict("This file changed somewhere else after you opened it.").with(json!({"changed": true})));
+    }
+    let base = dir.trim_end_matches('/');
+    let id = util::random_id(6);
+    let (new, old) = (format!("{base}/.rfm-new-{id}"), format!("{base}/.rfm-old-{id}"));
+    if let Err(e) = c.put(src, &new, job) {
+        let _ = c.remove(&new, false);
+        return Err(e);
+    }
+    let want = std::fs::metadata(src)?.len();
+    let got = c.list(&dir)?.into_iter().find(|e| new.ends_with(&format!("/{}", e.name))).map(|e| e.size);
+    // Some servers hide names that start with a dot; then the size can't be compared here.
+    if got.is_some_and(|g| g != want) {
+        let _ = c.remove(&new, false);
+        bail!(ApiError::bad("The server didn't keep the whole file, so the old one was left as it was. Try again."));
+    }
+    if now.is_some() {
+        if let Err(e) = c.rename(&full, &old) {
+            let _ = c.remove(&new, false);
+            return Err(e);
+        }
+    }
+    if let Err(e) = c.rename(&new, &full) {
+        if now.is_some() {
+            let _ = c.rename(&old, &full);
+        }
+        let _ = c.remove(&new, false);
+        return Err(e);
+    }
+    if now.is_some() {
+        let _ = c.remove(&old, false);
+    }
+    find(&mut c)?.ok_or_else(|| anyhow!(ApiError::bad("The file was saved, but the server doesn't show it yet.")))
 }
 
 #[derive(Deserialize)]

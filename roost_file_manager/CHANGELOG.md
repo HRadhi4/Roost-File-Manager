@@ -2,6 +2,13 @@
 
 ## Coming next
 
+- Find and replace in all your files, automations, scripts and dashboards at once, for example after a device got a new name. You see every place first, and Undo brings everything back. Changes that would break a file's layout are left out.
+- Clean-up helper: finds pictures nothing uses, integrations that aren't running, unused dashboard cards and old copies. You tick what goes to the bin.
+- Albums: put photos from different folders together without moving them, with a slideshow.
+- Share a whole folder, several files or an album with one link. People see a page with the pictures and can download one or all.
+- Save from a link: paste a web address and the file goes straight into the folder. Addresses inside your own network are refused.
+- Text files and tables on a server or NAS can be changed and saved back, with older versions kept and a warning when someone else changed them.
+- On tablets, the buttons for selected files always fit on one line; the others are in More.
 - Markdown (MD) files open as a finished page: headings, lists, tables, ticks and pictures, with a button to the code editor.
 - CSV tables can be changed: tap a cell, type and save. Add rows, undo, sort by any column and find words. Sorting and finding work in Excel sheets too.
 - Open a file straight from a server or NAS, or from inside a ZIP or a Home Assistant backup, without copying it out first. Folders inside archives can be opened too.

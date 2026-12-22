@@ -2,6 +2,12 @@
 // a message missing here keeps its usual words (Chinese needs none).
 export const ONE = {
   en: {
+    "Found {n} times in {files}": "Found once in {files}",
+    "Changed {n} times in {files}": "Changed once in {files}",
+    "Replace in {n} files": "Replace in 1 file",
+    "Remove from {n} files": "Remove from 1 file",
+    "Move {n} items to the bin · {size}": "Move 1 item to the bin · {size}",
+    "{n} files are back as they were.": "1 file is back as it was.",
     "{n} photos": "1 photo",
     "{n} photos don't say where they were taken.": "1 photo doesn't say where it was taken.",
     "{n} rows": "1 row",
@@ -41,6 +47,12 @@ export const ONE = {
     "{n} days ago": "1 day ago",
   },
   es: {
+    "Found {n} times in {files}": "Encontrado una vez en {files}",
+    "Changed {n} times in {files}": "Cambiado una vez en {files}",
+    "Replace in {n} files": "Reemplazar en 1 archivo",
+    "Remove from {n} files": "Quitar de 1 archivo",
+    "Move {n} items to the bin · {size}": "Mover 1 elemento a la papelera · {size}",
+    "{n} files are back as they were.": "1 archivo está como antes.",
     "{n} photos": "1 foto",
     "{n} photos don't say where they were taken.": "1 foto no indica dónde se hizo.",
     "{n} rows": "1 fila",
@@ -107,6 +119,12 @@ export const ONE = {
     "keeps only the newest {n}": "оставляет только самый новый",
   },
   ar: {
+    "Found {n} times in {files}": "وُجد مرة واحدة في {files}",
+    "Changed {n} times in {files}": "تغيّر مرة واحدة في {files}",
+    "Replace in {n} files": "الاستبدال في ملف واحد",
+    "Remove from {n} files": "الإزالة من ملف واحد",
+    "Move {n} items to the bin · {size}": "نقل عنصر واحد إلى السلة · {size}",
+    "{n} files are back as they were.": "عاد ملف واحد كما كان.",
     "{n} photos": "صورة واحدة",
     "{n} photos don't say where they were taken.": "صورة واحدة لا تذكر مكان التقاطها.",
     "{n} more lines": "سطر واحد آخر",

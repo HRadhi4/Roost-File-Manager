@@ -161,7 +161,7 @@ export function settingsScreen() {
       let r = await get("shares");
       sheet((close, redraw) => [
         sheetTitle(t("Active links"), t("{n} links", { n: r.shares.length })),
-        r.shares.map((s) => h("div", { class: "row-flex" }, h("div", { class: "grow" }, h("div", { style: { fontWeight: 600 } }, s.name), h("div", { class: "muted", style: { fontSize: "13px" } }, t("By {who} · {n} downloads · ends {when}", { who: s.by, n: s.downloads, when: new Date(s.expires * 1000).toLocaleString() }))),
+        r.shares.map((s) => h("div", { class: "row-flex" }, h("div", { class: "grow" }, h("div", { style: { fontWeight: 600 } }, s.count > 1 ? `${s.name} (${s.count})` : s.name), h("div", { class: "muted", style: { fontSize: "13px" } }, t("By {who} · {n} downloads · ends {when}", { who: s.by, n: s.downloads, when: new Date(s.expires * 1000).toLocaleString() }))),
           btn(t("Stop"), () => import("../api.js").then((a) => a.del(`shares/${s.id}`)).then(() => get("shares")).then((n) => { r = n; redraw(); }).catch(fail), "sm danger"))),
         r.shares.length ? btn(t("Stop all"), () => import("../api.js").then((a) => a.del("shares/all")).then(close), "danger") : h("div", { class: "muted" }, t("No links are active.")),
       ]);

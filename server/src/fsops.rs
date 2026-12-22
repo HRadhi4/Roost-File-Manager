@@ -601,8 +601,13 @@ fn s256() -> u32 { 256 }
 pub async fn thumb(State(app): State<Arc<App>>, user: User, Query(q): Query<ThumbQ>, h: HeaderMap) -> ApiResult<Response> {
     let r = app.check(&user, &q.path, Level::View)?;
     app.require_open(&user, &r)?;
+    thumb_of(&app, &r, q.s, &h).await
+}
+
+/// A small preview of a picture, made once and kept.
+pub async fn thumb_of(app: &App, r: &Resolved, size: u32, h: &HeaderMap) -> ApiResult<Response> {
     let m = std::fs::metadata(&r.full)?;
-    let size = q.s.clamp(64, 1024);
+    let size = size.clamp(64, 1024);
     let key = blake3::hash(format!("{}|{}|{}|{}", r.full.display(), util::mtime(&m), m.len(), size).as_bytes()).to_hex().to_string();
     let out = app.data("thumbs").join(&key[..2]).join(format!("{key}.jpg"));
     if !out.exists() {
@@ -621,7 +626,7 @@ pub async fn thumb(State(app): State<Arc<App>>, user: User, Query(q): Query<Thum
         .map_err(|_| ApiError::internal("Preview stopped."))?
         .map_err(|_| ApiError::bad("No preview for this file."))?;
     }
-    let mut res = crate::serve::file(&out, "thumb.jpg", false, &h).await?;
+    let mut res = crate::serve::file(&out, "thumb.jpg", false, h).await?;
     res.headers_mut().insert(axum::http::header::CACHE_CONTROL, "private, max-age=86400".parse().unwrap());
     Ok(res)
 }

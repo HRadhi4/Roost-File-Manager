@@ -4,7 +4,7 @@ import { get, post } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, btn, ask, toast } from "../ui.js";
 import { S, canEdit } from "../state.js";
-import { guarded, fail, isPeek } from "../actions.js";
+import { guarded, fail, isPeek, again } from "../actions.js";
 
 const PAGE = 1000;
 const MAX_COLS = 100;
@@ -220,7 +220,7 @@ export function csvTable(file, box, { path, onState }) {
   const past = [];
   const sep = /\.tsv$/i.test(path) ? "\t" : "";
   let p = parseCsv(text, sep);
-  const can = file.can_edit && !isPeek(path) && canEdit(path);
+  const can = file.can_edit && (isPeek(path) ? !!file.server : canEdit(path));
   const view = tableView(box, { rows: p.rows, cols: p.cols, cut: p.cut || file.cut }, can ? { edit: change, addRow } : {});
   const state = () => onState(text !== saved);
   function put(next, cell) {
@@ -249,6 +249,7 @@ export function csvTable(file, box, { path, onState }) {
         { label: t("Keep mine (save over it)"), value: "mine", cls: "danger" }, { label: t("Load theirs (lose my changes)"), value: "theirs" }, { label: t("Cancel"), value: null }]);
       if (a === "mine") return save(true);
       if (a === "theirs") {
+        if (file.server) { saved = text; again(file.server, "view"); return false; }
         const f = await get("text", { path }).catch((x) => (fail(x), null));
         if (f) { text = saved = f.content; modified = f.modified; past.length = 0; p = parseCsv(text, sep); view.update({ rows: p.rows, cols: p.cols }); state(); }
       }

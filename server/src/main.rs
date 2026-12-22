@@ -18,6 +18,10 @@ mod imgedit;
 mod jobs;
 mod net;
 mod peek;
+mod albums;
+mod fetch;
+mod replace;
+mod cleanup;
 mod photos;
 mod tags;
 mod logs;
@@ -123,6 +127,14 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/tags", get(tags::list).post(tags::save))
         .route("/api/tags/set", post(tags::set))
         .route("/api/tags/{id}", get(tags::files).delete(tags::remove))
+        .route("/api/albums", get(albums::list).post(albums::save))
+        .route("/api/albums/{id}", get(albums::files).delete(albums::remove))
+        .route("/api/albums/{id}/items", post(albums::set))
+        .route("/api/fetch", post(fetch::start))
+        .route("/api/replace/find", post(replace::find))
+        .route("/api/replace/apply", post(replace::apply))
+        .route("/api/replace/undo", post(replace::undo))
+        .route("/api/cleanup", post(cleanup::look))
         .route("/api/log", get(logs::read))
         .route("/api/archive/list", post(archive::list))
         .route("/api/archive/extract", post(archive::extract_job))
@@ -180,7 +192,7 @@ fn api(app: Arc<App>) -> Router {
 }
 
 fn public_shares(app: Arc<App>) -> Router {
-    Router::new().route("/s/{token}", get(share::public_page).post(share::public_download)).with_state(app)
+    Router::new().route("/s/{token}", get(share::public_page).post(share::public_download)).route("/s/{token}/file", get(share::public_file)).route("/s/{token}/thumb", get(share::public_thumb)).with_state(app)
 }
 
 #[allow(deprecated)]

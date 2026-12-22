@@ -38,7 +38,7 @@ test("icon buttons get their icon before what they do", () => {
 });
 
 test("nothing is loaded from the internet", () => {
-  assert.ok(!/https?:\/\/(?!github\.com|files\.example|www\.openstreetmap\.org\/\?mlat)/.test(src.replace(/"http:\/\/www\.w3\.org\/2000\/svg"/g, "")
+  assert.ok(!/https?:\/\/(?=[\w$])(?!github\.com|files\.example|www\.openstreetmap\.org\/\?mlat)/.test(src.replace(/"http:\/\/www\.w3\.org\/2000\/svg"/g, "")
     // A link written as "www.…" in someone's own Markdown file: opened only when tapped.
     .replace('"https://" + u', "")), "no outside addresses in the screens");
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function/.test(src), "no HTML strings or eval");

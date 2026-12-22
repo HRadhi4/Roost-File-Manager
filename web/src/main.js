@@ -42,7 +42,7 @@ export async function savePrefs(patch) {
 // ---------- routing (the address after # keeps Back working) ----------
 export function go(hash, { replace = false } = {}) {
   // Paths come here as they are; a % sign in a name ("50% off") must not be read as part of an address.
-  hash = /^(files|view|edit|network|storage)\//.test(hash) ? hash.replaceAll("%", "%25") : hash;
+  hash = /^(files|view|edit|network|storage|replace)\//.test(hash) ? hash.replaceAll("%", "%25") : hash;
   if (location.hash === "#" + hash) return render();
   // replace: move within one page (like going deeper in the Storage map) without adding a Back step.
   if (replace) { history.replaceState(history.state, "", "#" + hash); render(); }
@@ -146,6 +146,9 @@ export function render() {
     case "storage": screen = storageScreen(tail); break;
     case "collection": screen = tail === "photos" ? lazy(() => import("./screens/photos.js").then((m) => m.photosScreen())) : collectionScreen(tail); break;
     case "tag": screen = tagScreen(tail); break;
+    case "album": screen = lazy(() => import("./screens/album.js").then((m) => m.albumScreen(tail))); break;
+    case "replace": screen = lazy(() => import("./screens/replace.js").then((m) => m.replaceScreen(tail))); break;
+    case "cleanup": screen = lazy(() => import("./screens/cleanup.js").then((m) => m.cleanupScreen())); break;
     case "diff": screen = lazy(() => import("./screens/diff.js").then((m) => m.diffScreen(...tail.split("\n")))); break;
     case "edit": screen = lazy(() => import("./screens/editor.js").then((m) => m.editorScreen(tail))); break;
     case "view": screen = lazy(() => import("./screens/viewer.js").then((m) => m.viewerScreen(tail))); break;

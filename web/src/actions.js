@@ -110,6 +110,14 @@ export async function peek(what, size = 0) {
   } catch (e) { end(); fail(e); }
 }
 
+/** Fetch a server's file once more and show that newer one instead (someone changed it there). */
+export async function again(server, how) {
+  try {
+    const r = await post("peek", { net: server.id, path: server.path });
+    track(r.job, { quick: true, quiet: true, onDone: (res) => go(`${how}/${res.path}`, { replace: true }) });
+  } catch (e) { fail(e); }
+}
+
 /** After things were renamed or moved: favourites, recent files and tags follow on the server, so read them again. */
 export async function afterMove() {
   const [p] = await Promise.all([get("prefs").catch(() => null), import("./tags.js").then((m) => m.loadTags())]);
@@ -297,7 +305,10 @@ export function makeArchive(paths, dest) {
 }
 
 // ---------- share links (the Share mockup) ----------
-export function shareLink(path) {
+/** One file or folder (a path), or several files under one link: {paths, title}. */
+export function shareLink(what) {
+  const many = typeof what === "object";
+  const name = many ? what.title : nameOf(what);
   if (!S.me.share_links) {
     return toast(S.me.user.admin ? t("Share links are off. Switch them on in Settings.") : t("Share links are off. Ask the admin to switch them on."), { bad: true });
   }
@@ -317,7 +328,7 @@ export function shareLink(path) {
           !st.made.address_set ? h("div", { class: "note warn" }, icon("info", 18), t("Set the outside address in Settings so this link works away from home.")) : null,
           h("div", { class: "note ok" }, icon("lock", 18), t("They see only this, never your other folders.")),
           h("div", { class: "row-flex" },
-            navigator.share ? btn(t("Send…"), () => navigator.share({ title: nameOf(path), url: full }).catch(() => {}), "big flex", "share") : null,
+            navigator.share ? btn(t("Send…"), () => navigator.share({ title: name, url: full }).catch(() => {}), "big flex", "share") : null,
             btn(t("Copy link"), copy, "primary big flex", "link")),
         );
         return;
@@ -329,12 +340,12 @@ export function shareLink(path) {
         setRow(t("Tell me when it is downloaded"), t("A notification in Home Assistant"), toggle(st.notify, t("Tell me when it is downloaded"), (v) => (st.notify = v))),
         h("div", { class: "note ok" }, icon("lock", 18), t("They see only this, never your other folders.")),
         btn(t("Make the link"), async () => {
-          try { st.made = await guarded(() => post("shares", { path, hours: st.hours, pin: st.pin, notify: st.notify })); draw(); } catch (e) { fail(e); }
+          try { st.made = await guarded(() => post("shares", { ...(many ? { paths: what.paths, title: what.title } : { path: what }), hours: st.hours, pin: st.pin, notify: st.notify })); draw(); } catch (e) { fail(e); }
         }, "primary big", "link"),
       );
     };
     draw();
-    return [sheetTitle(t("Share {name}", { name: nameOf(path) }), t("Anyone with the link can download it")), body];
+    return [sheetTitle(t("Share {name}", { name }), t("Anyone with the link can download it")), body];
   });
 }
 
@@ -405,9 +416,10 @@ export function prettyPath(p) {
 }
 
 /** The "…" menu of one file or folder. */
-export function moreSheet(e, dir, { skip = [] } = {}) {
+export function moreSheet(e, dir, { skip = [], extra = null } = {}) {
   const p = e.path;
   const items = [
+    ...(extra || []),
     [t("Open"), e.dir ? "folder" : "eye", () => openEntry(e)],
     !e.dir && [t("Download"), "download", () => download(p)],
     e.dir && [t("Download as ZIP"), "download", () => download(p)],
@@ -417,12 +429,13 @@ export function moreSheet(e, dir, { skip = [] } = {}) {
     canUpload(dir) && [t("Make an archive"), "file-zip", () => makeArchive([p], dir)],
     e.kind === "zip" && [t("Look inside"), "file-zip", () => go(`view/${p}`)],
     e.editable && !e.dir && [t("Edit"), "file-code", () => go(`edit/${p}`)],
-    canEdit(p) && S.me.share_links && [t("Share link"), "share", () => shareLink(p)],
+    canEdit(p) && p.includes("/") && S.me.share_links && [t("Share link"), "share", () => shareLink(p)],
     S.me.user.admin && [t("Send to a server"), "network-drive", () => sendToServer([p])],
     canUpload(parentOf(p)) && !e.protected && [t("Lock with a password"), "lock", () => lockWithPassword([p], parentOf(p))],
     canEdit(p) && [isHidden(p) ? t("Show it again") : t("Hide"), isHidden(p) ? "eye" : "eye-off", () => hidePaths([p], !isHidden(p))],
     parentOf(p) && parentOf(p) !== dir && [t("Open its folder"), "folder", () => go(`files/${parentOf(p)}`)],
     [isFav(p) ? t("Remove from favourites") : t("Add to favourites"), "star", () => toggleFav(p, !!e.dir)],
+    e.kind === "image" && !e.dir && !isPeek(p) && [t("Add to album"), "image-add", () => import("./albums.js").then((m) => m.albumSheet([p]))],
     [t("Tags"), "palette", () => import("./tags.js").then((m) => m.tagSheet([p]))],
     [t("Details"), "info", () => details(p)],
     canEdit(p) && [t("Delete"), "bin", () => deletePaths([p]), "danger"],
@@ -441,6 +454,7 @@ export function newMenu(dir, { withUpload = false } = {}) {
     withUpload && canUpload(dir) && [t("Upload files"), t("From this phone or computer"), "upload", () => import("./upload.js").then((m) => m.uploadSheet(dir))],
     canUpload(dir) && [t("New folder"), t("An empty folder here"), "folder-add", () => newFolder(dir)],
     canUpload(dir) && [t("New file"), t("An empty file to write in, like notes or settings"), "file", () => newFile(dir)],
+    canUpload(dir) && [t("Save from a link"), t("A file from a web address"), "link", () => saveFromLink(dir)],
     S.me.user.admin && [t("Connect a server"), t("Another computer or storage box on your network"), "network-drive", () => go("network/new")],
   ].filter(Boolean);
   sheet((close) => [
@@ -449,6 +463,26 @@ export function newMenu(dir, { withUpload = false } = {}) {
       h("button", { class: "frow", style: { paddingInline: "4px" }, onclick: () => { close(); fn(); } }, tile("folder", 44, 22, ic),
         h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("span", { style: { fontSize: "15px", fontWeight: 600 } }, label), h("span", { class: "muted", style: { fontSize: "13px" } }, sub))))),
   ]);
+}
+
+/** Paste a web address and the file goes straight into the folder, without passing through this phone or computer. */
+export function saveFromLink(dir) {
+  sheet((close) => {
+    const input = h("input", { type: "url", inputmode: "url", dir: "ltr", placeholder: "https://", autocomplete: "off", autocapitalize: "off", spellcheck: "false", maxlength: "4000", "aria-label": t("Link") });
+    const note = h("div");
+    const ok = async () => {
+      const link = input.value.trim();
+      if (!link) return input.focus();
+      note.replaceChildren();
+      try {
+        const r = await post("fetch", { url: link, dest: dir });
+        close();
+        track(r.job, { doneMsg: t("Saved in {name}.", { name: prettyPath(dir).split(/ [›‹] /).pop() }) });
+      } catch (e) { note.replaceChildren(h("div", { class: "note bad" }, icon("warning", 18), errMsg(e))); }
+    };
+    input.addEventListener("keydown", (e) => e.key === "Enter" && ok());
+    return [sheetTitle(t("Save from a link"), t("Saving in {where}", { where: prettyPath(dir) })), h("label", { class: "field" }, t("Link"), input), note, btn(t("Save"), ok, "primary big", "download")];
+  });
 }
 
 // ---------- hide and show ----------

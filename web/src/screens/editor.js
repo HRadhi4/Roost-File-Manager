@@ -5,7 +5,7 @@ import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago } from "../ui.js
 import { S, nameOf, parentOf } from "../state.js";
 import { go, goBack, isTablet } from "../main.js";
 import { pageMenu } from "../help.js";
-import { guarded, fail, prettyPath, isPeek } from "../actions.js";
+import { guarded, fail, prettyPath, isPeek, again } from "../actions.js";
 
 import { EditorState, Compartment } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, crosshairCursor, highlightTrailingWhitespace } from "@codemirror/view";
@@ -262,7 +262,7 @@ export function editorScreen(path) {
         const a = await ask(t("This file changed somewhere else"), t("Someone or something saved it after you opened it."), [
           { label: t("Keep mine (save over it)"), value: "mine", cls: "danger" }, { label: t("Load theirs (lose my changes)"), value: "theirs" }, { label: t("Cancel"), value: null }]);
         if (a === "mine") save(true);
-        if (a === "theirs") load();
+        if (a === "theirs") { if (st.file.server) { st.dirty = false; again(st.file.server, "edit"); } else load(); }
       } else fail(e);
     }
   }
@@ -408,7 +408,7 @@ export function editorScreen(path) {
     const codeWrap = h("div", { class: "code-wrap" });
     view = new EditorView({ state, parent: codeWrap });
     codeWrap.append(status);
-    const subLine = () => h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(path)));
+    const subLine = () => h("div", { class: "muted", style: { fontSize: "13px" } }, st.file.server?.name || prettyPath(parentOf(path)));
     const title = h("div", { class: "grow ttl" },
       h("div", { class: "row-flex", style: { gap: "8px", minWidth: 0 } }, h("h1", { class: "title small nm", title: name, "data-name": name, style: { flex: "1 1 0", minWidth: 0 } }, name), badge,
         st.readOnly ? h("span", { class: "badge" }, st.file.cut ? t("First part only") : t("Look only")) : null),

@@ -20,6 +20,71 @@ pub const ROOT: &str = "peek";
 /// Bigger files are copied to a folder first, so a look never fills the drive.
 pub const MAX: u64 = 2_000_000_000;
 const KEEP_SECS: u64 = 2 * 3600;
+/// Something being changed in the editor may stay open for the day.
+const KEEP_EDIT_SECS: u64 = 24 * 3600;
+
+/// Where a file opened from a server came from, and how it was then.
+#[derive(Clone)]
+pub struct Origin {
+    pub net: String,
+    pub path: String,
+    pub password: String,
+    pub size: u64,
+    pub modified: i64,
+}
+
+fn key_of(rel: &str) -> String {
+    rel.splitn(3, '/').take(2).collect::<Vec<_>>().join("/")
+}
+
+/// The server file behind a preview, when it has one.
+pub fn origin(app: &App, r: &Resolved) -> Option<Origin> {
+    if r.root.id != ROOT {
+        return None;
+    }
+    app.origins.lock().unwrap().get(&key_of(&r.rel)).cloned()
+}
+
+/// Run work on a server on its own thread and wait for it.
+async fn on_server<T: Send + 'static>(app: &Arc<App>, user: &User, title: &str, work: impl FnOnce(&Arc<App>, &Job, &tokio::runtime::Handle) -> Result<T> + Send + 'static) -> ApiResult<T> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let (app2, rt) = (app.clone(), tokio::runtime::Handle::current());
+    app.jobs.start("server", &user.id, title, move |job| {
+        let _ = tx.send(work(&app2, job, &rt));
+        Ok(None)
+    });
+    match tokio::time::timeout(std::time::Duration::from_secs(120), rx).await {
+        Ok(Ok(Ok(v))) => Ok(v),
+        Ok(Ok(Err(e))) => Err(e.downcast::<ApiError>().unwrap_or_else(|e| ApiError::bad(format!("The server said: {e}")))),
+        _ => Err(ApiError::bad("The server took too long to answer. Nothing was lost here: try to save again.")),
+    }
+}
+
+/// Put changed text back on the server it came from. The caller has already checked it and kept the older copy.
+pub async fn save_back(app: &Arc<App>, user: &User, r: &Resolved, bytes: Vec<u8>, force: bool) -> ApiResult<()> {
+    let o = origin(app, r).ok_or_else(|| ApiError::forbidden("You can look here but not change things."))?;
+    if !user.admin {
+        return Err(ApiError::forbidden("Only an admin can connect servers."));
+    }
+    let tmp = r.full.with_file_name(format!(".rfm-save-{}", util::random_id(6)));
+    std::fs::write(&tmp, &bytes)?;
+    let (o2, t2) = (o.clone(), tmp.clone());
+    let res = on_server(app, user, &format!("Saving {}", r.name()), move |app, job, rt| crate::net::put_back(app, &o2, &t2, force, job, rt)).await;
+    match res {
+        Ok((size, modified)) => {
+            std::fs::rename(&tmp, &r.full)?;
+            if let Some(x) = app.origins.lock().unwrap().get_mut(&key_of(&r.rel)) {
+                (x.size, x.modified) = (size, modified);
+            }
+            app.log(user, "save on server", &o.path, &format!("{} bytes", bytes.len()));
+            Ok(())
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
+}
 
 pub fn root(app: &App) -> Root {
     Root { id: ROOT.into(), label: "Preview".into(), path: app.data(ROOT), writable: false }
@@ -51,16 +116,21 @@ pub fn ticket(app: &App, user: &User) -> Result<Resolved> {
 /// Remove old tickets (all of them when the App starts).
 pub fn tidy(app: &App, all: bool) {
     let base = app.data(ROOT);
+    let mut origins = app.origins.lock().unwrap();
     if all {
+        origins.clear();
         let _ = std::fs::remove_dir_all(&base);
         let _ = std::fs::create_dir_all(&base);
         return;
     }
     for person in std::fs::read_dir(&base).into_iter().flatten().flatten() {
         for t in std::fs::read_dir(person.path()).into_iter().flatten().flatten() {
-            let old = t.metadata().and_then(|m| m.modified()).map(|m| m.elapsed().unwrap_or_default().as_secs() > KEEP_SECS).unwrap_or(true);
+            let key = format!("{}/{}", person.file_name().to_string_lossy(), t.file_name().to_string_lossy());
+            let keep = if origins.contains_key(&key) { KEEP_EDIT_SECS } else { KEEP_SECS };
+            let old = t.metadata().and_then(|m| m.modified()).map(|m| m.elapsed().unwrap_or_default().as_secs() > keep).unwrap_or(true);
             if old {
                 let _ = std::fs::remove_dir_all(t.path());
+                origins.remove(&key);
             }
         }
     }
@@ -154,7 +224,13 @@ pub async fn open(State(app): State<Arc<App>>, user: User, Json(q): Json<PeekQ>)
         let rt = tokio::runtime::Handle::current();
         app.log(&user, "open from server", &q.path, "");
         app.jobs.start("peek", &user.id, &title, move |job| {
-            let (t, f) = fill(&app2, &who, |t| crate::net::take_one(&app2, &q.net, &q.password, &q.path, &t.full.join(&name), job, &rt))?;
+            let mut was = (0, 0);
+            let (t, f) = fill(&app2, &who, |t| {
+                was = crate::net::take_one(&app2, &q.net, &q.password, &q.path, &t.full.join(&name), job, &rt)?;
+                Ok(())
+            })?;
+            let o = Origin { net: q.net, path: q.path, password: q.password, size: was.0, modified: was.1 };
+            app2.origins.lock().unwrap().insert(key_of(&t.rel), o);
             Ok(Some(json!({"path": vpath(&t, &f)})))
         })
     };

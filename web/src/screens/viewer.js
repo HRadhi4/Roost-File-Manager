@@ -10,11 +10,11 @@ import { logViewer } from "./logview.js";
 import { archiveScreen } from "./archive.js";
 import { pageMenu } from "../help.js";
 
-const header = (title, sub, right, page = "viewer") =>
+const header = (title, sub, right, page = "viewer", items = []) =>
   h("div", { class: "pad" }, h("div", { class: "row-flex head" },
     backBtn(() => (history.length > 1 ? history.back() : go("files"))),
     h("div", { class: "grow ttl" }, h("h1", { class: "title small nm", title, "data-name": title }, title), sub ? h("span", { class: "muted" }, sub) : null),
-    right, pageMenu(page)));
+    right, pageMenu(page, items)));
 
 export function viewerScreen(path) {
   const root = h("div", { class: "screen" }, h("div", { class: "empty" }, t("Opening…")));
@@ -183,7 +183,7 @@ function imageViewer(e) {
     nextB.hidden = idx >= list.length - 1;
   };
   marks();
-  folderOf(e, "image").then((l) => { list = l; idx = Math.max(0, list.findIndex((x) => x.path === e.path)); marks(); if (st.info) drawPanel(); preload(); });
+  folderOf(e, "image").then((l) => { list = l; idx = Math.max(0, list.findIndex((x) => x.path === e.path)); marks(); if (st.info) drawPanel(); preload(); if (S.autoShow) { S.autoShow = false; if (list.length > 1) startShow(); } });
   const preload = () => [idx - 1, idx + 1].forEach((n) => { if (list[n]) new Image().src = url("raw", { path: list[n].path }); });
 
   // Zoom: pinch with two fingers or double-tap; drag to look around a zoomed picture.
@@ -313,7 +313,7 @@ function imageViewer(e) {
     else if (ev.key === "0") resetZoom();
   };
   window.addEventListener("keydown", onKey);
-  const head = header(e.name, "", null);
+  const head = header(e.name, "", null, "viewer", e.path.startsWith("peek/") ? [] : [{ label: t("Add to album"), icon: "image-add", run: () => import("../albums.js").then((m) => m.albumSheet([e.path])) }]);
   head.querySelector(".muted")?.remove();
   head.querySelector(".grow").append(h("span", { class: "muted sub-line", style: { fontSize: "13px" } }, bytes(e.size)));
   root.append(head, wide

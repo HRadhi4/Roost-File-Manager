@@ -157,7 +157,7 @@ pub async fn files(State(app): State<Arc<App>>, user: User, AxPath(id): AxPath<S
 }
 
 /// "a/b" moved to "c/d": the path itself and everything under it.
-fn moved_path(p: &str, from: &str, to: &str) -> Option<String> {
+pub fn moved_path(p: &str, from: &str, to: &str) -> Option<String> {
     let rest = p.strip_prefix(from)?;
     (rest.is_empty() || rest.starts_with('/')).then(|| format!("{to}{rest}"))
 }
@@ -165,6 +165,17 @@ fn moved_path(p: &str, from: &str, to: &str) -> Option<String> {
 /// After a rename or a move, everyone's tags, favourites and recent files follow.
 pub fn moved(app: &App, from: &str, to: &str) {
     let hit = |p: &str| moved_path(p, from, to);
+    if app.albums.read(|all| all.values().flatten().any(|a| a.items.iter().any(|p| hit(p).is_some()))) {
+        let _ = app.albums.update(|all| {
+            for a in all.values_mut().flatten() {
+                for p in &mut a.items {
+                    if let Some(n) = hit(p) {
+                        *p = n;
+                    }
+                }
+            }
+        });
+    }
     if app.tags.read(|all| all.values().any(|b| b.files.keys().any(|p| hit(p).is_some()))) {
         let _ = app.tags.update(|all| {
             for b in all.values_mut() {

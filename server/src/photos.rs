@@ -26,6 +26,12 @@ pub struct Seen {
     g: Option<(f64, f64)>,
 }
 
+impl Seen {
+    pub fn taken(&self) -> Option<String> {
+        self.t.clone()
+    }
+}
+
 pub type Index = HashMap<String, Seen>;
 static READING: AtomicBool = AtomicBool::new(false);
 const MAX_PHOTOS: usize = 10_000;

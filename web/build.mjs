@@ -1,6 +1,6 @@
 // Builds the screens into dist/ (embedded into the Rust program at compile time).
 import * as esbuild from "esbuild";
-import { cpSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, writeFileSync, readFileSync, readdirSync } from "node:fs";
 
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist/fonts", { recursive: true });
@@ -24,6 +24,9 @@ const built = await esbuild.build({
   legalComments: "linked",
   logLevel: "info",
 });
+
+// Each part gets its own copy of the one style sheet, which nothing loads: leave those out of the App.
+for (const f of readdirSync("dist/chunks")) if (f.endsWith(".css")) rmSync(`dist/chunks/${f}`);
 
 // The PDF reader's helper runs separately.
 cpSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "dist/pdf.worker.min.mjs");

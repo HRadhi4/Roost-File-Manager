@@ -6,6 +6,7 @@ import { S, nameOf, parentOf } from "../state.js";
 import { tabbar, isTablet, backBtn } from "../main.js";
 import { openEntry, moreSheet, fail } from "../actions.js";
 import { pageMenu } from "../help.js";
+import { albumTiles } from "../albums.js";
 
 const PIECE = 240;
 // The last answer and where you were, so coming back from a photo is instant.
@@ -13,7 +14,7 @@ let seen = null;
 const place = { view: "date", shown: PIECE, spot: null };
 
 /** Newest first, by the camera's own clock when the photo has it, otherwise by the file's date. */
-function prepare(items) {
+export function prepare(items) {
   const two = (n) => String(n).padStart(2, "0");
   return items.map((x) => {
     const d = new Date(x.modified * 1000);
@@ -23,11 +24,11 @@ function prepare(items) {
 }
 
 /** Square pictures; a tap opens one (and swiping goes on through this list), a long press shows what else you can do. */
-export function photoGrid(list, all = list) {
+export function photoGrid(list, all = list, extra = null) {
   return h("div", { class: "pgrid", role: "list" }, list.map((x) => {
     let timer = null, held = false;
     const stop = () => { clearTimeout(timer); timer = null; };
-    const more = () => moreSheet(x, "");
+    const more = () => moreSheet(x, "", { extra: extra?.(x) });
     return h("button", { class: "pcell", role: "listitem", "aria-label": x.name, title: x.name,
       onpointerdown: (e) => { held = false; if (e.pointerType !== "mouse") timer = setTimeout(() => { held = true; timer = null; more(); }, 520); },
       onpointerup: stop, onpointercancel: stop, onpointerleave: stop,
@@ -45,7 +46,7 @@ function pic(x) {
 export function photosScreen() {
   const root = h("div", { class: "screen" });
   const tablet = isTablet();
-  let gone = false, timer = null, map = null, watch = null;
+  let gone = false, timer = null, map = null, watch = null, albums = null;
   let data = seen;
 
   function byDate() {
@@ -86,6 +87,12 @@ export function photosScreen() {
     return box;
   }
 
+  function inAlbums() {
+    const box = h("div", { class: "scroll", style: { padding: tablet ? "4px 28px 120px" : "4px 20px 110px" } }, albums ? albumTiles(albums) : null);
+    get("albums").then((r) => { if (gone || place.view !== "albums") return; if (albums && JSON.stringify(albums) === JSON.stringify(r.albums)) return; albums = r.albums; box.replaceChildren(albumTiles(albums)); }).catch(fail);
+    return box;
+  }
+
   function draw() {
     watch?.disconnect(); map?.cleanup(); map = null;
     const n = data?.total ?? 0;
@@ -95,10 +102,10 @@ export function photosScreen() {
       h("div", { class: "pad" },
         h("div", { class: "row-flex head" }, backBtn(),
           h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, t("Photos")), h("div", { class: "muted pcount" }, count)), pageMenu("photos")),
-        data?.items.length ? h("div", { class: "row-flex", style: { gap: "8px" } }, chip(t("By date"), place.view === "date", set("date"), null, "sm"), chip(t("On a map"), place.view === "map", set("map"), null, "sm")) : null),
+        data?.items.length ? h("div", { class: "row-flex", style: { gap: "8px" } }, chip(t("By date"), place.view === "date", set("date"), null, "sm"), chip(t("On a map"), place.view === "map", set("map"), null, "sm"), chip(t("Albums"), place.view === "albums", set("albums"), null, "sm")) : null),
       !data ? h("div", { class: "empty" }, t("Looking through your folders…"))
         : !data.items.length ? h("div", { class: "empty" }, t("None found in the folders you can open."))
-        : place.view === "map" ? onMap() : byDate(),
+        : place.view === "map" ? onMap() : place.view === "albums" ? inAlbums() : byDate(),
       tabbar("files"));
   }
 

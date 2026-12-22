@@ -4,6 +4,7 @@ import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle, swap, nameText } from "../ui.js";
 import { tagDots, tagSheet, loadTags, dot } from "../tags.js";
+import { albumSheet, albumable } from "../albums.js";
 import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel, sortEntries } from "../state.js";
 import { go, tabbar, isTablet, savePrefs } from "../main.js";
 import {
@@ -237,6 +238,7 @@ export function browseScreen(path) {
       S.selection.size >= 2 ? { label: t("Between"), icon: "selection", run: () => { const list = sortEntries(st.entries); const idx = list.map((e, i) => (S.selection.has(e.path) ? i : -1)).filter((i) => i >= 0); list.slice(Math.min(...idx), Math.max(...idx) + 1).forEach((e) => S.selection.add(e.path)); draw(); } } : null,
     ] : [
       { label: t("Select files"), icon: "select-box", run: () => { S.selecting = true; draw(); } },
+      path && canEdit(path) ? { label: t("Find and replace in files"), icon: "swap", run: () => go(`replace/${path}`) } : null,
       tablet ? null : { label: t("Sort and view"), icon: "sort", run: viewSheet },
       !tablet && canUpload(path) ? { label: t("New folder"), icon: "folder-add", run: () => newFolder(path) } : null,
       !tablet && canUpload(path) ? { label: t("Upload"), icon: "upload", run: () => uploadSheet(path) } : null,
@@ -271,6 +273,8 @@ export function browseScreen(path) {
         h("div", { class: "bar" }, h("div", { style: { width: used + "%" } }))));
   }
 
+  const share = (paths) => shareLink(paths.length === 1 ? paths[0] : { paths, title: nameOf(path) });
+
   function selectionBar() {
     if (!S.selecting) return null;
     const paths = [...S.selection];
@@ -283,12 +287,13 @@ export function browseScreen(path) {
       [t("Rename"), "pencil", () => (n === 1 ? renameOne(paths[0]) : renameMany(paths)), n > 0 && canEdit(path), true],
       [t("Delete"), "bin", () => deletePaths(paths), n > 0 && canEdit(path), true],
       // A share link only where links are switched on, so the button never just says "no".
-      [t("Share"), "share", () => shareLink(paths[0]), n === 1 && canEdit(path) && !!S.me.share_links, false],
+      [t("Share"), "share", () => share(paths), (n === 1 || (n > 1 && paths.every((p) => st.entries.some((x) => x.path === p && !x.dir)))) && !!path && canEdit(path) && !!S.me.share_links, false],
       [t("ZIP"), "file-zip", () => makeArchive(paths, path), n > 0 && canUpload(path), false],
       [t("Download"), "download", () => paths.forEach((p) => download(p)), n > 0, false],
       [t("Hide"), "eye-off", () => hidePaths(paths, true), n > 0 && canEdit(path), false],
       [t("Lock"), "lock", () => lockWithPassword(paths, path), n > 0 && canUpload(path), false],
       [t("Send"), "network-drive", () => sendToServer(paths), n > 0 && S.me.user.admin, false],
+      [t("Album"), "image-add", () => albumSheet(paths), albumable(paths), false],
       [t("Tags"), "palette", () => tagSheet(paths), n > 0, false],
       [t("Details"), "info", () => details(paths[0]), n === 1, false],
     ];
@@ -296,15 +301,20 @@ export function browseScreen(path) {
     const b = ([label, ic, fn, ok]) => h("button", { onclick: fn, disabled: !ok, "aria-label": label }, icon(ic, 22), label);
     const main = acts.filter((a) => a[4]);
     const rest = acts.filter((a) => !a[4] && a[3]);
-    const one = n === 1 ? st.entries.find((x) => x.path === paths[0]) : null;
-    const more = one ? b([t("More"), "more", () => moreSheet(one, path, { skip: main.map((a) => a[0]) }), true]) : b([t("More"), "more", () => sheet((close) => [
+    const more_ = (list) => sheet((close) => [
       sheetTitle(t("{n} selected", { n })),
-      h("div", { class: "actgrid" }, rest.map(([label, ic, fn]) => h("button", { onclick: () => { close(); fn(); } }, icon(ic, 24), h("span", null, label)))),
-    ]), rest.length > 0]);
+      h("div", { class: "actgrid" }, list.map(([label, ic, fn]) => h("button", { onclick: () => { close(); fn(); } }, icon(ic, 24), h("span", null, label)))),
+    ]);
+    const one = n === 1 ? st.entries.find((x) => x.path === paths[0]) : null;
+    const more = one ? b([t("More"), "more", () => moreSheet(one, path, { skip: main.map((a) => a[0]) }), true]) : b([t("More"), "more", () => more_(rest), rest.length > 0]);
     if (tablet) {
+      // As many as fit on one line; the others are in More, never cut off at the edge.
+      const fit = Math.max(0, Math.floor((window.innerWidth - 56 - 110 - 2 * 70) / 70) - main.length);
+      const shown = rest.length <= fit ? rest : rest.slice(0, fit), left = rest.slice(shown.length);
+      const skip = [...main, ...shown].map((a) => a[0]);
       return h("div", { class: "selbar", role: "toolbar", "aria-label": t("Selected items") },
-        h("span", { class: "count" }, t("{n} selected", { n })), main.map(b), rest.map(b),
-        one ? b([t("More"), "more", () => moreSheet(one, path, { skip: [...main, ...rest].map((a) => a[0]) }), true]) : null,
+        h("span", { class: "count" }, t("{n} selected", { n })), main.map(b), shown.map(b),
+        one ? b([t("More"), "more", () => moreSheet(one, path, { skip: shown.some((a) => a[0] === t("Album")) ? [...skip, t("Add to album")] : skip }), true]) : left.length ? b([t("More"), "more", () => more_(left), true]) : null,
         b([t("Done"), "close", () => { S.selection.clear(); S.selecting = false; draw(); }, true]));
     }
     return h("div", { class: "selbar fit", role: "toolbar", "aria-label": t("Selected items") }, main.map(b), more);

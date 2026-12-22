@@ -2,7 +2,7 @@
 import { get } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, btn, tile, bytes, ago } from "../ui.js";
-import { S, rootLabel, changed } from "../state.js";
+import { S, rootLabel, changed, canCleanUp } from "../state.js";
 import { go, tabbar, isTablet } from "../main.js";
 import { openEntry, prettyPath, removeFav, openFav, favIsDir } from "../actions.js";
 import { placeIcon, PLACE_NOTE } from "./browse.js";
@@ -17,6 +17,11 @@ const KIND_COLOR = { pictures: "var(--k-image)", videos: "var(--k-video)", sound
 let lastKinds = null;
 // Favourites in "Edit": each tile shows a remove button. Kept here so it lasts while the page redraws.
 let favEdit = false, swallowClick = false;
+
+const homeMenu = () => [
+  S.me.roots.some((r) => r.level === "edit") ? { label: t("Find and replace in files"), icon: "swap", run: () => go("replace") } : null,
+  canCleanUp() ? { label: t("Clean-up helper"), icon: "bin", run: () => go("cleanup") } : null,
+];
 
 export function homeScreen() {
   const tablet = isTablet();
@@ -92,7 +97,7 @@ export function homeScreen() {
   }, true);
   root.append(
     h("div", { class: "pad" },
-      h("div", { class: "row-flex head" }, h("h1", { class: "title grow" }, t("Files")), pageMenu("home")),
+      h("div", { class: "row-flex head" }, h("h1", { class: "title grow" }, t("Files")), pageMenu("home", homeMenu())),
       search),
     h("div", { class: "scroll", style: { padding: tablet ? "4px 28px 120px" : "4px 20px 110px", display: "flex", flexDirection: "column", gap: "22px" } },
       // On a phone the last files come first, as in the Files apps on Android and iPhone.

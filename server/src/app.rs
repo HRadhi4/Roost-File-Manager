@@ -58,6 +58,9 @@ pub struct App {
     pub rules: Store<Vec<crate::rules::Rule>>,
     pub tags: Store<crate::tags::AllTags>,
     pub photos: Store<crate::photos::Index>,
+    pub albums: Store<crate::albums::AllAlbums>,
+    /// Files opened straight from a server: which one they came from, so changes can be saved back.
+    pub origins: Mutex<HashMap<String, crate::peek::Origin>>,
 }
 
 /// A path someone asked for, checked and placed inside one of the folders.
@@ -156,6 +159,8 @@ impl App {
             rules: Store::open(d.join("rules.json")),
             tags: Store::open(d.join("tags.json")),
             photos: Store::open(d.join("photos.json")),
+            albums: Store::open(d.join("albums.json")),
+            origins: Mutex::new(HashMap::new()),
             cfg,
         }
     }

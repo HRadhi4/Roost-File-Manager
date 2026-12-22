@@ -100,4 +100,4 @@ The key in *Settings › Automations* is only needed to connect by hand (Docker 
 
 ## Privacy
 
-Everything stays in your home. Nothing is loaded from the internet, and nothing is sent anywhere unless you connect a server or make a share link.
+Everything stays in your home. Nothing is loaded from the internet, and nothing is sent anywhere unless you connect a server, save from a link or make a share link.

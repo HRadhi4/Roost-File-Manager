@@ -106,6 +106,21 @@ impl Ha {
         Err(anyhow!("Home Assistant closed the connection"))
     }
 
+    /// Ask over Home Assistant's live connection (dashboards are only reachable there).
+    pub async fn ask(&self, msg: Value, token: Option<&str>) -> Result<Value> {
+        let token = token.map(String::from).or_else(|| self.service_token.clone()).ok_or_else(|| anyhow!("no token"))?;
+        tokio::time::timeout(Duration::from_secs(30), self.ws_call(&token, msg)).await.context("Home Assistant did not answer")?
+    }
+
+    /// The integrations that are running right now.
+    pub async fn components(&self, token: Option<&str>) -> Result<std::collections::HashSet<String>> {
+        let token = token.map(String::from).or_else(|| self.service_token.clone()).ok_or_else(|| anyhow!("no token"))?;
+        let v: Value = self.http.get(self.api_url("config")).bearer_auth(token).send().await?.error_for_status()?.json().await?;
+        let list: std::collections::HashSet<String> = v["components"].as_array().into_iter().flatten().filter_map(|c| c.as_str()).map(|c| c.split('.').next_back().unwrap_or(c).to_string()).collect();
+        // An empty answer isn't "nothing runs".
+        if list.is_empty() { Err(anyhow!("no list")) } else { Ok(list) }
+    }
+
     fn parse_users(v: &Value) -> Vec<HaUser> {
         v.as_array()
             .map(|a| {

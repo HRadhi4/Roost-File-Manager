@@ -3,7 +3,7 @@
 import { get, post } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, swap } from "../ui.js";
-import { S, rootLabel, parentOf } from "../state.js";
+import { S, rootLabel, parentOf, canCleanUp } from "../state.js";
 import { tabbar, go, goBack, isTablet } from "../main.js";
 import { pageMenu, networkFolderGuide } from "../help.js";
 import { fail, prettyPath, deletePaths, moreSheet } from "../actions.js";
@@ -206,7 +206,7 @@ export function storageScreen(tail) {
       h("div", { class: "pad" },
         h("div", { class: "row-flex head" },
           ibtn(t("Back"), "arrow-left", () => (path.includes("/") ? go(`storage/${parentOf(path)}`, { replace: true }) : goBack()), { class: "bare" }),
-          h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, t("Storage map")), crumbs()), pageMenu("storage")),
+          h("div", { class: "grow ttl" }, h("h1", { class: "title small" }, t("Storage map")), crumbs()), pageMenu("storage", [placeId === "config" && canCleanUp() ? { label: t("Clean-up helper"), icon: "bin", run: () => go("cleanup") } : null])),
         h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), r.id === placeId, () => go(`storage/${r.id}`, { replace: true }), placeIcon(r.id))))),
       h("div", { class: "scroll", style: { padding: tablet ? "0 28px 120px" : "0 20px 110px", display: "flex", flexDirection: "column", gap: "14px" } }, body),
       tabbar("files"));

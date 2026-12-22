@@ -11,6 +11,8 @@ export const S = {
   tags: { tags: [], files: {} },
   /** The photos being swiped through when they come from Photos and not from one folder. */
   gallery: null,
+  /** The next picture opened starts the slideshow by itself (from an album). */
+  autoShow: false,
 };
 
 const subs = new Set();
@@ -42,3 +44,6 @@ export function sortEntries(list) {
   }[by] || ((a, b) => a.name.localeCompare(b.name));
   return [...list].sort((a, b) => (b.dir - a.dir) || cmp(a, b));
 }
+
+/** The clean-up helper looks through Home Assistant's own folder, so it is for admins who may change it. */
+export const canCleanUp = () => S.me.user.admin && canEdit("config");

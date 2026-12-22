@@ -26,6 +26,21 @@ const HELP = {
     ["copy", "Copies of the same file finds files saved more than once, so you can free space."],
   ],
   recent: [["history", "Files you opened or changed lately. Tap one to open it again."]],
+  album: [
+    ["image", "An album puts photos from different folders together. The photos stay where they are."],
+    ["plus", "Add photos shows all your photos: tick the ones you want in it."],
+    ["minus", "Press and hold a photo to take it out again."],
+  ],
+  replace: [
+    ["swap", "Changes a word in all your files and dashboards at once, for example after a device got a new name."],
+    ["eye", "Find shows every place first. Untick what should stay as it is."],
+    ["undo", "Undo brings everything back."],
+  ],
+  cleanup: [
+    ["bin", "Finds pictures, integrations and cards that nothing uses any more, and old copies."],
+    ["eye", "Tap one to look at it. Tick the ones you want to delete."],
+    ["undo", "What you delete goes to the bin, so you can still get it back."],
+  ],
   bin: [
     ["bin", "Deleted files wait here before they are gone for good."],
     ["undo", "Restore puts a file back exactly where it was."],
