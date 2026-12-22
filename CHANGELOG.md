@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.9.1
 
 - Favourites: pressing and holding one no longer removes it straight away; it shows a remove mark on each, with Undo. Done or a tap anywhere else ends it.
 - Favourite files open in their viewer instead of an empty folder.
