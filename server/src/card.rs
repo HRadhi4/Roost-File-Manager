@@ -49,6 +49,9 @@ fn item(r: &Resolved, m: &std::fs::Metadata) -> Value {
 pub async fn look(State(app): State<Arc<App>>, user: User, h: HeaderMap, Query(q): Query<CardQ>) -> ApiResult<Json<Value>> {
     let who = viewer(&user, &h)?;
     let limit = if q.limit == 0 { 60 } else { q.limit.min(500) };
+    // Going through big folders for many screens at once must not slow the App down.
+    static FEW: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(3);
+    let _turn = FEW.acquire().await;
     let v = tokio::task::spawn_blocking(move || -> ApiResult<Value> {
         match q.kind.as_str() {
             "folder" => folder(&app, &who, &q.path, limit),

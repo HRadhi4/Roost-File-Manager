@@ -34,6 +34,9 @@ pub struct Share {
     /// When the owner was last told about a download, so looking through an album isn't a hundred messages.
     #[serde(default)]
     pub told: i64,
+    /// Made by someone who isn't an admin: it works only as long as that person may still change the files.
+    #[serde(default)]
+    pub limited: bool,
 }
 
 fn hash_token(t: &str) -> String {
@@ -116,6 +119,7 @@ pub async fn create(State(app): State<Arc<App>>, user: User, Json(q): Json<NewSh
         fails: 0,
         paths,
         told: 0,
+        limited: !user.admin,
     };
     app.shares.update(|l| {
         l.retain(|x| x.expires > util::now());
@@ -158,7 +162,8 @@ fn find(app: &App, token: &str) -> Option<Share> {
         return None;
     }
     let h = hash_token(token);
-    app.shares.get().into_iter().find(|s| s.token_hash == h && s.expires > util::now() && s.fails < 5)
+    let s = app.shares.get().into_iter().find(|s| s.token_hash == h && s.expires > util::now() && s.fails < 5)?;
+    may_still(app, &s, &s.path).then_some(s)
 }
 
 fn page(title: &str, body: &str) -> Response {
@@ -182,6 +187,11 @@ fn esc(s: &str) -> String {
 
 // ---------- what a link holds ----------
 
+/// Taking someone's access away in Settings also ends what they shared.
+fn may_still(app: &App, s: &Share, path: &str) -> bool {
+    !s.limited || app.level(&User { id: s.by.clone(), name: String::new(), admin: false, token: None, username: None }, path.split('/').next().unwrap_or("")) >= Level::Edit
+}
+
 /// The link is for something to look through, not one single file.
 fn many(app: &App, s: &Share) -> bool {
     !s.paths.is_empty() || app.resolve(&s.path).is_ok_and(|r| r.full.is_dir())
@@ -203,7 +213,7 @@ fn pick(app: &App, s: &Share, p: &str) -> Option<crate::app::Resolved> {
     } else {
         app.resolve(s.paths.get(p.parse::<usize>().ok()?)?).ok()?
     };
-    (!app.is_protected(&r)).then_some(r)
+    (!app.is_protected(&r) && may_still(app, s, &r.root.id)).then_some(r)
 }
 
 /// Proof that the PIN was right, for the pictures and files on the page. It can't be guessed without the stored
@@ -224,14 +234,15 @@ fn pin_ok(app: &App, s: &Share, pin: &str) -> bool {
     if s.pin_hash.is_empty() {
         return true;
     }
+    // The try is counted before the PIN is looked at, so sending many guesses at the same moment gives no extra ones.
+    // The right PIN takes its own try back.
+    let count = |f: fn(&mut Share) -> bool| app.shares.update(|l| l.iter_mut().find(|x| x.id == s.id).is_some_and(f)).unwrap_or(false);
+    if !count(|x| { let left = x.fails < 5; if left { x.fails += 1; } left }) {
+        return false;
+    }
     let ok = PasswordHash::new(&s.pin_hash).map(|ph| Argon2::default().verify_password(pin.as_bytes(), &ph).is_ok()).unwrap_or(false);
-    if !ok {
-        let id = s.id.clone();
-        let _ = app.shares.update(|l| {
-            if let Some(x) = l.iter_mut().find(|x| x.id == id) {
-                x.fails += 1;
-            }
-        });
+    if ok {
+        count(|x| { x.fails = x.fails.saturating_sub(1); true });
     }
     ok
 }
@@ -326,6 +337,11 @@ pub async fn public_page(State(app): State<Arc<App>>, AxPath(token): AxPath<Stri
     page("Shared file", &body).into_response()
 }
 
+/// A name for a Home Assistant notification, which reads Markdown: a name must not turn into a link or a picture.
+fn plain(name: &str) -> String {
+    name.chars().filter(|c| !c.is_control() && !matches!(c, '[' | ']' | '(' | ')' | '<' | '>' | '!' | '`' | '*' | '|' | '#')).collect()
+}
+
 /// Count a download and tell the owner (at most once in ten minutes for one link with many files).
 fn count(app: &Arc<App>, s: &Share, what: &str, lots: bool) {
     let id = s.id.clone();
@@ -341,7 +357,7 @@ fn count(app: &Arc<App>, s: &Share, what: &str, lots: bool) {
     }).unwrap_or(false);
     app.events.push("share_downloaded", serde_json::json!({"path": s.path, "name": s.name, "by": s.by_name}));
     if tell && s.notify && app.settings.read(|x| x.notify_downloads) {
-        let (app2, name) = (app.clone(), s.name.clone());
+        let (app2, name) = (app.clone(), plain(&s.name));
         tokio::spawn(async move { app2.ha.notify("Roost File Manager", &format!("Someone downloaded “{name}” from your share link.")).await });
     }
     let sys = User { id: "share".into(), name: format!("share link ({})", s.by_name), admin: false, token: None, username: None };
@@ -412,6 +428,11 @@ pub async fn public_download(State(app): State<Arc<App>>, AxPath(token): AxPath<
         count(&app, &s, &s.path, false);
         return crate::serve::file(&r.full, &s.name, true, &h).await.unwrap_or_else(|e| e.into_response());
     }
+    // Making a ZIP takes space and time: one at a time, however many ask for it.
+    static ONE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+    let Ok(Ok(_turn)) = tokio::time::timeout(std::time::Duration::from_secs(60), ONE.acquire()).await else {
+        return (StatusCode::SERVICE_UNAVAILABLE, page("Busy", "<h1>Someone else is downloading right now</h1><p>Try again in a minute.</p>")).into_response();
+    };
     count(&app, &s, &s.path, true);
     let tmp = app.data("tmp").join(format!("{}.zip", util::random_id(8)));
     let _ = std::fs::create_dir_all(tmp.parent().unwrap());

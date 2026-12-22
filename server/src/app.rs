@@ -243,8 +243,15 @@ impl App {
         if r.root.id == "ssl" {
             return true;
         }
-        let v = r.vpath();
-        self.settings.read(|s| s.protected.iter().any(|p| pattern_matches(p, &v)))
+        if self.path_is_protected(&r.vpath()) {
+            return true;
+        }
+        // A shortcut with another name is as protected as the file it leads to.
+        let (Ok(real), Ok(root)) = (std::fs::canonicalize(&r.full), std::fs::canonicalize(&r.root.path)) else { return false };
+        match real.strip_prefix(&root) {
+            Ok(rel) if rel != Path::new(&r.rel) => self.path_is_protected(&format!("{}/{}", r.root.id, rel.to_string_lossy())),
+            _ => false,
+        }
     }
 
     /// Is anything at or under this path protected? (for copying or zipping folders)

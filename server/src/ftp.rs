@@ -205,7 +205,12 @@ impl Fs {
         if self.app.path_is_protected(v) {
             return Err(not_found());
         }
-        self.app.resolve(v).map_err(api)
+        let r = self.app.resolve(v).map_err(api)?;
+        // Also when a shortcut with another name leads to a protected file.
+        if self.app.is_protected(&r) {
+            return Err(not_found());
+        }
+        Ok(r)
     }
 
     fn shared_places(&self) -> Vec<String> {
@@ -242,7 +247,7 @@ impl StorageBackend<FtpUser> for Fs {
             for e in std::fs::read_dir(&r.full).map_err(|_| not_found())?.flatten() {
                 let name = e.file_name().to_string_lossy().to_string();
                 let child = format!("{}/{}", r.vpath(), name);
-                if app.path_is_protected(&child) {
+                if app.path_is_protected(&child) || app.resolve(&child).is_ok_and(|c| app.is_protected(&c)) {
                     continue;
                 }
                 // A link only shows when it stays inside its place.

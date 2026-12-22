@@ -1,5 +1,16 @@
 # Changelog
 
+## Coming next
+
+Security fixes. Please update.
+
+- Searching inside files no longer follows shortcuts (links on the drive) that lead outside your folders or to a protected file. Before, a search could show a line from such a file.
+- A shortcut with another name is now as protected as the file it leads to, everywhere: opening, sharing, FTP and dashboards.
+- Share links: five wrong PINs stop a link even when many guesses are sent at the same moment.
+- When you take away someone's access, the links they shared stop working too (for links made from this version on).
+- Save from a link also refuses devices in your home that have a public IPv6 address, and stops if the drive gets full on the way.
+- Downloading a whole shared folder is prepared one at a time, so a link can't fill the drive.
+
 ## 0.10.0
 
 - Your files on a dashboard: the new Roost Files card (in Roost Cards) shows a folder, the newest camera pictures or a photo slideshow. Everyone sees only what you let them open, and protected files never show.

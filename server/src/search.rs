@@ -72,7 +72,13 @@ pub async fn search(State(app): State<Arc<App>>, user: User, Query(q): Query<Sea
                 if !ok_filter {
                     continue;
                 }
-                let protected = app2.path_is_protected(&vpath);
+                // A shortcut is only followed inside the same place, and is as protected as the file it leads to.
+                let protected = if e.path_is_symlink() {
+                    let Ok(r) = app2.resolve(&vpath) else { continue };
+                    app2.is_protected(&r)
+                } else {
+                    app2.path_is_protected(&vpath)
+                };
                 if protected && !admin && !is_dir {
                     continue;
                 }
