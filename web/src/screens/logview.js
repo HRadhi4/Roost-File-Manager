@@ -3,7 +3,7 @@ import { get } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, btn, chip } from "../ui.js";
 import { S } from "../state.js";
-import { go, isTablet, backBtn } from "../main.js";
+import { go, isTablet, backBtn, goBack } from "../main.js";
 import { guarded, fail, download, isPeek, prettyPath } from "../actions.js";
 import { pageMenu } from "../help.js";
 import { parentOf } from "../state.js";
@@ -90,7 +90,7 @@ export function logViewer(e) {
   }
   async function first() {
     const r = await guarded(() => get("log", { path: e.path }));
-    if (!r) return history.back();
+    if (!r) return goBack();
     Object.assign(st, { start: r.start, end: r.end, tail: "" });
     st.list = messages(r.text);
     draw(true);

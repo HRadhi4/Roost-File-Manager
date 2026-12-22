@@ -54,6 +54,7 @@ pub struct App {
     /// The private key the Home Assistant integration uses.
     pub service_token: Mutex<String>,
     pub events: crate::svc::Events,
+    pub casts: crate::cast::Casts,
     pub sizes: crate::svc::Sizes,
     pub rules: Store<Vec<crate::rules::Rule>>,
     pub tags: Store<crate::tags::AllTags>,
@@ -161,6 +162,7 @@ impl App {
             photos: Store::open(d.join("photos.json")),
             albums: Store::open(d.join("albums.json")),
             origins: Mutex::new(HashMap::new()),
+            casts: Default::default(),
             cfg,
         }
     }

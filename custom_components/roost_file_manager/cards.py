@@ -7,6 +7,7 @@ signed address, so nothing opens without being signed in to Home Assistant.
 from __future__ import annotations
 
 from datetime import timedelta
+import re
 from typing import Any
 from urllib.parse import urlencode
 
@@ -90,20 +91,49 @@ class RoostFileView(HomeAssistantView):
             size = min(max(int(request.query.get("s", "0")), 0), 1024)
         except ValueError:
             size = 0
-        try:
-            async with client.picture(request[KEY_HASS_USER], request.query.get("path", ""), size, request.headers.get("Range")) as src:
-                if src.status not in (200, 206):
-                    return web.Response(status=404 if src.status < 500 else 502)
-                res = web.StreamResponse(status=src.status, headers={k: src.headers[k] for k in PASS_HEADERS if k in src.headers})
-                res.headers.setdefault("X-Content-Type-Options", "nosniff")
-                res.headers["Cache-Control"] = "private, max-age=43200"
-                await res.prepare(request)
+        return await _hand_on(request, client.picture(request[KEY_HASS_USER], request.query.get("path", ""), size, request.headers.get("Range")), "private, max-age=43200")
+
+
+async def _hand_on(request: web.Request, asked: Any, cache: str) -> web.StreamResponse:
+    """Pass the App's answer on, a piece at a time."""
+    try:
+        async with asked as src:
+            if src.status not in (200, 206):
+                return web.Response(status=src.status if src.status == 416 else 404 if src.status < 500 else 502)
+            res = web.StreamResponse(status=src.status, headers={k: src.headers[k] for k in PASS_HEADERS if k in src.headers})
+            res.headers.setdefault("X-Content-Type-Options", "nosniff")
+            res.headers["Cache-Control"] = cache
+            await res.prepare(request)
+            if request.method != "HEAD":
                 async for piece in src.content.iter_chunked(65536):
                     await res.write(piece)
-                await res.write_eof()
-                return res
-        except (ClientError, TimeoutError):
-            return web.Response(status=502)
+            await res.write_eof()
+            return res
+    except (ClientError, TimeoutError):
+        return web.Response(status=502)
+
+
+class RoostCastView(HomeAssistantView):
+    """One photo, video or song for a TV or speaker, which cannot sign in.
+
+    The address holds 256 random bits the App made for that one file after checking the person may open it. It ends
+    after six hours, and at once when that person may no longer open the file.
+    """
+
+    url = "/api/roost_file_manager/cast/{ticket}/{name}"
+    name = "api:roost_file_manager:cast"
+    requires_auth = False
+
+    async def get(self, request: web.Request, ticket: str, name: str) -> web.StreamResponse:
+        """Send the file, a piece at a time."""
+        client = _client(request.app["hass"])
+        if client is None or not re.fullmatch(r"[A-Za-z0-9_-]{43}", ticket):
+            return web.Response(status=404)
+        return await _hand_on(request, client.cast(ticket, request.headers.get("Range")), "private, no-store")
+
+    async def head(self, request: web.Request, ticket: str, name: str) -> web.StreamResponse:
+        """Some TVs ask what it is before they play it."""
+        return await self.get(request, ticket, name)
 
 
 @callback
@@ -111,3 +141,4 @@ def async_register(hass: HomeAssistant) -> None:
     """Make the cards' questions known to Home Assistant."""
     websocket_api.async_register_command(hass, ws_files)
     hass.http.register_view(RoostFileView())
+    hass.http.register_view(RoostCastView())

@@ -1153,5 +1153,15 @@ export const RU = {
 "The server didn't keep the whole file, so the old one was left as it was. Try again.": "Сервер сохранил файл не полностью, поэтому старый оставлен как был. Попробуйте ещё раз.",
 "The file was saved, but the server doesn't show it yet.": "Файл сохранён, но сервер его ещё не показывает.",
 "The site took too long to answer.": "Сайт слишком долго не отвечал.",
-"The site answered with an error.": "Сайт ответил ошибкой."
+"The site answered with an error.": "Сайт ответил ошибкой.",
+"Play on a TV or speaker": "Воспроизвести на телевизоре или колонке",
+"No TVs or speakers found in Home Assistant. Turn them on, or add them in Home Assistant first.": "В Home Assistant не найдено телевизоров и колонок. Включите их или сначала добавьте в Home Assistant.",
+"Playing on {name}.": "Воспроизводится на {name}.",
+"No Google Cast devices found near this one.": "Рядом с этим устройством не найдено устройств Google Cast.",
+"Press and hold a file to select it. Right-click it to see everything you can do with it.": "Нажмите и удерживайте файл, чтобы выбрать его. Щёлкните правой кнопкой, чтобы увидеть все действия с ним.",
+"Only photos, videos and sounds can be played.": "Воспроизводить можно только фото, видео и звуки.",
+"Choose a TV or speaker.": "Выберите телевизор или колонку.",
+"To play this on a TV, add the Roost File Manager integration, or move the file into Media.": "Чтобы воспроизвести это на телевизоре, добавьте интеграцию Roost File Manager или переместите файл в Медиа.",
+"That TV or speaker couldn't play this file.": "Этот телевизор или колонка не смогли воспроизвести файл.",
+"That TV or speaker didn't answer.": "Этот телевизор или колонка не ответили."
 };

@@ -190,6 +190,25 @@ impl Ha {
         Ok(list)
     }
 
+    /// TVs and speakers that can be told to play a file and are reachable now, screens first.
+    pub async fn players(&self, token: Option<&str>) -> Result<Vec<Value>> {
+        let token = token.map(String::from).or_else(|| self.service_token.clone()).ok_or_else(|| anyhow!("no token"))?;
+        let v: Value = self.http.get(self.api_url("states")).bearer_auth(token).send().await?.error_for_status()?.json().await?;
+        let mut out: Vec<(bool, String, Value)> = v.as_array().into_iter().flatten().filter_map(|s| {
+            let id = s["entity_id"].as_str().filter(|i| i.starts_with("media_player."))?;
+            let a = &s["attributes"];
+            // 512: "can play a given file".
+            if a["supported_features"].as_u64().unwrap_or(0) & 512 == 0 || matches!(s["state"].as_str(), Some("unavailable" | "unknown") | None) {
+                return None;
+            }
+            let name = a["friendly_name"].as_str().unwrap_or(id).to_string();
+            let tv = a["device_class"] == "tv" || format!("{id} {name}").to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| matches!(w, "tv" | "television" | "chromecast" | "appletv" | "display" | "hub"));
+            Some((!tv, name.to_lowercase(), json!({"id": id, "name": name, "tv": tv})))
+        }).collect();
+        out.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+        Ok(out.into_iter().map(|x| x.2).collect())
+    }
+
     pub async fn entities(&self, token: Option<&str>) -> Result<Vec<Entity>> {
         if let Some((at, list)) = self.states.lock().unwrap().as_ref() {
             if at.elapsed() < Duration::from_secs(30) {

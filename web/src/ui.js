@@ -83,6 +83,9 @@ export const toggle = (on, label, onchange) => {
   return b;
 };
 
+/** An empty circle, or a filled one with a tick when it is selected. */
+export const tickMark = (on) => h("span", { class: "rtick" + (on ? " on" : ""), "aria-hidden": "true" }, on ? icon("check", 16, 0) : null);
+
 export const KIND_ICON = {
   folder: "folder", file: "file", image: "image", svg: "image", video: "file-video", sound: "file-sound", zip: "file-zip",
   pdf: "file-pdf", office: "file", code: "file-code", drawing: "file-drawing", lock: "lock", nas: "network-drive",
@@ -99,6 +102,13 @@ export function bytes(n) {
   while (f >= 1000 && i < 4) { f /= 1000; i++; }
   // Wrapped in invisible isolate marks, so "3.1 MB" stays in that order inside Arabic text.
   return "\u2066" + (i === 0 ? `${n} ${t("bytes")}` : `${f >= 100 ? f.toFixed(0) : f.toFixed(1)} ${u[i]}`) + "\u2069";
+}
+
+/** For small tiles: today is just the time, so it stays on one line. */
+export function whenShort(ts) {
+  const d = new Date(ts * 1000), now = new Date();
+  if (!ts || d.toDateString() !== now.toDateString()) return when(ts);
+  return d.toLocaleTimeString(document.documentElement.lang || "en", { hour: "numeric", minute: "2-digit" }).replace(/\s/g, "\u00a0");
 }
 
 export function when(ts) {
@@ -228,4 +238,20 @@ export function nameText(name) {
   const out = [];
   parts.forEach((p, i) => { out.push(document.createTextNode(p)); if (i < parts.length - 1) out.push(document.createElement("wbr")); });
   return out;
+}
+
+/** Press and hold (or right-click) for lists that are redrawn while the finger or mouse is still down. */
+let holdOn = false, holdAt = 0;
+["pointerup", "pointercancel"].forEach((ev) => document.addEventListener(ev, () => { if (holdOn) { holdOn = false; holdAt = Date.now(); } }, true));
+/** The click that ends a press and hold should do nothing more. */
+export const heldNow = () => holdOn || Date.now() - holdAt < 350;
+export function hold(run) {
+  let timer = null, x = 0, y = 0;
+  const stop = () => { clearTimeout(timer); timer = null; };
+  return {
+    onpointerdown: (ev) => { stop(); if (ev.button || ev.target.closest("button")) return; x = ev.clientX; y = ev.clientY; timer = setTimeout(() => { timer = null; holdOn = true; run(); }, 520); },
+    onpointerup: stop, onpointercancel: stop, onpointerleave: stop,
+    onpointermove: (ev) => { if (timer && Math.hypot(ev.clientX - x, ev.clientY - y) > 10) stop(); },
+    oncontextmenu: (ev) => { ev.preventDefault(); if (ev.pointerType === "touch" || heldNow()) return; stop(); run(); },
+  };
 }

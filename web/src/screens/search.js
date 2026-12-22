@@ -2,7 +2,7 @@
 import { get } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, tile, bytes } from "../ui.js";
-import { tabbar, go } from "../main.js";
+import { tabbar, go, backBtn } from "../main.js";
 import { openEntry, prettyPath, moreSheet } from "../actions.js";
 import { pageMenu } from "../help.js";
 
@@ -57,7 +57,7 @@ export function searchScreen(tail) {
       h("div", { class: "rows", style: { marginTop: 0 } }, r.results.map((e) => [
         h("div", { class: "frow", onclick: () => { if (!held) openEntry(e); held = false; }, oncontextmenu: (ev) => { ev.preventDefault(); moreSheet(e, e.where); },
           // Press and hold shows everything you can do with it, as in the folders.
-          onpointerdown: () => { clearTimeout(holdT); holdT = setTimeout(() => { held = true; moreSheet(e, e.where); }, 500); },
+          onpointerdown: (ev) => { clearTimeout(holdT); held = false; if (ev.button) return; holdT = setTimeout(() => { held = true; moreSheet(e, e.where); }, 500); },
           onpointerup: () => clearTimeout(holdT), onpointercancel: () => clearTimeout(holdT), onpointermove: (ev) => { if (Math.abs(ev.movementY) > 4) clearTimeout(holdT); } }, tile(e.kind),
           h("div", { class: "grow" }, h("div", { class: "name" }, marked(e.name, st.q)),
             h("div", { class: "meta" }, e.line ? t("{where} · found inside, line {n}", { where: prettyPath(e.where), n: e.line }) : `${prettyPath(e.where)}${e.dir ? "" : " · " + bytes(e.size)}`)),),
@@ -67,7 +67,7 @@ export function searchScreen(tail) {
 
   root.append(
     h("div", { class: "pad", style: { paddingBottom: "12px" } },
-      h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => history.back(), { class: "bare" }), h("label", { class: "search grow" }, icon("search", 20), input), pageMenu("search")),
+      h("div", { class: "row-flex head" }, backBtn(), h("label", { class: "search grow" }, icon("search", 20), input), pageMenu("search")),
       st.within ? h("div", { class: "row-flex muted", style: { fontSize: "13px" } }, t("Only in {where}", { where: prettyPath(st.within) }), h("a", { href: "#", onclick: (e) => { e.preventDefault(); st.within = ""; e.target.parentElement.remove(); run(); } }, t("Search everywhere"))) : null,
       filters),
     body, tabbar("files"));

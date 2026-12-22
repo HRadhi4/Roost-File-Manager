@@ -2,7 +2,7 @@
 // two panes side by side, drag and drop, and keyboard shortcuts.
 import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle, swap, nameText } from "../ui.js";
+import { h, icon, ibtn, chip, btn, tile, bytes, when, whenShort, tickMark, sheet, sheetTitle, toggle, swap, nameText } from "../ui.js";
 import { tagDots, tagSheet, loadTags, dot } from "../tags.js";
 import { albumSheet, albumable } from "../albums.js";
 import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel, sortEntries } from "../state.js";
@@ -51,8 +51,9 @@ function viewSheet() {
       h("div", { class: "seg" }, chip(t("List"), cur === "list", () => set({ [key]: "list" }), "menu"), chip(t("Grid"), cur === "grid", () => set({ [key]: "grid" }), "grid")),
       h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Sort by")),
       h("div", { class: "row-flex", style: { gap: "8px" } }, [["name", t("Name")], ["date", t("Newest")], ["size", t("Biggest")]].map(([v, l]) => chip(l, (S.prefs.sort || "name") === v, () => set({ sort: v }), null, "grow"))),
-      cur === "grid" ? [h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Size")),
-        h("div", { class: "seg" }, [["small", t("Small")], ["medium", t("Medium")], ["large", t("Large")]].map(([v, l]) => chip(l, (S.prefs.grid_size || "medium") === v, () => set({ grid_size: v }))))] : null,
+      // Always there, so the window keeps its height; a list has no sizes, so then it is greyed out.
+      h("div", { class: cur === "grid" ? "vsize" : "vsize off", inert: cur !== "grid" }, h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Size")),
+        h("div", { class: "seg" }, [["small", t("Small")], ["medium", t("Medium")], ["large", t("Large")]].map(([v, l]) => chip(l, (S.prefs.grid_size || "medium") === v, () => set({ grid_size: v }))))),
       h("div", { class: "setrow" }, h("div", { class: "grow t" }, t("Show hidden files")), toggle(!!S.prefs.show_hidden, t("Show hidden files"), (v) => set({ show_hidden: v }))),
       tablet ? h("div", { class: "setrow" }, icon("two-panes", 20), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("span", { class: "t" }, t("Side by side")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Two folders next to each other, to drag files across"))),
         toggle(!!S.prefs.two_panes, t("Side by side"), (v) => set({ two_panes: v }))) : null,
@@ -63,9 +64,13 @@ function viewSheet() {
 // ---------- one file list, used by the main view and each pane ----------
 // Phones and tablets: no drag and drop (a long press chooses instead).
 const COARSE = matchMedia("(pointer: coarse)").matches;
-const wideScreen = () => window.innerWidth >= 1280;
+// Tablets and computers: places and favourites in a list on the left, whatever the width. Beside it is this much room.
+const SIDE = () => (window.innerWidth < 1000 ? 212 : 232);
+const mainWidth = () => window.innerWidth - (isTablet() ? SIDE() : 0);
 // When a tap last chose something (the list is redrawn, so this lives outside it).
-let tapped = 0, held = 0;
+let tapped = 0, held = 0, holding = false;
+// Letting go after a long press also counts as a click, however long the press was: that click does nothing more.
+["pointerup", "pointercancel"].forEach((ev) => document.addEventListener(ev, () => { if (holding) { holding = false; held = Date.now(); } }, true));
 
 function fileList(entries, opts) {
   const { onOpen, onSelect, selected, grid, dir, dragGroup } = opts;
@@ -75,6 +80,7 @@ function fileList(entries, opts) {
     const start = (ev) => {
       if (!dragGroup) return;
       const paths = selected.has(e.path) ? [...selected] : [e.path];
+      release();
       ev.dataTransfer.setData("application/x-roost", JSON.stringify({ paths, from: dragGroup }));
       ev.dataTransfer.effectAllowed = "copyMove";
       const ghost = h("div", { class: "drag-ghost" }, h("div", { class: "tile k-folder", style: { width: "36px", height: "36px", borderRadius: "10px" } }, icon("copy", 20)), t("{n} items", { n: paths.length }), icon("arrow-right", 18, 0));
@@ -84,14 +90,15 @@ function fileList(entries, opts) {
       setTimeout(() => ghost.remove(), 0);
     };
     let pressTimer;
-    // A long press on a touch screen starts choosing. The phone then also sends its own "right click"
+    // A long press, with a finger or the mouse, starts choosing. The phone then also sends its own "right click"
     // and a tap when the finger lifts; both are ignored, so only the choosing bar shows.
     const press = (ev) => {
-      if (ev.pointerType === "mouse") return;
+      if (ev.button || ev.ctrlKey || ev.shiftKey || ev.metaKey) return;
+      release();
       downAt = [ev.clientX, ev.clientY];
-      pressTimer = setTimeout(() => { pressTimer = null; held = Date.now(); onSelect(e, true); }, 520);
+      pressTimer = setTimeout(() => { pressTimer = null; held = Date.now(); holding = true; onSelect(e, true); }, 520);
     };
-    const release = () => clearTimeout(pressTimer);
+    const release = () => { clearTimeout(pressTimer); pressTimer = null; };
     // Touch screens: while choosing, a short tap chooses on finger lift (some phone browsers drop the click on
     // items that can be dragged). The click that follows is then skipped.
     let downAt = null;
@@ -102,7 +109,7 @@ function fileList(entries, opts) {
       downAt = null;
       if (!moved && S.selecting && !justHeld()) { tapped = Date.now(); onSelect(e, false, ev); }
     };
-    const justHeld = () => Date.now() - held < 900;
+    const justHeld = () => holding || Date.now() - held < 350;
     const click = (ev) => {
       if (justHeld() || Date.now() - tapped < 700) return;
       if (S.selecting || ev.ctrlKey || ev.metaKey || ev.shiftKey) return onSelect(e, false, ev);
@@ -124,12 +131,12 @@ function fileList(entries, opts) {
       common.ondrop = (ev) => { ev.preventDefault(); ev.stopPropagation(); ev.currentTarget.classList.remove("drop"); handleDrop(ev, e.path); };
     }
     // No ⋯ on each file: press and hold (or right-click) selects it, and More in the bar below holds the rest.
-    const right = S.selecting || isSel ? h("span", { class: "check" }, icon(isSel ? "check" : "select-box", 24, isSel ? 0.3 : 0)) : null;
+    const right = S.selecting || isSel ? tickMark(isSel) : null;
     if (grid) {
       wrap.append(h("div", { class: `gtile ${isSel ? "sel" : ""}`, ...common },
         S.selecting || isSel ? h("span", { class: "gcheck" + (isSel ? " on" : ""), "aria-hidden": "true" }, isSel ? icon("check", 18, 0) : null) : null,
         h("div", { class: `pic k-${e.kind}` }, thumbOr(e, "big")),
-        h("div", { class: "txt" }, h("span", { class: "n cut", title: e.name, "data-name": e.name }, e.name), h("span", { class: "m" }, tagDots(e.path), e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : S.prefs.grid_size === "small" ? bytes(e.size) : `${bytes(e.size)} · ${when(e.modified)}`))));
+        h("div", { class: "txt" }, h("span", { class: "n cut", title: e.name, "data-name": e.name }, e.name), h("span", { class: "m" }, tagDots(e.path), e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : S.prefs.grid_size === "small" ? bytes(e.size) : `${bytes(e.size)} · ${whenShort(e.modified)}`))));
     } else {
       wrap.append(h("div", { class: `frow ${isSel ? "sel" : ""}`, ...common },
         thumbOr(e), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("div", { class: "name", title: e.name }, nameText(e.name)), h("div", { class: "meta" }, tagDots(e.path), meta(e))), right));
@@ -224,7 +231,7 @@ export function browseScreen(path) {
         const to = parts.slice(0, i + 1).join("/");
         return i < parts.length - 1 ? [h("a", { onclick: () => go(`files/${to}`), href: `#files/${encodeURI(to)}` }, label), icon(chev, 14, 0)] : h("b", null, label);
       }));
-    const searchBox = h("label", { class: "search", style: tablet ? { width: window.innerWidth < 960 ? "200px" : "300px" } : null }, icon("search", 20),
+    const searchBox = h("label", { class: "search", style: tablet ? { width: "300px", minWidth: "120px" } : null }, icon("search", 20),
       h("input", { placeholder: t("Search files and folders"), "aria-label": t("Search"),
         onkeydown: (e) => e.key === "Enter" && e.target.value.trim() && go(`search/${encodeURIComponent(e.target.value.trim())}?${encodeURIComponent(path)}`) }));
     const places = h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), parts[0] === r.id, () => go(`files/${r.id}`), placeIcon(r.id))));
@@ -252,17 +259,18 @@ export function browseScreen(path) {
         ibtn(S.selection.size === st.entries.length && st.entries.length ? t("Select none") : t("Select all"), "select-box", () => (S.selection.size === st.entries.length ? (S.selection.clear(), draw()) : selAll())),
       menu);
     if (tablet) {
+      // Where you are sits next to the title when there is room, or on its own line under it.
+      const roomy = mainWidth() >= 960;
       return h("div", { class: "pad" },
         S.selecting ? selHead() : h("div", { class: "row-flex head" },
-          h("h1", { class: "title" }, t("Files")), h("div", { style: { marginInlineStart: "8px" } }, crumbs), h("div", { class: "grow" }),
+          h("h1", { class: "title" }, t("Files")), roomy ? h("div", { style: { marginInlineStart: "8px", minWidth: 0, flexShrink: 1 } }, crumbs) : null, h("div", { class: "grow" }),
           searchBox,
           // Words next to the icons, so nobody has to guess what a button does.
           // A narrow tablet has room for the icons only.
-          window.innerWidth < 960 ? ibtn(t("View"), "sort", viewSheet) : btn(t("View"), viewSheet, "", "sort"),
-          !(canUpload(path) || S.me.user.admin) ? null : window.innerWidth < 960 ? ibtn(t("New"), "plus", () => newMenu(path)) : btn(t("New"), () => newMenu(path), "", "plus"),
-          canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null, menu),
-        h("div", { class: "row-flex", style: { gap: "8px" } }, wideScreen() ? h("div", { class: "grow" }) : h("div", { class: "chips grow", style: { minWidth: "0", marginInlineEnd: "0", paddingInlineEnd: "0" } }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${counts()} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)),
-        S.selecting ? h("div", { class: "muted", style: { fontSize: "13px" } }, crumbs) : null);
+          mainWidth() < 960 ? ibtn(t("View"), "sort", viewSheet) : btn(t("View"), viewSheet, "", "sort"),
+          !(canUpload(path) || S.me.user.admin) ? null : mainWidth() < 960 ? ibtn(t("New"), "plus", () => newMenu(path)) : btn(t("New"), () => newMenu(path), "", "plus"),
+          !canUpload(path) ? null : mainWidth() < 640 ? ibtn(t("Upload"), "upload", () => uploadSheet(path), { class: "primary" }) : btn(t("Upload"), () => uploadSheet(path), "primary", "upload"), menu),
+        h("div", { class: "row-flex", style: { gap: "8px" } }, !roomy || S.selecting ? h("div", { class: "grow", style: { minWidth: 0 } }, crumbs) : h("div", { class: "grow" }), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${counts()} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)));
     }
     return h("div", { class: "pad" },
       S.selecting ? selHead() : h("div", { class: "row-flex head" }, h("h1", { class: "title grow" }, t("Files")), menu),
@@ -309,7 +317,7 @@ export function browseScreen(path) {
     const more = one ? b([t("More"), "more", () => moreSheet(one, path, { skip: main.map((a) => a[0]) }), true]) : b([t("More"), "more", () => more_(rest), rest.length > 0]);
     if (tablet) {
       // As many as fit on one line; the others are in More, never cut off at the edge.
-      const fit = Math.max(0, Math.floor((window.innerWidth - 56 - 110 - 2 * 70) / 70) - main.length);
+      const fit = Math.max(0, Math.floor((mainWidth() - 56 - 110 - 2 * 70) / 70) - main.length);
       const shown = rest.length <= fit ? rest : rest.slice(0, fit), left = rest.slice(shown.length);
       const skip = [...main, ...shown].map((a) => a[0]);
       return h("div", { class: "selbar", role: "toolbar", "aria-label": t("Selected items") },
@@ -332,7 +340,8 @@ export function browseScreen(path) {
   function sidePanel() {
     const one = S.selection.size === 1 ? st.entries.find((x) => S.selection.has(x.path)) : null;
     const e = st.focus || one;
-    if (!e) return null;
+    // On a small tablet the files keep the room; More in the bar below has the same things.
+    if (!e || (!st.focus && mainWidth() < 760)) return null;
     if (e.kind === "zip") return archivePanel(e, path, { compact: true, onClose: () => { st.focus = null; draw(); } });
     return h("aside", { class: "aside", "aria-label": e.name },
       h("div", { class: "row-flex", style: { gap: "12px" } }, tile(e.kind, 48, 24), h("div", { class: "grow" }, h("h2", null, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, meta(e))),
@@ -358,15 +367,15 @@ export function browseScreen(path) {
       const touch = matchMedia("(pointer: coarse)").matches;
       const holdTip = st.entries.length ? tip("hold", touch
         ? t("Press and hold a file to select it. More shows everything else you can do with it.")
-        : t("Right-click a file to see everything you can do with it. Hold Ctrl to select several.")) : null;
+        : t("Press and hold a file to select it. Right-click it to see everything you can do with it.")) : null;
       body = tablet
         ? h("div", { class: "row-flex", style: { gap: "20px", alignItems: "flex-start", flexGrow: 1, minHeight: 0, padding: "0 28px" } },
             h("div", { class: "grow scroll", style: { alignSelf: "stretch" } }, holdTip, list), sidePanel())
         : h("div", { class: "scroll" }, holdTip, list);
     }
-    // Computers and wide screens: places and favourites in a list on the left, like Windows Explorer or Mac Finder.
-    // Phones and smaller tablets keep the place buttons above the files.
-    const side = wideScreen() ? sideList() : null;
+    // Computers and tablets: places and favourites in a list on the left, like Windows Explorer or Mac Finder.
+    // Phones have the place buttons above the files.
+    const side = tablet ? sideList() : null;
     swap(root,
       ...(side ? [h("div", { class: "wide-wrap" }, side, h("div", { class: "wide-main" }, header(), body))] : [header(), body]),
       !tablet && (canUpload(path) || S.me.user.admin) && !S.selecting && !S.clipboard ? h("button", { class: "fab", onclick: () => newMenu(path, { withUpload: true }) }, icon("plus", 22, 0.25), t("New")) : null,
@@ -379,7 +388,7 @@ export function browseScreen(path) {
     const row = (label, ic, to, on, k = "") => h("a", { class: "side-row" + (on ? " on" : ""), href: `#files/${encodeURI(to)}`, onclick: (ev) => { ev.preventDefault(); go(`files/${to}`); } },
       h("span", { class: `tile ${k || "k-place p-" + to.split("/")[0]}`, style: { width: "32px", height: "32px" } }, icon(ic, 18, 0.3)), h("span", { class: "side-txt" }, label));
     const favs = S.prefs.favourites || [];
-    return h("nav", { class: "side-list", "aria-label": t("Places") },
+    return h("nav", { class: "side-list", style: { width: SIDE() + "px" }, "aria-label": t("Places") },
       h("div", { class: "side-head" }, t("Places")),
       S.me.roots.map((r) => row(t(r.label), placeIcon(r.id), r.id, here === r.id && !favs.some((f) => f.path === path))),
       favs.length ? [h("div", { class: "side-head" }, t("Favourites")), favs.map((f) => favIsDir(f) ? row(f.label || nameOf(f.path) || rootLabel(f.path), "folder", f.path, f.path === path, "k-folder")

@@ -2,7 +2,7 @@
 // browsing them, and the second pane in two-pane mode.
 import { get, post, del } from "../api.js";
 import { t } from "../i18n.js";
-import { h, icon, ibtn, chip, btn, toggle, tile, bytes, when, sheet, sheetTitle, toast, ask, swap } from "../ui.js";
+import { h, icon, ibtn, chip, btn, toggle, tile, bytes, when, sheet, sheetTitle, toast, ask, swap, hold, heldNow, tickMark } from "../ui.js";
 import { S, changed, rootLabel, parentOf } from "../state.js";
 import { tabbar, go, backBtn, isTablet } from "../main.js";
 import { pageMenu, networkFolderGuide } from "../help.js";
@@ -117,9 +117,9 @@ function remoteScreen(id, path) {
         !st.entries ? h("div", { class: "empty" }, t("Connecting…")) : items.length ? items.map((e) => {
           const p = (path ? path + "/" : "") + e.name;
           const sel = st.sel.has(p);
-          return h("div", { class: `frow ${sel ? "sel" : ""}`, onclick: () => (st.sel.size ? toggleSel(p) : open(e)), oncontextmenu: (ev) => { ev.preventDefault(); toggleSel(p); } },
+          return h("div", { class: `frow ${sel ? "sel" : ""}`, onclick: () => { if (heldNow()) return; st.sel.size ? toggleSel(p) : open(e); }, ...hold(() => toggleSel(p)) },
             tile(e.kind), h("div", { class: "grow" }, h("div", { class: "name" }, e.name), h("div", { class: "meta" }, e.dir ? t("Folder") : `${bytes(e.size)} · ${when(e.modified)}`)),
-            h("button", { class: "ibtn bare", "aria-label": t("Choose {name}", { name: e.name }), onclick: (ev) => { ev.stopPropagation(); toggleSel(p); } }, icon(sel ? "check" : "select-box", 22, sel ? 0.3 : 0)));
+            h("button", { class: "ibtn bare", "aria-label": t("Choose {name}", { name: e.name }), onclick: (ev) => { ev.stopPropagation(); toggleSel(p); } }, tickMark(sel)));
         }) : h("div", { class: "empty" }, t("This folder is empty.")))),
       st.sel.size ? h("div", { class: "selbar" }, h("span", { class: "count grow" }, t("{n} selected", { n: st.sel.size })),
         h("button", { onclick: copyIn }, icon("download", 22), t("Copy to Home Assistant")),

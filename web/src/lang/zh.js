@@ -1153,5 +1153,15 @@ export const ZH = {
 "The server didn't keep the whole file, so the old one was left as it was. Try again.": "服务器没有保存完整文件，因此旧文件保持原样。请重试。",
 "The file was saved, but the server doesn't show it yet.": "文件已保存，但服务器尚未显示。",
 "The site took too long to answer.": "网站响应时间过长。",
-"The site answered with an error.": "网站返回了错误。"
+"The site answered with an error.": "网站返回了错误。",
+"Play on a TV or speaker": "在电视或音箱上播放",
+"No TVs or speakers found in Home Assistant. Turn them on, or add them in Home Assistant first.": "在 Home Assistant 中没有找到电视或音箱。请先打开它们，或在 Home Assistant 中添加。",
+"Playing on {name}.": "正在 {name} 上播放。",
+"No Google Cast devices found near this one.": "附近没有找到 Google Cast 设备。",
+"Press and hold a file to select it. Right-click it to see everything you can do with it.": "长按文件即可选中。右键点击可查看所有操作。",
+"Only photos, videos and sounds can be played.": "只能播放照片、视频和声音。",
+"Choose a TV or speaker.": "请选择电视或音箱。",
+"To play this on a TV, add the Roost File Manager integration, or move the file into Media.": "要在电视上播放，请添加 Roost File Manager 集成，或将文件移到媒体文件夹。",
+"That TV or speaker couldn't play this file.": "该电视或音箱无法播放此文件。",
+"That TV or speaker didn't answer.": "该电视或音箱没有响应。"
 };

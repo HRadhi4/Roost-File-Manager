@@ -1155,5 +1155,15 @@ export const AR = {
 "The server didn't keep the whole file, so the old one was left as it was. Try again.": "لم يحفظ الخادم الملف كاملاً، فبقي القديم كما هو. حاول مرة أخرى.",
 "The file was saved, but the server doesn't show it yet.": "حُفظ الملف، لكن الخادم لا يعرضه بعد.",
 "The site took too long to answer.": "استغرق الموقع وقتاً طويلاً للرد.",
-"The site answered with an error.": "أجاب الموقع بخطأ."
+"The site answered with an error.": "أجاب الموقع بخطأ.",
+"Play on a TV or speaker": "التشغيل على تلفاز أو سماعة",
+"No TVs or speakers found in Home Assistant. Turn them on, or add them in Home Assistant first.": "لم يُعثر على تلفاز أو سماعة في Home Assistant. شغّلها، أو أضفها إلى Home Assistant أولاً.",
+"Playing on {name}.": "يعمل الآن على {name}.",
+"No Google Cast devices found near this one.": "لم يُعثر على أجهزة Google Cast قريبة من هذا الجهاز.",
+"Press and hold a file to select it. Right-click it to see everything you can do with it.": "اضغط مطولاً على ملف لتحديده. انقر عليه بالزر الأيمن لرؤية كل ما يمكنك فعله به.",
+"Only photos, videos and sounds can be played.": "يمكن تشغيل الصور والفيديوهات والأصوات فقط.",
+"Choose a TV or speaker.": "اختر تلفازاً أو سماعة.",
+"To play this on a TV, add the Roost File Manager integration, or move the file into Media.": "لتشغيل هذا على تلفاز، أضف تكامل Roost File Manager، أو انقل الملف إلى الوسائط.",
+"That TV or speaker couldn't play this file.": "تعذّر على هذا التلفاز أو السماعة تشغيل الملف.",
+"That TV or speaker didn't answer.": "لم يستجب هذا التلفاز أو السماعة."
 };

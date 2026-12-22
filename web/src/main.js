@@ -42,7 +42,7 @@ export async function savePrefs(patch) {
 // ---------- routing (the address after # keeps Back working) ----------
 export function go(hash, { replace = false } = {}) {
   // Paths come here as they are; a % sign in a name ("50% off") must not be read as part of an address.
-  hash = /^(files|view|edit|network|storage|replace)\//.test(hash) ? hash.replaceAll("%", "%25") : hash;
+  hash = /^(files|view|pop|edit|network|storage|replace)\//.test(hash) ? hash.replaceAll("%", "%25") : hash;
   if (location.hash === "#" + hash) return render();
   // replace: move within one page (like going deeper in the Storage map) without adding a Back step.
   if (replace) { history.replaceState(history.state, "", "#" + hash); render(); }
@@ -52,14 +52,28 @@ export function go(hash, { replace = false } = {}) {
 /** The Back arrow at the top left of a page. */
 export const backBtn = (fn = goBack, label = t("Back")) => ibtn(label, "arrow-left", fn, { class: "bare" });
 
-/** Back: to the page you came from, or to Files when there is none. */
+/** Back: to the page you came from. Opened straight at a file, with no page before it: to that file's folder. */
 export function goBack() {
-  if (history.state?.rfm > 0) history.back();
-  else go("files");
+  const was = location.hash;
+  const up = () => {
+    const { head, tail } = route();
+    go(["view", "pop", "edit"].includes(head) && !tail.startsWith("peek/") && tail.includes("/") ? `files/${tail.slice(0, tail.lastIndexOf("/"))}` : "files", { replace: true });
+  };
+  if (!(history.state?.rfm > 0)) return up();
+  history.back();
+  // Inside Home Assistant the browser's own list of pages is shared, and now and then a step back lands on nothing.
+  setTimeout(() => { if (location.hash === was) up(); }, 600);
 }
 
-function route() {
-  let raw = location.hash.replace(/^#\/?/, "");
+/** The next picture or song is shown in place: the address follows without adding a Back step. */
+export function showing(path) {
+  const { head } = route();
+  history.replaceState(history.state, "", `#${head === "pop" ? "pop" : "view"}/` + path.split("/").map(encodeURIComponent).join("/"));
+  if (head !== "pop") lastRoute = location.hash;
+}
+
+function route(hash = location.hash) {
+  let raw = hash.replace(/^#\/?/, "");
   try { raw = decodeURIComponent(raw); } catch {}
   const [head, ...rest] = raw.split("/");
   const tail = rest.join("/");
@@ -120,19 +134,54 @@ function lazy(load) {
 
 let current = null;
 let lastRoute = "";
-export function render() {
+// ---------- photos, videos and music open in a small window over the page ----------
+let pop = null;
+function closePop() {
+  if (!pop) return false;
+  pop.cleanup(); pop.el.remove(); pop = null;
+  return true;
+}
+function openPop(path) {
+  const box = h("section", { class: "pop" }, h("div", { class: "empty" }, t("Opening…")));
+  const wrap = h("div", { class: "pop-wrap", role: "dialog", "aria-modal": "true", "aria-label": path.split("/").pop() }, box);
+  // Pressing beside the window closes it; both the press and the lift must be beside it.
+  let down = false;
+  wrap.addEventListener("pointerdown", (e) => { down = e.target === wrap; });
+  wrap.addEventListener("click", (e) => { if (e.target === wrap && down) { e.stopPropagation(); goBack(); } });
+  const onKey = (e) => { if (e.key === "Escape" && !document.fullscreenElement && !document.querySelector(".sheet-wrap")) goBack(); };
+  document.addEventListener("keydown", onKey);
+  let done = () => {}, gone = false;
+  pop = { el: wrap, cleanup: () => { gone = true; document.removeEventListener("keydown", onKey); done(); } };
+  app.append(wrap);
+  import("./screens/viewer.js").then((m) => { if (!gone) done = m.popView(path, box) || done; })
+    .catch((e) => { if (!(isLoadFailure(e) && reloadForUpdate())) { toast(t(e.message), { bad: true }); goBack(); } });
+}
+
+export function render(fresh = true) {
   const { head, tail } = route();
+  if (head === "pop") {
+    // The page under the window stays as it is; opened straight at a file, that is its folder.
+    if (!current || fresh) draw(lastRoute && !/^#(pop|view)\//.test(lastRoute) ? lastRoute : "#files/" + tail.split("/").slice(0, -1).join("/"));
+    if (!pop) openPop(tail);
+    return;
+  }
+  // Closing the window shows the page exactly as it was. Pages that list what was opened last are drawn again.
+  if (closePop() && !fresh && lastRoute === location.hash && !["recent", "files"].includes(head + (tail ? "/" : ""))) return;
+  draw(location.hash);
+}
+function draw(hash) {
+  const { head, tail } = route(hash);
   const tablet = isTablet();
   document.body.classList.toggle("tablet", tablet);
   app.classList.toggle("tablet", tablet);
   current?.cleanup?.();
   // Redrawing the same page (after a change) keeps where you had scrolled to.
-  const samePage = lastRoute === location.hash;
+  const samePage = lastRoute === hash;
   const tops = samePage ? [...app.querySelectorAll(".screen .scroll")].map((el) => el.scrollTop) : [];
-  if (lastRoute !== location.hash) {
+  if (lastRoute !== hash) {
     // Choosing doesn't carry over to another folder.
-    if (route().tail !== lastRoute.replace(/^#\/?[^/]*\/?/, "")) { S.selection.clear(); S.selecting = false; }
-    lastRoute = location.hash;
+    if (tail !== lastRoute.replace(/^#\/?[^/]*\/?/, "")) { S.selection.clear(); S.selecting = false; }
+    lastRoute = hash;
   }
   let screen;
   switch (head) {
@@ -156,9 +205,12 @@ export function render() {
   }
   current = screen;
   // Messages and open windows stay up: a choice made in a window updates the screen behind it.
-  const keep = [...app.querySelectorAll(samePage ? ":scope > .toast, :scope > .sheet-wrap" : ":scope > .toast")];
+  // They are never taken off the page and put back: that would play their opening animation again, seen as a blink.
+  const keep = [...app.querySelectorAll(samePage ? ":scope > .toast, :scope > .sheet-wrap, :scope > .pop-wrap" : ":scope > .toast, :scope > .pop-wrap")];
+  [...app.children].forEach((el) => { if (el !== fsCorner && !keep.includes(el)) el.remove(); });
   // The full screen button sits in the same corner on every screen.
-  app.replaceChildren(screen.el, fsCorner, ...keep);
+  if (!fsCorner.isConnected) app.prepend(fsCorner);
+  app.prepend(screen.el);
   showFullState();
   if (tops.length) [...screen.el.querySelectorAll(".scroll")].forEach((el, i) => { if (tops[i]) el.scrollTop = tops[i]; });
 }
@@ -170,7 +222,7 @@ if (history.state?.rfm == null) history.replaceState({ ...(history.state || {}),
 window.addEventListener("hashchange", () => {
   if (history.state?.rfm == null) history.replaceState({ ...(history.state || {}), rfm: depth + 1 }, "");
   depth = history.state.rfm;
-  render();
+  render(false);
 });
 window.addEventListener("popstate", () => { depth = history.state?.rfm ?? depth; });
 let lastTablet = isTablet();
@@ -342,6 +394,6 @@ new MutationObserver((records) => {
     if (r.target.closest?.(".cm-editor, .vbar")) continue;
     if (r.type === "attributes" || [...r.addedNodes].some((n) => n.nodeType === 1)) return queueFit();
   }
-}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "data-name"] });
 addEventListener("resize", queueFit);
 document.fonts?.ready.then(queueFit);

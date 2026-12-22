@@ -40,7 +40,7 @@ A file manager for Home Assistant that feels like the one on your phone · photo
 | **Easy code editor** | Works like VS Code, only easier: a small bar over selected text, Select more (word, line, block, all), several cursors, move lines, comment, go to line. Problems are written right on their line. Devices and actions are checked against your home, with the right name suggested. Colours, line numbers, indentation guides, undo and redo, find and replace. Mistakes are found as you type, in plain words, with a one-tap **Fix it** where Home Assistant would refuse a word. **Check with Home Assistant** before restarting, and **reload** automations, scripts or all YAML right after saving. Templates are coloured, and **Try a template** shows what one gives right now. Suggestions for devices, actions and each action's settings (with what they do), trigger and condition kinds, and `!secret` names; a missing secret is marked. Tap a device for its state, tap an `!include` to open that file, and **Jump to** any automation by name. Ready pieces (automation, trigger, condition, action, script). Typing helpers for tablets. Saving is checked first, with compare and take-back from older copies. |
 | **Find and replace** | Change a word in all your files, automations, scripts and dashboards at once, for example after a device got a new name. See every place first, untick what should stay, and undo it all with one tap. |
 | **Clean-up helper** | Finds pictures nothing uses, integrations that aren't running, unused dashboard cards and old copies. You choose what goes to the bin. |
-| **Viewers** | Pictures you **swipe through** like a gallery (pinch or double-tap to zoom, slideshow, arrow keys), with the photo's date, camera and place, and **crop and resize** (save as a copy or replace the original, which goes to the bin). **Word, Excel and PowerPoint** previews, **CSV as a table you can change** (sort, find, edit cells), and **Markdown as a finished page**. A **log viewer** with errors in red and new lines as they are written. SVG with code view, sound with waveform and **play on a speaker**, video, PDF with find, and drawings: DWG and DXF in full, with blocks, layers and measuring. |
+| **Viewers** | Photos, videos and music open in a small window over your files, full screen with one press, and **play on a TV or speaker**: the ones in Home Assistant, AirPlay and Google Cast. Pictures you **swipe through** like a gallery (pinch or double-tap to zoom, slideshow, arrow keys), with the photo's date, camera and place, and **crop and resize** (save as a copy or replace the original, which goes to the bin). **Word, Excel and PowerPoint** previews, **CSV as a table you can change** (sort, find, edit cells), and **Markdown as a finished page**. A **log viewer** with errors in red and new lines as they are written. SVG with code view, sound with waveform and video, PDF with find, and drawings: DWG and DXF in full, with blocks, layers and measuring. |
 | **Search** | By name and by words inside files, with quick filters: pictures, drawings, documents, big files, this week. |
 | **Storage map** | A colour map of what fills each folder (tap any block for its name and size, tiny folders grouped as Others), what fills the drive by type of file, the biggest files, and copies of the same file. |
 | **Two panes** | On tablets and computers: two folders side by side, or a folder and a server. Drag across to copy (hold Shift to move). |
@@ -56,30 +56,42 @@ A file manager for Home Assistant that feels like the one on your phone · photo
   <img src="docs/screenshots/tablet-home.png" width="420" alt="The Files start screen on a tablet">
   <img src="docs/screenshots/tablet-browse.png" width="420" alt="A photo selected, with its side panel and everything you can do">
 </p>
+
+<p align="center">
+  <img src="docs/screenshots/tablet-popup.png" width="420" alt="A photo in the small window over the files">
+  <img src="docs/screenshots/tablet-cast.png" width="420" alt="Playing a video on a TV or speaker">
+</p>
+
 <p align="center">
   <img src="docs/screenshots/tablet-storage.png" width="420" alt="Storage map: what takes the space, and the biggest files">
   <img src="docs/screenshots/tablet-two-panes.png" width="420" alt="Two folders side by side, to drag files across">
 </p>
+
 <p align="center">
   <img src="docs/screenshots/tablet-editor.png" width="420" alt="The easy code editor, with ready pieces and safe saving">
   <img src="docs/screenshots/tablet-drawing.png" width="420" alt="A kitchen plan opened in the drawing viewer">
 </p>
+
 <p align="center">
   <img src="docs/screenshots/tablet-replace.png" width="420" alt="Find and replace in every file and dashboard at once">
   <img src="docs/screenshots/tablet-cleanup.png" width="420" alt="Clean-up helper: pictures, integrations and cards nothing uses">
 </p>
+
 <p align="center">
   <img src="docs/screenshots/tablet-map.png" width="420" alt="Photos on a map that is part of the App">
   <img src="docs/screenshots/tablet-log.png" width="420" alt="The log with errors in red and warnings in yellow">
 </p>
+
 <p align="center">
   <img src="docs/screenshots/tablet-compare.png" width="420" alt="A backup compared with now: what is different, missing or new">
   <img src="docs/screenshots/tablet-server-table.png" width="420" alt="A table on a NAS, changed and saved there">
 </p>
+
 <p align="center">
   <img src="docs/screenshots/tablet-zip.png" width="420" alt="Looking inside a ZIP before unpacking">
   <img src="docs/screenshots/tablet-settings.png" width="420" alt="Settings: look, language, folders and safety">
 </p>
+
 <p align="center">
   <img src="docs/screenshots/phone-upload.png" width="150" alt="Upload: choose files, take a photo or make a folder">
   <img src="docs/screenshots/phone-storage.png" width="150" alt="Storage map on a phone">

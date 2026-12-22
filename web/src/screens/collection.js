@@ -2,8 +2,8 @@
 import { get } from "../api.js";
 import { t } from "../i18n.js";
 import { h, ibtn, swap } from "../ui.js";
-import { go, tabbar, isTablet } from "../main.js";
-import { openEntry, fail } from "../actions.js";
+import { go, tabbar, isTablet, backBtn } from "../main.js";
+import { openEntry, moreSheet, fail } from "../actions.js";
 import { fileList } from "./browse.js";
 import { pageMenu } from "../help.js";
 
@@ -36,12 +36,12 @@ export function collectionScreen(kind) {
     else if (!st.items.length) body = h("div", { class: "empty" }, t("None found in the folders you can open."));
     else {
       body = h("div", { class: "scroll", style: { padding: tablet ? "0 28px 120px" : "0 20px 110px" } },
-        fileList(st.items, { onOpen: (e) => openEntry(e), onSelect: () => {}, selected: new Set(), grid, dir: "", dragGroup: null }));
+        fileList(st.items, { onOpen: (e) => openEntry(e), onSelect: (e) => moreSheet(e, ""), selected: new Set(), grid, dir: "", dragGroup: null }));
     }
     swap(root,
       h("div", { class: "pad" },
         h("div", { class: "row-flex head" },
-          ibtn(t("Back"), "arrow-left", () => (history.length > 1 ? history.back() : go("files")), { class: "bare" }),
+          backBtn(),
           h("div", { class: "grow ttl" },
             h("h1", { class: "title small" }, t(info ? info[1] : "Files")), h("div", { class: "muted" }, count)), pageMenu("collection"))),
       body, tabbar("files"));

@@ -86,6 +86,8 @@ export function openEntry(e, { gallery = null } = {}) {
     })().catch(fail);
     return;
   }
+  // Photos, videos and music open in a small window over the page; its full screen button gives them the whole page.
+  if (["image", "video", "sound"].includes(viewerOf(e)) && !S.autoShow) return go(`pop/${e.path}`);
   if (viewerOf(e)) return go(`view/${e.path}`);
   if (e.editable) return go(`edit/${e.path}`);
   if (isPeek(e.path)) toast(t("This kind of file can't be shown here, so it is downloaded."));

@@ -13,6 +13,8 @@ export const S = {
   gallery: null,
   /** The next picture opened starts the slideshow by itself (from an album). */
   autoShow: false,
+  /** Going from the small window to the whole page: {path, at, playing}, so it carries on. */
+  resume: null,
 };
 
 const subs = new Set();

@@ -1,8 +1,24 @@
 # Changelog
 
-## Coming next
+## 0.20.0
 
-Security fixes. Please update.
+New:
+
+- Photos, videos and music open in a small window over your files. Its full screen button gives them the whole page, and a video or song carries on where it was.
+- Play on a TV or speaker: a new button on photos, videos and music shows the TVs and speakers in Home Assistant, and AirPlay or Google Cast where the browser has it. It works for files anywhere when the Roost File Manager integration is installed, and for files in Media without it.
+- The list of places on the left now stays the same on every tablet and computer width.
+- Press and hold works with the mouse too: on files, folders, photos, Recent, By type and servers.
+
+Fixed:
+
+- Back did nothing on the page for a file that isn't text. There is a Download button there now too, and Back from the code editor goes to the page you came from.
+- The Next and Previous buttons on a picture jumped when pressed.
+- The Sort and view window blinked with every choice, and changed its height.
+- While selecting, files that aren't selected showed a ticked box. They now show an empty circle.
+- The time under a file no longer breaks onto a second line.
+- On a small tablet, the details panel no longer squeezes the files when one is selected, and a picture's Share button is no longer cut off.
+
+Security. Please update.
 
 - Searching inside files no longer follows shortcuts (links on the drive) that lead outside your folders or to a protected file. Before, a search could show a line from such a file.
 - A shortcut with another name is now as protected as the file it leads to, everywhere: opening, sharing, FTP and dashboards.

@@ -15,6 +15,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady,
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import RoostAuthError, RoostClient, RoostError
@@ -45,9 +46,17 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 
+def _own_address(hass: HomeAssistant) -> str | None:
+    """Where TVs and speakers in this home reach Home Assistant."""
+    try:
+        return get_url(hass)
+    except NoURLAvailableError:
+        return None
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: RoostConfigEntry) -> bool:
     """Connect to the App."""
-    client = RoostClient(async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_KEY])
+    client = RoostClient(async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_KEY], lambda: _own_address(hass))
     try:
         await client.info()
     except RoostAuthError as err:

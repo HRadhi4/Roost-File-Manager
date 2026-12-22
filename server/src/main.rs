@@ -22,6 +22,7 @@ mod albums;
 mod fetch;
 mod replace;
 mod card;
+mod cast;
 mod cleanup;
 mod photos;
 mod tags;
@@ -185,8 +186,10 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/net/{id}/act", post(net::remote_act))
         .route("/api/shares", get(share::list).post(share::create))
         .route("/api/shares/{id}", delete(share::stop))
-        .route("/api/speakers", get(admin::speakers))
-        .route("/api/speaker", post(admin::speaker))
+        .route("/api/cast", get(cast::players).post(cast::play))
+        .route("/api/cast/stop", post(cast::stop))
+        .route("/api/cast/link", post(cast::link))
+        .route("/api/svc/cast/{ticket}", get(cast::fetch))
         .route("/api/ftp", get(ftp::info).post(ftp::save))
         .route("/api/settings", get(admin::get_settings).post(admin::set_settings))
         .route("/api/activity", get(admin::activity))

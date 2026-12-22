@@ -1153,5 +1153,15 @@ export const ES = {
 "The server didn't keep the whole file, so the old one was left as it was. Try again.": "El servidor no guardó el archivo entero, así que el antiguo se dejó como estaba. Inténtalo de nuevo.",
 "The file was saved, but the server doesn't show it yet.": "El archivo se guardó, pero el servidor aún no lo muestra.",
 "The site took too long to answer.": "El sitio tardó demasiado en responder.",
-"The site answered with an error.": "El sitio respondió con un error."
+"The site answered with an error.": "El sitio respondió con un error.",
+"Play on a TV or speaker": "Reproducir en una TV o un altavoz",
+"No TVs or speakers found in Home Assistant. Turn them on, or add them in Home Assistant first.": "No se encontraron televisores ni altavoces en Home Assistant. Enciéndelos o añádelos primero en Home Assistant.",
+"Playing on {name}.": "Reproduciendo en {name}.",
+"No Google Cast devices found near this one.": "No se encontraron dispositivos Google Cast cerca de este.",
+"Press and hold a file to select it. Right-click it to see everything you can do with it.": "Mantén pulsado un archivo para seleccionarlo. Haz clic derecho para ver todo lo que puedes hacer con él.",
+"Only photos, videos and sounds can be played.": "Solo se pueden reproducir fotos, vídeos y sonidos.",
+"Choose a TV or speaker.": "Elige una TV o un altavoz.",
+"To play this on a TV, add the Roost File Manager integration, or move the file into Media.": "Para reproducir esto en una TV, añade la integración Roost File Manager o mueve el archivo a Multimedia.",
+"That TV or speaker couldn't play this file.": "Esa TV o ese altavoz no pudo reproducir este archivo.",
+"That TV or speaker didn't answer.": "Esa TV o ese altavoz no respondió."
 };

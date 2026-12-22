@@ -4,7 +4,8 @@ import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, toast, ask } from "../ui.js";
 import { S, nameOf, parentOf, canEdit, canUpload, changed, sortEntries } from "../state.js";
 import { addFiles } from "../upload.js";
-import { go, isTablet, backBtn } from "../main.js";
+import { go, isTablet, backBtn, goBack, showing } from "../main.js";
+import { castBtn } from "../cast.js";
 import { guarded, fail, download, prettyPath, shareLink, photoRows, viewerOf, openEntry } from "../actions.js";
 import { logViewer } from "./logview.js";
 import { archiveScreen } from "./archive.js";
@@ -12,7 +13,7 @@ import { pageMenu } from "../help.js";
 
 const header = (title, sub, right, page = "viewer", items = []) =>
   h("div", { class: "pad" }, h("div", { class: "row-flex head" },
-    backBtn(() => (history.length > 1 ? history.back() : go("files"))),
+    backBtn(),
     h("div", { class: "grow ttl" }, h("h1", { class: "title small nm", title, "data-name": title }, title), sub ? h("span", { class: "muted" }, sub) : null),
     right, pageMenu(page, items)));
 
@@ -28,20 +29,48 @@ export function viewerScreen(path) {
       cleanup = v.cleanup || cleanup;
       root.replaceWith(v.el);
     })
-    .catch((e) => root.replaceChildren(h("div", { class: "empty", style: { height: "100%", justifyContent: "center" } }, icon("warning", 48, 0.3), t(e.message), btn(t("Back"), () => history.back(), "primary"))));
+    .catch((e) => root.replaceChildren(h("div", { class: "empty", style: { height: "100%", justifyContent: "center" } }, icon("warning", 48, 0.3), t(e.message), btn(t("Back"), goBack, "primary"))));
   return { el: root, cleanup: () => cleanup() };
 }
+
+// ---------- the small window: photos, videos and music over the page they were opened from ----------
+/** Fills the window. Returns what to do when it closes. */
+export function popView(path, box) {
+  let done = () => {}, gone = false;
+  guarded(() => get("entry", { path })).then((e) => {
+    if (gone) return;
+    if (!e) return goBack();
+    const x = { ...e, path };
+    const view = { image: imageViewer, sound: soundViewer, video: videoViewer }[viewerOf(x)];
+    // Any other file has its own page.
+    if (!view) return go(`view/${path}`, { replace: true });
+    const v = view(x, true);
+    done = v.cleanup;
+    box.classList.add("p-" + x.kind);
+    box.replaceChildren(v.el);
+    v.el.querySelector(".pop-big")?.focus({ preventScroll: true });
+  }).catch((er) => box.replaceChildren(h("div", { class: "empty" }, icon("warning", 48, 0.3), t(er.message), btn(t("Close"), goBack, "primary"))));
+  return () => { gone = true; done(); };
+}
+/** The line on top of the window: the name, then play on a TV, full screen and close. */
+const popHead = (title, sub, cast, now) => h("div", { class: "row-flex head pop-head" },
+  h("div", { class: "grow ttl" }, h("h2", { class: "nm cut", title, "data-name": title }, title), h("span", { class: "muted sub-line" }, sub)),
+  cast,
+  // The page carries on where the window was.
+  ibtn(t("Full screen"), "expand", () => { const n = now(); S.resume = n; go(`view/${n.path}`, { replace: true }); }, { class: "bare pop-big" }),
+  ibtn(t("Close"), "close", goBack, { class: "bare" }));
+const resumeAt = (path) => { const r = S.resume; S.resume = null; return r?.path === path ? r : null; };
 
 // ---------- picture: crop and resize ----------
 const RATIOS = [["Free crop", 0], ["Square", 1], ["4:3", 4 / 3], ["16:9", 16 / 9], ["9:16", 9 / 16]];
 
-function imageViewer(e) {
-  const root = h("div", { class: "screen" });
+function imageViewer(e, pop = false) {
+  const root = h("div", { class: pop ? "pop-in" : "screen" });
   const st = { mode: "view", ratio: 0, ratioName: "Free crop", w: 0, h: 0, nw: 0, nh: 0, lock: true, crop: null, info: null };
   const img = h("img", { src: url("raw", { path: e.path }), alt: e.name, draggable: "false" });
   // On a wide screen the picture takes the whole height, with the buttons in a column beside it.
   const wide = isTablet() && window.innerWidth >= 1100;
-  const stage = h("div", { class: "viewer-stage", style: { height: wide ? "calc(100vh - 140px)" : isTablet() ? "min(60vh, 560px)" : "min(55vh, 420px)", flex: wide ? "1 1 auto" : null, minWidth: 0 } }, img);
+  const stage = h("div", { class: "viewer-stage", style: pop ? null : { height: wide ? "calc(100vh - 140px)" : isTablet() ? "min(60vh, 560px)" : "min(55vh, 420px)", flex: wide ? "1 1 auto" : null, minWidth: 0 } }, img);
   const box = h("div", { class: "cropbox", style: { display: "none" } });
   ["33.3%", "66.6%"].forEach((p) => { box.append(h("div", { class: "g", style: { left: p, top: 0, bottom: 0, width: "1px" } }), h("div", { class: "g", style: { top: p, left: 0, right: 0, height: "1px" } })); });
   const corners = [["left", "top"], ["right", "top"], ["left", "bottom"], ["right", "bottom"]].map(([a, b]) => {
@@ -51,6 +80,8 @@ function imageViewer(e) {
   });
   stage.append(box);
   const panel = h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } });
+  // On a phone the name needs the room at the top, so this button sits with the others under the picture.
+  const cast = castBtn(() => e);
   const canSave = canUpload(e.path);
 
   const imgRect = () => {
@@ -148,9 +179,10 @@ function imageViewer(e) {
         h("div", { class: "row-flex", style: { gap: "8px" } }, chip(t("Half size"), false, () => preset(() => 0.5), null, "grow sm"), chip("Full HD", false, () => preset((w, hh) => Math.min(1, 1920 / Math.max(w, hh))), null, "grow sm"),
           chip(t("Small for web"), false, () => preset((w, hh) => Math.min(1, 1200 / Math.max(w, hh))), null, "grow sm")), est) : null,
       st.mode !== "view" ? h("div", { class: "row-flex", style: { marginTop: "6px" } }, canEdit(e.path) ? btn(t("Replace original"), () => saveAs("replace"), "big flex") : null, btn(t("Save as copy"), () => saveAs("copy"), "primary big flex"))
-        : h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "big flex", "download"),
+        : h("div", { class: "row-flex wrap vbtns" }, btn(t("Download"), () => download(e.path), "big flex", "download"),
           list.length > 1 ? btn(t("Slideshow"), () => startShow(), "big flex", "play") : null,
-          canEdit(e.path) && S.me.share_links ? btn(t("Share"), () => shareLink(e.path), "big flex", "share") : null),
+          canEdit(e.path) && S.me.share_links ? btn(t("Share"), () => shareLink(e.path), "big flex", "share") : null,
+          pop || isTablet() ? null : cast),
       st.mode === "view" && st.info?.photo ? h("div", { class: "card", style: { gap: "8px", fontSize: "14px" } }, photoRows(st.info.photo)) : null);
   }
 
@@ -164,7 +196,11 @@ function imageViewer(e) {
     }).catch(fail);
   };
   loadInfo();
-  img.onload = placeBox;
+  img.onload = () => {
+    placeBox();
+    // The small window takes the first picture's shape (within reason) and keeps it, so it doesn't jump from one to the next.
+    if (pop && !stage.style.aspectRatio) stage.style.aspectRatio = Math.min(1.8, Math.max(0.8, img.naturalWidth / img.naturalHeight || 1.5));
+  };
 
   // ---- Going through the folder's pictures: swipe, arrow keys or the side buttons, like any gallery. ----
   let list = [e], idx = 0, showT = 0;
@@ -215,10 +251,10 @@ function imageViewer(e) {
       zoom.x = from * 60; apply(false); img.style.opacity = "0";
       requestAnimationFrame(() => { zoom.x = 0; apply(true); img.style.opacity = "1"; });
     };
-    const ttl = root.querySelector(".head h1");
+    const ttl = root.querySelector(".head .nm");
     ttl.textContent = e.name; ttl.title = e.name; ttl.dataset.name = e.name;
     root.querySelector(".sub-line").textContent = bytes(e.size);
-    history.replaceState(history.state, "", "#view/" + e.path.split("/").map(encodeURIComponent).join("/"));
+    showing(e.path);
     marks();
     loadInfo();
     preload();
@@ -313,14 +349,19 @@ function imageViewer(e) {
     else if (ev.key === "0") resetZoom();
   };
   window.addEventListener("keydown", onKey);
-  const head = header(e.name, "", null, "viewer", e.path.startsWith("peek/") ? [] : [{ label: t("Add to album"), icon: "image-add", run: () => import("../albums.js").then((m) => m.albumSheet([e.path])) }]);
+  const undo = () => { window.removeEventListener("resize", placeBox); window.removeEventListener("keydown", onKey); stopShow(); };
+  if (pop) {
+    root.append(popHead(e.name, bytes(e.size), cast, () => ({ path: e.path })), stage);
+    return { el: root, cleanup: undo };
+  }
+  const head = header(e.name, "", isTablet() ? cast : null, "viewer", e.path.startsWith("peek/") ? [] : [{ label: t("Add to album"), icon: "image-add", run: () => import("../albums.js").then((m) => m.albumSheet([e.path])) }]);
   head.querySelector(".muted")?.remove();
   head.querySelector(".grow").append(h("span", { class: "muted sub-line", style: { fontSize: "13px" } }, bytes(e.size)));
   root.append(head, wide
     ? h("div", { class: "scroll", style: { padding: "6px 28px 24px", display: "flex", gap: "20px", alignItems: "flex-start", width: "100%" } },
         stage, h("div", { style: { width: "340px", flex: "none", display: "flex", flexDirection: "column", gap: "14px" } }, panel))
     : h("div", { class: "scroll", style: { padding: "14px 20px 30px", display: "flex", flexDirection: "column", gap: "14px", maxWidth: "760px", width: "100%", marginInline: "auto" } }, stage, panel));
-  return { el: root, cleanup: () => { window.removeEventListener("resize", placeBox); window.removeEventListener("keydown", onKey); stopShow(); } };
+  return { el: root, cleanup: undo };
 }
 
 // ---------- SVG ----------
@@ -366,13 +407,14 @@ async function folderOf(e, kind) {
   } catch { return [e]; }
 }
 
-function soundViewer(e) {
-  const tablet = isTablet();
-  const root = h("div", { class: "screen mplayer" + (tablet ? " wide" : "") });
+function soundViewer(e, pop = false) {
+  const tablet = isTablet() && !pop;
+  const root = h("div", { class: (pop ? "pop-in" : "screen") + " mplayer" + (tablet ? " wide" : "") });
   const audio = h("audio", { preload: "metadata" });
   audio.volume = volumeNow;
   let list = [e], idx = 0, shuffle = false, repeat = "off", sleepAt = 0, sleepEnd = false, sleepTick = 0, order = [0];
   const cur = () => list[idx];
+  let at0 = 0;
 
   // Picture: the song's own cover when it has one, else the sound's shape.
   const art = h("div", { class: "mart" });
@@ -388,7 +430,6 @@ function soundViewer(e) {
   const speedB = btn("1×", () => { const i = (SPEEDS.indexOf(audio.playbackRate) + 1) % SPEEDS.length; audio.playbackRate = SPEEDS[i]; draw(); }, "sm");
   const sleepB = btn(t("Sleep"), () => sleepSheet(), "sm", "sleep-timer");
   const volB = btn("", () => volumeSheet(), "sm", "volume-up");
-  const speakerB = btn(t("Play on a speaker"), () => toSpeaker(cur()), "sm", "speaker");
   const upnext = h("div", { class: "mqueue", role: "list" });
   const queueHead = h("div", { class: "mqhead" }, h("h2", null, t("Up next")), h("span", { class: "muted" }));
 
@@ -409,7 +450,10 @@ function soundViewer(e) {
     const x = cur();
     audio.src = url("raw", { path: x.path });
     if (play) audio.play().catch(() => {});
-    history.replaceState(history.state, "", "#view/" + x.path.split("/").map(encodeURIComponent).join("/"));
+    if (i !== at0 || play) showing(x.path);
+    at0 = i;
+    const ttl = root.querySelector(".head .nm");
+    if (ttl) ttl.textContent = ttl.title = ttl.dataset.name = x.name;
     // The cover, when the song has one; otherwise the sound tile.
     art.replaceChildren(h("div", { class: "mart-ph" }, waveArt(), h("div", { class: "mart-ic" }, icon("music", 46, 0.3))));
     const img = h("img", { alt: "", src: url("video/still", { path: x.path, w: 640 }), class: "mart-img" });
@@ -508,25 +552,31 @@ function soundViewer(e) {
     h("div", { class: "minfo" }, nameEl, metaEl),
     h("div", { class: "mbar" }, seek, h("div", { class: "mtimes" }, tL, tR)),
     h("div", { class: "mctl" }, shuffleB, prevB, playB, nextB, repeatB));
-  const extras = h("div", { class: "mextras" }, speedB, sleepB, volB, e.path.startsWith("media/") ? speakerB : null);
+  const extras = h("div", { class: "mextras" }, speedB, sleepB, volB);
+  const cast = castBtn(cur, audio);
+  if (!tablet && !pop) extras.append(cast);
   const queue = h("section", { class: tablet ? "card mside-panel" : "mqueue-wrap" }, queueHead, upnext);
-  root.append(header(e.name, prettyPath(parentOf(e.path)), null, "music"),
+  if (pop) {
+    root.append(popHead(e.name, prettyPath(parentOf(e.path)), cast, () => ({ path: cur().path, at: audio.currentTime, playing: !audio.paused })), art,
+      h("div", { class: "minfo" }, nameEl, metaEl), h("div", { class: "mbar" }, seek, h("div", { class: "mtimes" }, tL, tR)), h("div", { class: "mctl" }, shuffleB, prevB, playB, nextB, repeatB), extras, audio);
+  } else root.append(header(e.name, prettyPath(parentOf(e.path)), tablet ? cast : null, "music"),
     h("div", { class: "scroll mbody" }, tablet
       ? h("div", { class: "mwide" }, h("div", { class: "mmain" }, (player.append(extras), player)), queue)
       : [player, extras, queue], audio));
   load(0, false);
+  const was = pop ? { at: 0, playing: true } : resumeAt(e.path);
+  if (was?.at) audio.addEventListener("loadedmetadata", () => { audio.currentTime = was.at; }, { once: true });
+  if (was?.playing) audio.play().catch(() => {});
+  const unkey = spaceKey(() => (audio.paused ? audio.play() : audio.pause()));
   folderOf(e, "sound").then((l) => { list = l; idx = Math.max(0, list.findIndex((x) => x.path === e.path)); makeOrder(); draw(); drawQueue(); });
-  return { el: root, cleanup: () => { audio.pause(); clearInterval(sleepTick); if ("mediaSession" in navigator) navigator.mediaSession.metadata = null; } };
+  return { el: root, cleanup: () => { unkey(); audio.pause(); clearInterval(sleepTick); if ("mediaSession" in navigator) navigator.mediaSession.metadata = null; } };
 }
 
-async function toSpeaker(x) {
-  if (!x.path.startsWith("media/")) return toast(t("Move it into Media to play it on a speaker."), { bad: true });
-  try {
-    const r = await get("speakers");
-    if (!r.speakers.length) return toast(t("No speakers found in Home Assistant."), { bad: true });
-    const pick = await ask(t("Play on which speaker?"), null, r.speakers.map((s) => ({ label: s.name, value: s.id, icon: /tv|television/i.test(s.id + s.name) ? "tv" : "speaker" })));
-    if (pick) { await post("speaker", { path: x.path, entity_id: pick }); toast(t("Playing on the speaker.")); }
-  } catch (er) { fail(er); }
+/** The space bar starts and stops what is playing, as in other players. */
+function spaceKey(toggle) {
+  const on = (ev) => { if (ev.key !== " " || document.querySelector(".sheet-wrap") || ev.target.closest?.("input:not([type=range]), textarea, button")) return; ev.preventDefault(); toggle(); };
+  window.addEventListener("keydown", on);
+  return () => window.removeEventListener("keydown", on);
 }
 
 // ---------- video ----------
@@ -536,7 +586,7 @@ const PLAYS = { h264: 'avc1.640028', vp8: "vp8", vp9: "vp09.00.10.08", av1: "av0
 const SOUNDS = new Set(["aac", "mp3", "opus", "vorbis", "flac", null, undefined]);
 const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
 
-function videoViewer(e) {
+function videoViewer(e, pop = false) {
   const tablet = isTablet();
   const v = h("video", { playsinline: true, preload: "metadata", class: "vplayer" });
   const big = h("button", { class: "vbig", "aria-label": t("Play") }, icon("play", 28, 0));
@@ -551,20 +601,22 @@ function videoViewer(e) {
   const speedB = h("button", { class: "vpill vctl", onclick: () => { const i = (SPEEDS.indexOf(v.playbackRate) + 1) % SPEEDS.length; v.playbackRate = SPEEDS[i]; paint(); } }, "1×");
   const qualB = h("button", { class: "vpill vctl", hidden: true, onclick: () => pickQuality() }, "720p");
   const pipB = document.pictureInPictureEnabled ? ibtn(t("Picture in picture"), "picture-in-picture", () => (document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()).catch(() => {}), { class: "round vctl" }) : null;
-  const fullB = ibtn(t("Full screen"), "expand", () => (document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.().catch(() => {})), { class: "round vctl" });
-  const bar = h("div", { class: "vover-bar" }, seek, h("div", { class: "vrow" }, tablet ? [playB, backB, fwdB] : null, time, h("span", { class: "grow" }), tablet ? [muteB, subB, speedB, qualB, pipB, fullB] : null));
+  const fullB = ibtn(t("Full screen"), "expand", () => (document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen ? stage.requestFullscreen().catch(() => {}) : v.webkitEnterFullscreen?.()), { class: "round vctl" });
+  const bar = h("div", { class: "vover-bar" }, seek, h("div", { class: "vrow" }, tablet ? [playB, backB, fwdB] : null, time, h("span", { class: "grow" }), tablet ? [muteB, subB, speedB, qualB, pipB, pop ? null : fullB] : null));
   const stage = h("div", { class: "vstage" }, v, big, h("div", { class: "vover" }, bar));
-  const tools = tablet ? null : h("div", { class: "vtools" }, backB, fwdB, h("span", { class: "grow" }), qualB, speedB, subB, pipB);
+  const cast = castBtn(() => e, v, () => ({ at: now(), direct: !converting }));
+  const tools = tablet ? null : h("div", { class: "vtools" }, backB, fwdB, h("span", { class: "grow" }), qualB, speedB, subB, pipB, pop ? null : cast, pop ? null : fullB);
   const chips = h("div", { class: "vchips" });
   const note = h("div", { class: "note bad", hidden: true });
   const more = h("div", { class: "vmore", role: "list" });
   const dir = parentOf(e.path);
   const shotB = canUpload(dir) ? btn(t("Save a picture of this moment"), () => snapshot(), "sm", "camera-photo") : null;
   const actions = h("div", { class: "vactions" }, btn(t("Download"), () => download(e.path), "sm", "download"), canEdit(e.path) ? btn(t("Share"), () => shareLink(e.path), "sm", "share") : null, shotB,
-    e.path.startsWith("media/") ? btn(t("Play on a TV"), () => toSpeaker(e), "sm", "tv") : null);
+);
   const about = h("section", { class: "card vabout" }, h("h2", { class: "sub" }, t("About this video")), chips, note);
   const moreCard = h("section", { class: "card vmore-card", hidden: true }, h("h2", { class: "sub" }, t("More in {place}", { place: nameOf(dir) || prettyPath(dir) })), more);
-  const root = h("div", { class: "screen vplayer-page" + (tablet ? " wide" : "") }, header(e.name, prettyPath(dir), null, "video"),
+  const root = pop ? h("div", { class: "pop-in" }, popHead(e.name, prettyPath(dir), cast, () => ({ path: e.path, at: now(), playing: !v.paused })), stage, tools, note)
+    : h("div", { class: "screen vplayer-page" + (tablet ? " wide" : "") }, header(e.name, prettyPath(dir), tablet ? cast : null, "video"),
     h("div", { class: "scroll vbody" }, tablet
       ? h("div", { class: "vwide" }, h("div", { class: "vmain" }, stage, actions), h("div", { class: "vsidecol" }, about, moreCard))
       : [stage, tools, about, actions, moreCard]));
@@ -606,14 +658,14 @@ function videoViewer(e) {
     if (!box || !codec || !SOUNDS.has(i.audio)) return false;
     return v.canPlayType(`${box}; codecs="${codec}"`) !== "";
   };
-  function from(at) {
+  function from(at, play = true) {
     converting = true; offset = at;
     const copy = info?.video === "h264" && (info?.pix_fmt === "yuv420p" || !info?.pix_fmt) && (info?.height || 0) <= quality;
     const rate = v.playbackRate;
     v.src = url("video/stream", { path: e.path, start: at.toFixed(1), h: quality, copy: copy ? "true" : "false" });
     v.playbackRate = rate;
     if (subOn) showSub(subOn);
-    v.play().catch(() => {});
+    if (play) v.play().catch(() => {});
     paint();
   }
   async function pickQuality() {
@@ -652,6 +704,14 @@ function videoViewer(e) {
     note.replaceChildren(icon("warning", 18), converting ? t("This video couldn't be played. Try a lower quality, or download it.") : t("Your browser can't play this video. Download it to watch it."));
   });
 
+  const was = pop ? { at: 0, playing: true } : resumeAt(e.path);
+  const start = () => {
+    if (playsHere(info) || !info?.can_convert) {
+      direct();
+      if (was?.at) v.addEventListener("loadedmetadata", () => { v.currentTime = was.at; }, { once: true });
+      if (was?.playing) v.play().catch(() => {});
+    } else from(was?.at || 0, was ? was.playing : false);
+  };
   get("video/info", { path: e.path }).then((i) => {
     info = i;
     const chip = (txt, cls = "") => h("span", { class: "vchip " + cls }, txt);
@@ -661,8 +721,9 @@ function videoViewer(e) {
       i.video ? chip([String(i.video).toUpperCase(), i.audio ? String(i.audio).toUpperCase() : ""].filter(Boolean).join(" · ")) : null,
       chip(bytes(e.size)),
     ].filter(Boolean));
-    if (playsHere(i) || !i.can_convert) direct(); else from(0);
-  }).catch(() => direct());
+    start();
+  }).catch(() => start());
+  const unkey = spaceKey(toggle);
   get("video/subs", { path: e.path }).then((r) => { subs = r.tracks || []; paint(); }).catch(() => {});
   folderOf(e, "video").then((l) => {
     const others = l.filter((x) => x.path !== e.path).slice(0, tablet ? 6 : 4);
@@ -673,7 +734,7 @@ function videoViewer(e) {
       h("span", { class: "vmtxt" }, h("b", null, x.name), h("small", null, bytes(x.size))))));
   });
   paint();
-  return { el: root, cleanup: () => { clearTimeout(hideT); v.pause(); v.removeAttribute("src"); v.load(); if (document.pictureInPictureElement === v) document.exitPictureInPicture().catch(() => {}); } };
+  return { el: root, cleanup: () => { unkey(); clearTimeout(hideT); v.pause(); v.removeAttribute("src"); v.load(); if (document.pictureInPictureElement === v) document.exitPictureInPicture().catch(() => {}); } };
 }
 
 // ---------- PDF ----------
@@ -749,7 +810,7 @@ function mdViewer(e) {
   root.append(header(e.name, prettyPath(parentOf(e.path)), [codeButton(e, tools), ibtn(t("Download"), "download", () => download(e.path))], "md"), tools, h("div", { class: "scroll" }, box));
   (async () => {
     const f = await guarded(() => get("text", { path: e.path }));
-    if (!f) return history.back();
+    if (!f) return goBack();
     const m = await import("./markdown.js");
     box.replaceChildren(m.markdownView(f.content, e.path, async (path) => { try { openEntry({ ...(await get("entry", { path })), path }); } catch (er) { fail(er); } }),
       f.cut ? h("div", { class: "muted" }, t("First part only")) : null);
@@ -797,7 +858,7 @@ function csvViewer(e) {
   };
   const toCode = () => leave(() => go(`edit/${e.path}`, { replace: true }));
   const code = !e.editable ? null : isTablet() ? ibtn(t("Open in the code editor"), "file-code", toCode) : (tools.append(btn(t("Open in the code editor"), toCode, "sm", "file-code")), tools.hidden = false, null);
-  root.append(h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(() => leave(() => (history.length > 1 ? history.back() : go("files")))),
+  root.append(h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(() => leave(goBack)),
     h("div", { class: "grow ttl" }, h("h1", { class: "title small nm", title: e.name, "data-name": e.name }, e.name), h("span", { class: "muted" }, bytes(e.size))),
     undo, save, code, isTablet() ? ibtn(t("Download"), "download", () => download(e.path)) : null, pageMenu("table", [isTablet() ? null : { label: t("Download"), icon: "download", run: () => download(e.path) }]))),
     tools, h("div", { class: "scroll" }, box));
@@ -806,7 +867,7 @@ function csvViewer(e) {
   (async () => {
     // Read by the server, so files saved by Excel in any language come out right.
     const f = await guarded(() => get("text", { path: e.path }));
-    if (!f) return history.back();
+    if (!f) return goBack();
     table = (await import("./table.js")).csvTable(f, box, { path: e.path, onState: (dirty) => { save.hidden = undo.hidden = !dirty; } });
   })().catch((er) => box.replaceChildren(h("div", { class: "empty" }, icon("warning", 48, 0.3), t(er.message))));
   return { el: root, cleanup: () => window.removeEventListener("beforeunload", warn) };

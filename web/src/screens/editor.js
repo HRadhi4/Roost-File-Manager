@@ -5,7 +5,7 @@ import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago } from "../ui.js
 import { S, nameOf, parentOf } from "../state.js";
 import { go, goBack, isTablet } from "../main.js";
 import { pageMenu } from "../help.js";
-import { guarded, fail, prettyPath, isPeek, again } from "../actions.js";
+import { guarded, fail, prettyPath, isPeek, again, download } from "../actions.js";
 
 import { EditorState, Compartment } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, crosshairCursor, highlightTrailingWhitespace } from "@codemirror/view";
@@ -376,7 +376,8 @@ export function editorScreen(path) {
       st.versions = (await get("text/versions", { path }).catch(() => ({ versions: [] }))).versions;
       build();
     } catch (e) {
-      root.replaceChildren(h("div", { class: "empty", style: { height: "100%", justifyContent: "center" } }, h("div", { class: "big" }, icon("warning", 48, 0.3)), t(e.message), btn(t("Back"), () => history.back(), "primary")));
+      root.replaceChildren(h("div", { class: "empty", style: { height: "100%", justifyContent: "center" } }, h("div", { class: "big" }, icon("warning", 48, 0.3)), t(e.message),
+        h("div", { class: "row-flex", style: { gap: "10px" } }, btn(t("Back"), goBack, "primary"), btn(t("Download"), () => download(path), "", "download"))));
     }
   }
 
@@ -443,7 +444,7 @@ export function editorScreen(path) {
     view.focus();
   }
 
-  const back = () => leave(() => (isPeek(path) ? goBack() : go(`files/${parentOf(path)}`)));
+  const back = () => leave(goBack);
   async function leave(then) {
     if (st.dirty) {
       const a = await ask(t("Save your changes?"), t("You changed {name}.", { name }), [{ label: t("Save"), value: "save", cls: "primary" }, { label: t("Don't save"), value: "drop", cls: "danger" }, { label: t("Keep editing"), value: null }]);

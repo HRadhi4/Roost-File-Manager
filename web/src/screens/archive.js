@@ -4,7 +4,7 @@ import { backupCompare, canCompare } from "./compare.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, btn, tile, bytes, sheet, sheetTitle, nameText, KIND_ICON } from "../ui.js";
 import { canUpload, changed, parentOf } from "../state.js";
-import { go } from "../main.js";
+import { go, backBtn } from "../main.js";
 import { guarded, fail, prettyPath, peek } from "../actions.js";
 import { track } from "../jobs.js";
 import { pageMenu } from "../help.js";
@@ -195,6 +195,6 @@ export function archivePanel(entry, dir, opts = {}) {
 export function archiveScreen(entry) {
   const dir = parentOf(entry.path);
   return h("div", { class: "screen" },
-    h("div", { class: "pad" }, h("div", { class: "row-flex head" }, ibtn(t("Back"), "arrow-left", () => history.back(), { class: "bare" }), h("h1", { class: "title small grow" }, t("Look inside")), pageMenu("archive"))),
+    h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(), h("h1", { class: "title small grow" }, t("Look inside")), pageMenu("archive"))),
     h("div", { class: "archive-page" }, Object.assign(archivePanel(entry, dir), { className: "aside fill" })));
 }

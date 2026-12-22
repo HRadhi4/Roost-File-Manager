@@ -139,35 +139,3 @@ fn dwg_image(p: &std::path::Path) -> Option<(Vec<u8>, &'static str)> {
     out.extend_from_slice(&data);
     Some((out, "image/bmp"))
 }
-
-/// Speakers in Home Assistant.
-pub async fn speakers(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
-    let all = app.ha.entities(user.token.as_deref()).await.unwrap_or_default();
-    let list: Vec<_> = all.into_iter().filter(|e| e.id.starts_with("media_player.")).collect();
-    Ok(Json(json!({"speakers": list})))
-}
-
-#[derive(Deserialize)]
-pub struct SpeakerQ {
-    path: String,
-    entity_id: String,
-}
-
-/// Play a sound from Media on a speaker, through Home Assistant's own media library.
-pub async fn speaker(State(app): State<Arc<App>>, user: User, Json(q): Json<SpeakerQ>) -> ApiResult<Json<Value>> {
-    let r = app.check(&user, &q.path, Level::View)?;
-    if r.root.id != "media" {
-        return Err(ApiError::bad("Move it into Media to play it on a speaker."));
-    }
-    if !q.entity_id.starts_with("media_player.") || !q.entity_id[13..].chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        return Err(ApiError::bad("Choose a speaker."));
-    }
-    let id = format!("media-source://media_source/local/{}", r.rel.split('/').map(|p| urlencoding::encode(p).into_owned()).collect::<Vec<_>>().join("/"));
-    let mime = mime_guess::from_path(&r.full).first_or_octet_stream().essence_str().to_string();
-    app.ha
-        .call_service("media_player", "play_media", json!({"entity_id": q.entity_id, "media_content_id": id, "media_content_type": mime}), user.token.as_deref())
-        .await
-        .map_err(|_| ApiError::internal("Home Assistant couldn't play it on that speaker."))?;
-    app.log(&user, "play on speaker", &r.vpath(), &q.entity_id);
-    Ok(Json(json!({"ok": true})))
-}

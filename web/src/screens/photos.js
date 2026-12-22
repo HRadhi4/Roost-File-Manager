@@ -30,7 +30,7 @@ export function photoGrid(list, all = list, extra = null) {
     const stop = () => { clearTimeout(timer); timer = null; };
     const more = () => moreSheet(x, "", { extra: extra?.(x) });
     return h("button", { class: "pcell", role: "listitem", "aria-label": x.name, title: x.name,
-      onpointerdown: (e) => { held = false; if (e.pointerType !== "mouse") timer = setTimeout(() => { held = true; timer = null; more(); }, 520); },
+      onpointerdown: (e) => { held = false; if (!e.button) timer = setTimeout(() => { held = true; timer = null; more(); }, 520); },
       onpointerup: stop, onpointercancel: stop, onpointerleave: stop,
       oncontextmenu: (e) => { e.preventDefault(); stop(); if (!held && e.pointerType !== "touch") more(); },
       onclick: () => { if (held) { held = false; return; } openEntry(x, { gallery: all }); } },

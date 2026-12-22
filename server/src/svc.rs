@@ -28,7 +28,7 @@ pub fn service_may(method: &axum::http::Method, path: &str) -> bool {
         "/api/mkdir", "/api/rename", "/api/delete", "/api/transfer", "/api/archive/extract", "/api/archive/create", "/api/svc/clean",
     ];
     if *method == Method::GET {
-        return get.contains(&path) || path.starts_with("/api/jobs/");
+        return get.contains(&path) || path.starts_with("/api/jobs/") || path.starts_with("/api/svc/cast/");
     }
     if *method == Method::POST {
         return post.contains(&path) || (path.starts_with("/api/rules/") && path.ends_with("/run"));
@@ -98,9 +98,12 @@ pub struct EventsQ {
 
 /// New events after the last one seen. With no "after", only the newest id (so a fresh start
 /// doesn't replay old events).
-pub async fn events(State(app): State<Arc<App>>, user: User, Query(q): Query<EventsQ>) -> ApiResult<Json<Value>> {
+pub async fn events(State(app): State<Arc<App>>, user: User, h: axum::http::HeaderMap, Query(q): Query<EventsQ>) -> ApiResult<Json<Value>> {
     if !user.admin {
         return Err(ApiError::forbidden("Only an admin can change this."));
+    }
+    if user.id == "automation" {
+        app.casts.heard(&h);
     }
     let (list, last) = app.events.since(q.after.unwrap_or(u64::MAX));
     Ok(Json(json!({"events": if q.after.is_some() { list } else { vec![] }, "last": last})))
