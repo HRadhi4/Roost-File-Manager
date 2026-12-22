@@ -780,3 +780,6 @@ body:not(.tablet) .logrow { flex-direction: column; gap: 0; }
 .cthumb { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; flex: none; background: var(--soft); }
 .tablet .donebar { display: flex; justify-content: center; } .tablet .donebar:empty { display: none; } .tablet .donebar .btn { width: auto; min-width: 340px; }
 .tablet .findb { align-self: flex-end; min-width: 200px; }
+/* A button is never squeezed flat when a column runs out of height; the picture gives way instead. */
+.btn { min-height: 46px; } .btn.big { min-height: 52px; } .btn.sm { min-height: 38px; }
+.aside > img { flex: 0 1 auto; min-height: 90px; object-fit: cover; }

@@ -199,6 +199,10 @@ async fn dashboards(app: &App, user: &User) -> Option<Vec<(String, String)>> {
             out.push((p.to_string(), d["title"].as_str().unwrap_or(p).to_string()));
         }
     }
+    // Newer Home Assistant lists the first dashboard under its own address too: it is one and the same.
+    if out.iter().any(|(p, _)| p == "lovelace") {
+        out.remove(0);
+    }
     Some(out)
 }
 

@@ -65,6 +65,18 @@ A file manager for Home Assistant that feels like the one on your phone · photo
   <img src="docs/screenshots/tablet-drawing.png" width="420" alt="A kitchen plan opened in the drawing viewer">
 </p>
 <p align="center">
+  <img src="docs/screenshots/tablet-replace.png" width="420" alt="Find and replace in every file and dashboard at once">
+  <img src="docs/screenshots/tablet-cleanup.png" width="420" alt="Clean-up helper: pictures, integrations and cards nothing uses">
+</p>
+<p align="center">
+  <img src="docs/screenshots/tablet-map.png" width="420" alt="Photos on a map that is part of the App">
+  <img src="docs/screenshots/tablet-log.png" width="420" alt="The log with errors in red and warnings in yellow">
+</p>
+<p align="center">
+  <img src="docs/screenshots/tablet-compare.png" width="420" alt="A backup compared with now: what is different, missing or new">
+  <img src="docs/screenshots/tablet-server-table.png" width="420" alt="A table on a NAS, changed and saved there">
+</p>
+<p align="center">
   <img src="docs/screenshots/tablet-zip.png" width="420" alt="Looking inside a ZIP before unpacking">
   <img src="docs/screenshots/tablet-settings.png" width="420" alt="Settings: look, language, folders and safety">
 </p>
@@ -73,6 +85,8 @@ A file manager for Home Assistant that feels like the one on your phone · photo
   <img src="docs/screenshots/phone-storage.png" width="150" alt="Storage map on a phone">
   <img src="docs/screenshots/phone-crop.png" width="150" alt="Crop and resize a picture">
   <img src="docs/screenshots/phone-help.png" width="150" alt="What can I do here? on every page">
+  <img src="docs/screenshots/phone-photos.png" width="150" alt="Photos by month">
+  <img src="docs/screenshots/phone-albums.png" width="150" alt="Albums from different folders">
   <img src="docs/screenshots/phone-search.png" width="150" alt="Search finds words inside files too">
   <img src="docs/screenshots/phone-arabic.png" width="150" alt="Arabic, right to left">
 </p>
