@@ -468,7 +468,7 @@ details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 /* A file name in a page header: up to two lines when it has the header to itself, one line when a second line sits
    under it. It breaks after _ - . and a space, and a name still too long keeps its start and its ending (…-18.json). */
 .head h1.nm { white-space: normal; overflow-wrap: anywhere; word-break: normal; text-overflow: clip; }
-.head h1.nm.two { font-size: 16px; line-height: 20px; max-height: 40px; }
+.head h1.nm.two { overflow-wrap: normal; font-size: 16px; line-height: 20px; max-height: 40px; }
 .head .ttl h1.nm { width: 100%; }
 
 
@@ -811,3 +811,8 @@ body:not(.tablet) .logrow { flex-direction: column; gap: 0; }
 .vtools { gap: 6px; }
 @media (max-width: 1240px) { .tablet .aside { width: 320px; } }
 .vbtns .ibtn.bare, .mextras .ibtn.bare, .vtools .ibtn.bare { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 22px; }
+.card.frow, .card.frow:hover { flex-direction: row; align-items: center; background: var(--card); border: 1px solid var(--line); }
+/* As wide as its words need, up to the edges of a phone. */
+.toast { width: max-content; max-width: min(560px, calc(100% - 32px)); }
+.ftp-place .seg { grid-auto-columns: auto; }
+.ftp-place .seg .chip { padding-inline: 8px; white-space: nowrap; font-size: 13px; }

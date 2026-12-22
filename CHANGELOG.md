@@ -1,5 +1,9 @@
 # Changelog
 
+## Coming next
+
+- On a phone: the name in the code editor is no longer split in the middle of a word, "Not saved yet" is under it, messages use the width of the screen, "Look and change" fits on one line, and the Windows shared folder card in Network is laid out right.
+
 ## 0.20.0
 
 New:

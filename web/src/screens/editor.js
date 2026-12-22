@@ -410,15 +410,16 @@ export function editorScreen(path) {
     view = new EditorView({ state, parent: codeWrap });
     codeWrap.append(status);
     const subLine = () => h("div", { class: "muted", style: { fontSize: "13px" } }, st.file.server?.name || prettyPath(parentOf(path)));
+    const narrow = !(tablet && window.innerWidth >= 900);
+    const badges = [badge, st.readOnly ? h("span", { class: "badge" }, st.file.cut ? t("First part only") : t("Look only")) : null];
     const title = h("div", { class: "grow ttl" },
-      h("div", { class: "row-flex", style: { gap: "8px", minWidth: 0 } }, h("h1", { class: "title small nm", title: name, "data-name": name, style: { flex: "1 1 0", minWidth: 0 } }, name), badge,
-        st.readOnly ? h("span", { class: "badge" }, st.file.cut ? t("First part only") : t("Look only")) : null),
+      h("div", { class: "row-flex", style: { gap: "8px", minWidth: 0 } }, h("h1", { class: "title small nm", title: name, "data-name": name, style: { flex: "1 1 0", minWidth: 0 } }, name), narrow ? null : badges),
       // On a phone the line under the name gets the full width (below), so it isn't squeezed.
-      tablet && window.innerWidth >= 900 ? subLine() : null);
+      narrow ? null : subLine());
     const yamlish = ["yaml", "yml", "json"].includes(ext);
     const roomy = window.innerWidth >= 1180;
     // Narrow tablets (under 900 px) use the two-line top of a phone, so nothing in it gets squeezed.
-    const head = tablet && window.innerWidth >= 900
+    const head = !narrow
       ? h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null,
           // Wide screens get Jump to, Check and Reload as buttons; narrower tablets keep them in the ⋮ menu.
           roomy && yamlAny ? ibtn(t("Jump to…"), "layers", jumpList, { class: "bare" }) : null,
@@ -427,7 +428,7 @@ export function editorScreen(path) {
           !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null, pageMenu("editor", roomy ? haMenu().filter((x) => x.icon === "text") : haMenu()))
       : h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
           h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, !st.readOnly ? ibtn(t("Save"), "save", () => save(), { class: "primary" }) : null, pageMenu("editor", haMenu())),
-          Object.assign(subLine(), { style: "font-size:13px;margin-top:-6px" }),
+          h("div", { class: "row-flex", style: { gap: "8px", marginTop: "-6px", minHeight: "24px" } }, subLine(), badges),
           h("div", { class: "row-flex wrap toolrow", style: { gap: "8px" } }, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null));
     const keys = h("div", { class: "keys hide-kiosk", "aria-label": t("Typing helpers") },
       // Pressing these keeps the phone's keyboard open (the button never takes the focus).
