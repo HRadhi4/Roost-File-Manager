@@ -23,8 +23,8 @@ class RoostClient:
         self._url = url.rstrip("/")
         self._key = key
 
-    async def _call(self, method: str, path: str, *, params: dict | None = None, json: dict | None = None) -> Any:
-        headers = {"Authorization": f"Bearer {self._key}", "x-roost": "1"}
+    async def _call(self, method: str, path: str, *, params: dict | None = None, json: dict | None = None, extra: dict | None = None) -> Any:
+        headers = {"Authorization": f"Bearer {self._key}", "x-roost": "1", **(extra or {})}
         try:
             async with self._session.request(
                 method, f"{self._url}/api/{path}", params=params, json=json, headers=headers, timeout=aiohttp.ClientTimeout(total=30)
@@ -49,6 +49,23 @@ class RoostClient:
 
     async def events(self, after: int | None) -> dict:
         return await self._call("GET", "svc/events", params=None if after is None else {"after": after})
+
+    @staticmethod
+    def _for(user: Any) -> dict[str, str]:
+        """Say who is looking, so the App applies that person's own access."""
+        return {"x-roost-for": user.id, "x-roost-admin": "1" if user.is_admin else "0"}
+
+    async def card(self, user: Any, params: dict) -> dict:
+        return await self._call("GET", "svc/card", params=params, extra=self._for(user))
+
+    def picture(self, user: Any, path: str, size: int, piece: str | None):
+        """The file itself (size 0) or a small picture; to be read inside "async with"."""
+        headers = {"Authorization": f"Bearer {self._key}", "x-roost": "1", **self._for(user)}
+        if piece:
+            headers["Range"] = piece
+        return self._session.get(
+            f"{self._url}/api/svc/card/pic", params={"path": path, "s": size}, headers=headers, timeout=aiohttp.ClientTimeout(total=None, sock_connect=10, sock_read=60)
+        )
 
     async def post(self, path: str, body: dict) -> dict:
         return await self._call("POST", path, json=body)

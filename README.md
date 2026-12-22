@@ -48,6 +48,7 @@ A file manager for Home Assistant that feels like the one on your phone · photo
 | **Share links** | Send a file, **a whole folder** or a photo album to someone for 1 hour, 1 day or 7 days, with an optional 4-number PIN, and a notification when it is downloaded. Off until an admin switches it on. |
 | **Let other devices in (FTP)** | Open your folders from a phone or computer app (Files, Finder, File Explorer, FileZilla). Off until an admin switches it on; you choose the folders, look only or look and change. Protected files never show, deleted and replaced files go to the bin, five wrong passwords block that device, and encryption (FTPS) can be required. |
 | **Rules** | Keep folders tidy on their own (remove files older than a number of days, or keep only the newest), and send new files to a server every hour, day or week. |
+| **On your dashboard** | With the integration, the **Roost Files** card in [Roost Cards](https://github.com/HRadhi4/Roost-card) shows a folder, the newest camera pictures or a photo slideshow. Everyone sees only what you let them open. |
 | **Automations** | A Home Assistant integration (in HACS) with actions to copy, move, delete, rename, zip, unzip and tidy; sensors for free space, folders and the recycle bin; and events when a new file arrives, an upload finishes or a share link is used. |
 | **Your way** | Light, dark or system look. English, Arabic (right to left), Spanish, Russian and Chinese. Full screen. Roost icons. |
 

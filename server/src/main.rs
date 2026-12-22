@@ -21,6 +21,7 @@ mod peek;
 mod albums;
 mod fetch;
 mod replace;
+mod card;
 mod cleanup;
 mod photos;
 mod tags;
@@ -157,6 +158,8 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/svc/sensors", get(svc::sensors))
         .route("/api/svc/events", get(svc::events))
         .route("/api/svc/clean", post(svc::clean))
+        .route("/api/svc/card", get(card::look))
+        .route("/api/svc/card/pic", get(card::pic))
         .route("/api/svc/token", get(svc::token).post(svc::new_token))
         .route("/api/rules", get(rules::list).post(rules::save))
         .route("/api/rules/preview", post(rules::preview))

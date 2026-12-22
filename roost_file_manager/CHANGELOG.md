@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- Your files on a dashboard: the new Roost Files card (in Roost Cards) shows a folder, the newest camera pictures or a photo slideshow. Everyone sees only what you let them open, and protected files never show.
 - Find and replace in all your files, automations, scripts and dashboards at once, for example after a device got a new name. You see every place first, and Undo brings everything back. Changes that would break a file's layout are left out.
 - Clean-up helper: finds pictures nothing uses, integrations that aren't running, unused dashboard cards and old copies. You tick what goes to the bin.
 - Albums: put photos from different folders together without moving them, with a slideshow.

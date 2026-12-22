@@ -5,6 +5,10 @@
     "@HRadhi4"
   ],
   "config_flow": true,
+  "dependencies": [
+    "http",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/HRadhi4/Roost-File-Manager",
   "integration_type": "service",
   "iot_class": "local_polling",

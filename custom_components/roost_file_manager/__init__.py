@@ -18,6 +18,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import RoostAuthError, RoostClient, RoostError
+from .cards import async_register as async_register_cards
 from .const import CONF_KEY, DOMAIN, EVENT_INTERVAL, EVENT_PREFIX, EVENT_TYPES, SENSOR_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,6 +41,7 @@ type RoostConfigEntry = ConfigEntry[RoostData]
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Register the actions once."""
     _register_services(hass)
+    async_register_cards(hass)
     return True
 
 
