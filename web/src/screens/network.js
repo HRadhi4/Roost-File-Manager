@@ -6,7 +6,7 @@ import { h, icon, ibtn, chip, btn, toggle, tile, bytes, when, sheet, sheetTitle,
 import { S, changed, rootLabel, parentOf } from "../state.js";
 import { tabbar, go, backBtn, isTablet } from "../main.js";
 import { pageMenu, networkFolderGuide } from "../help.js";
-import { fail, setRow, prettyPath } from "../actions.js";
+import { fail, setRow, prettyPath, openEntry } from "../actions.js";
 import { track } from "../jobs.js";
 
 let cache = null;
@@ -223,7 +223,7 @@ export function remotePane(target, { handleDrop, fileList, sortEntries }) {
     const title = net ? (cache?.places.find((p) => p.id === id)?.name || t("Server")) : rootLabel(st.target.split("/")[0]);
     const sub = net ? "/" + st.path : prettyPath(st.target);
     const list = st.entries ? fileList(sortEntries(st.entries), {
-      onOpen: (e) => { if (e.dir) { st.target = net ? `net:${id}:${e.path}` : e.path; S.rightPane = st.target; load(); } },
+      onOpen: (e) => { if (e.dir) { st.target = net ? `net:${id}:${e.path}` : e.path; S.rightPane = st.target; load(); } else if (!net) openEntry(e); },
       onSelect: (e) => { sel.has(e.path) ? sel.delete(e.path) : sel.add(e.path); draw(); }, selected: sel, grid: false, dir: st.target, dragGroup: net ? `net:${id}` : "local",
     }) : h("div", { class: "empty" }, t("Opening…"));
     pane.replaceChildren(

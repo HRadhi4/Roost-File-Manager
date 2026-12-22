@@ -408,7 +408,6 @@ export const RU = {
 "This file is protected. Confirm it's you to open it.": "Файл защищён. Подтвердите, что это вы, чтобы открыть.",
 "This file is protected. Only an admin can open it.": "Файл защищён. Открыть его может только администратор.",
 "This file is too big for the editor (over 5 MB).": "Файл слишком большой для редактора (больше 5 МБ).",
-"This file isn't in a text format the editor can read.": "Этот файл не в текстовом формате, который может прочитать редактор.",
 "This folder ({where})": "Эта папка ({where})",
 "This folder is empty.": "Папка пуста.",
 "This is a shortcut to another place": "Это ярлык на другое место",
@@ -944,5 +943,6 @@ export const RU = {
 "This file is too big to preview. Download it to open it.": "Файл слишком большой для просмотра. Скачайте его, чтобы открыть.",
 "This file can't be shown. Download it to open it.": "Этот файл нельзя показать. Скачайте его, чтобы открыть.",
 "Removed from favourites": "Удалено из избранного",
-"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "Совет: нажмите и удерживайте папку, затем «Ещё» › «Добавить в избранное», чтобы она была на этой странице."
+"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "Совет: нажмите и удерживайте папку, затем «Ещё» › «Добавить в избранное», чтобы она была на этой странице.",
+"First part only": "Только начало"
 };

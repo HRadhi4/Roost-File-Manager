@@ -41,7 +41,7 @@ pub fn entry(app: &App, r: &Resolved, meta: &std::fs::Metadata, link: bool) -> E
     let items = if dir { std::fs::read_dir(&r.full).ok().map(|d| d.take(100_000).count() as u64) } else { None };
     Entry {
         kind: if protected && !dir { "lock" } else { util::kind_of(&name, dir) },
-        editable: !dir && util::is_text(&name) && meta.len() <= 5_000_000,
+        editable: !dir && util::is_text(&name),
         path: r.vpath(),
         size: if dir { 0 } else { meta.len() },
         modified: util::mtime(meta),

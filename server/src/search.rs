@@ -78,14 +78,14 @@ pub async fn search(State(app): State<Arc<App>>, user: User, Query(q): Query<Sea
                 }
                 if name.to_lowercase().contains(&needle) {
                     places.insert(start.root.label.clone());
-                    found.push(json!({"path": vpath, "name": name, "kind": if protected && !is_dir {"lock"} else {kind}, "dir": is_dir, "size": meta.len(), "modified": util::mtime(&meta), "where": parent_of(&vpath)}));
+                    found.push(json!({"path": vpath, "name": name, "kind": if protected && !is_dir {"lock"} else {kind}, "dir": is_dir, "editable": !is_dir && util::is_text(&name), "size": meta.len(), "modified": util::mtime(&meta), "where": parent_of(&vpath)}));
                     continue;
                 }
                 // Words inside text files (never inside protected ones).
                 if q.inside && !is_dir && !protected && util::is_text(&name) && meta.len() < 2_000_000 {
                     if let Some((line_no, line)) = find_in_file(e.path(), &needle) {
                         places.insert(start.root.label.clone());
-                        found.push(json!({"path": vpath, "name": name, "kind": kind, "dir": false, "size": meta.len(), "modified": util::mtime(&meta), "where": parent_of(&vpath), "line": line_no, "snippet": line}));
+                        found.push(json!({"path": vpath, "name": name, "kind": kind, "dir": false, "editable": true, "size": meta.len(), "modified": util::mtime(&meta), "where": parent_of(&vpath), "line": line_no, "snippet": line}));
                     }
                 }
             }
@@ -153,7 +153,7 @@ pub async fn collection(State(app): State<Arc<App>>, user: User, Query(q): Query
                 }
                 let Ok(meta) = e.metadata() else { continue };
                 let m = util::mtime(&meta);
-                found.push((m, json!({"path": vpath, "name": name, "kind": util::kind_of(&name, false), "dir": false, "size": meta.len(), "modified": m, "where": parent_of(&vpath)})));
+                found.push((m, json!({"path": vpath, "name": name, "kind": util::kind_of(&name, false), "dir": false, "editable": util::is_text(&name), "size": meta.len(), "modified": m, "where": parent_of(&vpath)})));
             }
         }
         found.sort_by(|a, b| b.0.cmp(&a.0));

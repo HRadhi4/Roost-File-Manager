@@ -408,7 +408,6 @@ export const AR = {
 "This file is protected. Confirm it's you to open it.": "هذا الملف محمي. أكّد أنك أنت لفتحه.",
 "This file is protected. Only an admin can open it.": "هذا الملف محمي. يمكن للمشرف فقط فتحه.",
 "This file is too big for the editor (over 5 MB).": "هذا الملف كبير على المحرر (أكثر من 5 م.ب).",
-"This file isn't in a text format the editor can read.": "هذا الملف ليس بصيغة نصية يقرؤها المحرر.",
 "This folder ({where})": "هذا المجلد ({where})",
 "This folder is empty.": "هذا المجلد فارغ.",
 "This is a shortcut to another place": "هذا اختصار لمكان آخر",
@@ -946,5 +945,6 @@ export const AR = {
 "This file is too big to preview. Download it to open it.": "هذا الملف كبير جدًا للمعاينة. نزّله لفتحه.",
 "This file can't be shown. Download it to open it.": "لا يمكن عرض هذا الملف. نزّله لفتحه.",
 "Removed from favourites": "أزيل من المفضلة",
-"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "نصيحة: اضغط مطولًا على مجلد، ثم المزيد › أضف إلى المفضلة، لإبقائه في هذه الصفحة."
+"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "نصيحة: اضغط مطولًا على مجلد، ثم المزيد › أضف إلى المفضلة، لإبقائه في هذه الصفحة.",
+"First part only": "الجزء الأول فقط"
 };

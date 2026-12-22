@@ -1,5 +1,6 @@
 //! The code editor's side: open and save text safely, keep older copies, and find mistakes
 //! before they are saved.
+use crate::text;
 use crate::app::{App, User};
 use crate::error::{ApiError, ApiResult};
 use crate::settings::Level;
@@ -23,17 +24,17 @@ pub async fn read(State(app): State<Arc<App>>, user: User, Query(q): Query<PathQ
     let r = app.check(&user, &q.path, Level::View)?;
     app.require_open(&user, &r)?;
     let m = std::fs::metadata(&r.full)?;
-    if m.len() > MAX_TEXT {
-        return Err(ApiError::bad("This file is too big for the editor (over 5 MB)."));
+    // A very big file shows its first part, to look at only.
+    let cut = m.len() > MAX_TEXT;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(std::fs::File::open(&r.full)?, MAX_TEXT), &mut bytes)?;
+    if cut {
+        text::end_on_a_line(&mut bytes);
     }
-    let bytes = std::fs::read(&r.full)?;
-    if bytes.iter().take(8000).any(|b| *b == 0) {
-        return Err(ApiError::bad("This isn't a text file."));
-    }
-    let content = String::from_utf8(bytes).map_err(|_| ApiError::bad("This file isn't in a text format the editor can read."))?;
+    let content = text::decode(&bytes).ok_or_else(|| ApiError::bad("This isn't a text file."))?.content;
     Ok(Json(json!({
         "path": r.vpath(), "name": r.name(), "content": content, "modified": util::mtime(&m), "size": m.len(),
-        "can_edit": app.level(&user, &r.root.id) >= Level::Edit,
+        "can_edit": !cut && app.level(&user, &r.root.id) >= Level::Edit, "cut": cut,
         "language": util::ext(&r.name()),
     })))
 }
@@ -65,6 +66,10 @@ pub async fn save(State(app): State<Arc<App>>, user: User, Json(q): Json<SaveQ>)
             return Err(ApiError::conflict("This file changed somewhere else after you opened it.").with(json!({"changed": true})));
         }
     }
+    // Only the first part of a very big file is ever shown, so saving would throw the rest away.
+    if exists && std::fs::metadata(&r.full)?.len() > MAX_TEXT {
+        return Err(ApiError::bad("This file is too big for the editor (over 5 MB)."));
+    }
     // Nothing is saved while there are real mistakes, unless the person insists.
     let problems = check_text(&app, &r.name(), &q.content, None).await;
     if !q.force && problems.iter().any(|p| p.level == "error") {
@@ -86,7 +91,8 @@ pub async fn save(State(app): State<Arc<App>>, user: User, Json(q): Json<SaveQ>)
     crate::app::check_inside(&r.root.path, &real)?;
     // Write next to it, then swap in one step, keeping the file's permissions.
     let tmp = real.with_file_name(format!(".rfm-save-{}", util::random_id(6)));
-    std::fs::write(&tmp, q.content.as_bytes())?;
+    let before = if exists { std::fs::read(&real).ok() } else { None };
+    std::fs::write(&tmp, text::encode(&q.content, before.as_deref()))?;
     if let Ok(m) = std::fs::metadata(&real) {
         let _ = std::fs::set_permissions(&tmp, m.permissions());
     }
@@ -129,7 +135,8 @@ pub async fn version(State(app): State<Arc<App>>, user: User, Query(q): Query<Ve
     if !q.id.chars().all(|c| c.is_ascii_digit()) {
         return Err(ApiError::bad("Unknown copy."));
     }
-    let content = std::fs::read_to_string(versions_dir(&app, &r.vpath()).join(&q.id)).map_err(|_| ApiError::not_found("That older copy is gone."))?;
+    let bytes = std::fs::read(versions_dir(&app, &r.vpath()).join(&q.id)).map_err(|_| ApiError::not_found("That older copy is gone."))?;
+    let content = text::decode(&bytes).ok_or_else(|| ApiError::bad("This isn't a text file."))?.content;
     Ok(Json(json!({"content": content})))
 }
 

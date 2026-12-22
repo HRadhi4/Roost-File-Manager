@@ -24,6 +24,7 @@ mod settings;
 mod share;
 mod store;
 mod svc;
+mod text;
 mod upload;
 mod util;
 

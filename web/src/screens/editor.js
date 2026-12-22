@@ -124,7 +124,7 @@ export function editorScreen(path) {
   const merge = new Compartment();
 
   const lintSource = linter(async (v) => {
-    if (!["yaml", "yml", "json"].includes(ext)) return [];
+    if (st.file?.cut || !["yaml", "yml", "json"].includes(ext)) return [];
     try {
       const text = v.state.doc.toString();
       const r = await post("text/check", { name, content: text });
@@ -406,7 +406,7 @@ export function editorScreen(path) {
     const subLine = () => h("div", { class: "muted", style: { fontSize: "13px" } }, prettyPath(parentOf(path)));
     const title = h("div", { class: "grow ttl" },
       h("div", { class: "row-flex", style: { gap: "8px", minWidth: 0 } }, h("h1", { class: "title small nm", title: name, "data-name": name, style: { flex: "1 1 0", minWidth: 0 } }, name), badge,
-        st.readOnly ? h("span", { class: "badge" }, t("Look only")) : null),
+        st.readOnly ? h("span", { class: "badge" }, st.file.cut ? t("First part only") : t("Look only")) : null),
       // On a phone the line under the name gets the full width (below), so it isn't squeezed.
       tablet && window.innerWidth >= 900 ? subLine() : null);
     const yamlish = ["yaml", "yml", "json"].includes(ext);

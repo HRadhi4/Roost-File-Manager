@@ -408,7 +408,6 @@ export const ZH = {
 "This file is protected. Confirm it's you to open it.": "这个文件受保护。请确认是你本人再打开。",
 "This file is protected. Only an admin can open it.": "这个文件受保护。只有管理员可以打开。",
 "This file is too big for the editor (over 5 MB).": "这个文件太大，编辑器无法打开（超过 5 MB）。",
-"This file isn't in a text format the editor can read.": "这个文件不是编辑器能读取的文本格式。",
 "This folder ({where})": "此文件夹（{where}）",
 "This folder is empty.": "此文件夹是空的。",
 "This is a shortcut to another place": "这是指向另一个位置的快捷方式",
@@ -944,5 +943,6 @@ export const ZH = {
 "This file is too big to preview. Download it to open it.": "此文件太大，无法预览。请下载后打开。",
 "This file can't be shown. Download it to open it.": "无法显示此文件。请下载后打开。",
 "Removed from favourites": "已从收藏中移除",
-"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "提示：长按文件夹，然后选择 更多 › 加入收藏，即可将其保留在此页面。"
+"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "提示：长按文件夹，然后选择 更多 › 加入收藏，即可将其保留在此页面。",
+"First part only": "仅显示开头部分"
 };

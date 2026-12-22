@@ -408,7 +408,6 @@ export const ES = {
 "This file is protected. Confirm it's you to open it.": "Este archivo está protegido. Confirma que eres tú para abrirlo.",
 "This file is protected. Only an admin can open it.": "Este archivo está protegido. Solo un administrador puede abrirlo.",
 "This file is too big for the editor (over 5 MB).": "Este archivo es demasiado grande para el editor (más de 5 MB).",
-"This file isn't in a text format the editor can read.": "Este archivo no está en un formato de texto que el editor pueda leer.",
 "This folder ({where})": "Esta carpeta ({where})",
 "This folder is empty.": "Esta carpeta está vacía.",
 "This is a shortcut to another place": "Es un acceso directo a otro lugar",
@@ -944,5 +943,6 @@ export const ES = {
 "This file is too big to preview. Download it to open it.": "Este archivo es demasiado grande para la vista previa. Descárgalo para abrirlo.",
 "This file can't be shown. Download it to open it.": "No se puede mostrar este archivo. Descárgalo para abrirlo.",
 "Removed from favourites": "Quitado de favoritos",
-"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "Consejo: mantén pulsada una carpeta y luego Más › Añadir a favoritos para tenerla en esta página."
+"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "Consejo: mantén pulsada una carpeta y luego Más › Añadir a favoritos para tenerla en esta página.",
+"First part only": "Solo la primera parte"
 };
