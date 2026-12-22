@@ -1,6 +1,6 @@
 # Changelog
 
-## Coming next
+## 0.9.0
 
 - Photos: swipe between the pictures in a folder (or use the arrow keys), pinch or double-tap to zoom, and play a slideshow. Each photo shows when it was taken, the camera, its settings and a map link for where.
 - Word, Excel and PowerPoint files open for a look, right in the App.
