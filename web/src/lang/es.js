@@ -647,7 +647,6 @@ export const ES = {
 "Files other apps can use": "Archivos que pueden usar otras apps",
 "Files that other apps keep": "Archivos que guardan otras apps",
 "Security certificates (look only)": "Certificados de seguridad (solo ver)",
-"Tip: use ··· › Add to favourites on any folder to keep it on this page.": "Consejo: usa ··· › Añadir a favoritos en cualquier carpeta para tenerla en esta página.",
 "Home Assistant": "Home Assistant",
 "Shared": "Compartida",
 "Apps' files": "Archivos de apps",
@@ -943,5 +942,7 @@ export const ES = {
 "This file has no slides to show.": "Este archivo no tiene diapositivas que mostrar.",
 "Slide {n}": "Diapositiva {n}",
 "This file is too big to preview. Download it to open it.": "Este archivo es demasiado grande para la vista previa. Descárgalo para abrirlo.",
-"This file can't be shown. Download it to open it.": "No se puede mostrar este archivo. Descárgalo para abrirlo."
+"This file can't be shown. Download it to open it.": "No se puede mostrar este archivo. Descárgalo para abrirlo.",
+"Removed from favourites": "Quitado de favoritos",
+"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "Consejo: mantén pulsada una carpeta y luego Más › Añadir a favoritos para tenerla en esta página."
 };

@@ -649,7 +649,6 @@ export const AR = {
 "Files other apps can use": "ملفات يمكن للتطبيقات الأخرى استخدامها",
 "Files that other apps keep": "ملفات تحفظها التطبيقات الأخرى",
 "Security certificates (look only)": "شهادات الأمان (للعرض فقط)",
-"Tip: use ··· › Add to favourites on any folder to keep it on this page.": "نصيحة: استخدم ··· › أضف إلى المفضلة على أي مجلد لإبقائه في هذه الصفحة.",
 "Home Assistant": "Home Assistant",
 "Shared": "المجلد المشترك",
 "Apps' files": "ملفات التطبيقات",
@@ -945,5 +944,7 @@ export const AR = {
 "This file has no slides to show.": "لا يحتوي هذا الملف على شرائح لعرضها.",
 "Slide {n}": "الشريحة {n}",
 "This file is too big to preview. Download it to open it.": "هذا الملف كبير جدًا للمعاينة. نزّله لفتحه.",
-"This file can't be shown. Download it to open it.": "لا يمكن عرض هذا الملف. نزّله لفتحه."
+"This file can't be shown. Download it to open it.": "لا يمكن عرض هذا الملف. نزّله لفتحه.",
+"Removed from favourites": "أزيل من المفضلة",
+"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "نصيحة: اضغط مطولًا على مجلد، ثم المزيد › أضف إلى المفضلة، لإبقائه في هذه الصفحة."
 };

@@ -312,10 +312,26 @@ export const setRow = (title, sub, control) =>
 
 // ---------- favourites ----------
 export const isFav = (path) => (S.prefs.favourites || []).some((f) => f.path === path);
-export function toggleFav(path) {
-  const favs = (S.prefs.favourites || []).filter((f) => f.path !== path);
-  if (!isFav(path)) favs.push({ path, label: nameOf(path) || rootLabel(path) });
+// Older favourites didn't say whether they are folders; a name without a dot is taken as one.
+export const favIsDir = (f) => f.dir ?? !nameOf(f.path).includes(".");
+export function toggleFav(path, dir) {
+  if (isFav(path)) return removeFav(path);
+  const favs = [...(S.prefs.favourites || []), { path, label: nameOf(path) || rootLabel(path), dir: dir ?? undefined }];
   savePrefs({ favourites: favs }).then(changed);
+}
+/** Takes a favourite away, with Undo putting it back in the same place. */
+export function removeFav(path) {
+  const before = S.prefs.favourites || [];
+  savePrefs({ favourites: before.filter((f) => f.path !== path) }).then(changed);
+  toast(t("Removed from favourites"), { action: { label: t("Undo"), run: () => savePrefs({ favourites: before }).then(changed) } });
+}
+/** Opens a favourite: a folder shows its files, a file opens in its viewer. */
+export async function openFav(f) {
+  if (favIsDir(f)) return go(`files/${f.path}`);
+  try {
+    const s = await get("entry", { path: f.path });
+    openEntry({ ...s, path: f.path });
+  } catch (e) { fail(e); }
 }
 
 // ---------- details ----------
@@ -373,7 +389,7 @@ export function moreSheet(e, dir, { skip = [] } = {}) {
     canUpload(parentOf(p)) && !e.protected && [t("Lock with a password"), "lock", () => lockWithPassword([p], parentOf(p))],
     canEdit(p) && [isHidden(p) ? t("Show it again") : t("Hide"), isHidden(p) ? "eye" : "eye-off", () => hidePaths([p], !isHidden(p))],
     parentOf(p) && parentOf(p) !== dir && [t("Open its folder"), "folder", () => go(`files/${parentOf(p)}`)],
-    [isFav(p) ? t("Remove from favourites") : t("Add to favourites"), "star", () => toggleFav(p)],
+    [isFav(p) ? t("Remove from favourites") : t("Add to favourites"), "star", () => toggleFav(p, !!e.dir)],
     [t("Details"), "info", () => details(p)],
     canEdit(p) && [t("Delete"), "bin", () => deletePaths([p]), "danger"],
   ].filter(Boolean).filter(([label]) => !skip.includes(label));

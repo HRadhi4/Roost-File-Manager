@@ -2,9 +2,9 @@
 import { get } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, btn, tile, bytes, ago } from "../ui.js";
-import { S, rootLabel } from "../state.js";
+import { S, rootLabel, changed } from "../state.js";
 import { go, tabbar, isTablet } from "../main.js";
-import { openEntry, prettyPath, toggleFav } from "../actions.js";
+import { openEntry, prettyPath, removeFav, openFav, favIsDir } from "../actions.js";
 import { placeIcon, PLACE_NOTE } from "./browse.js";
 import { COLLECTIONS } from "./collection.js";
 import { pageMenu, networkFolderGuide } from "../help.js";
@@ -14,6 +14,8 @@ const KIND_COLOR = { pictures: "var(--k-image)", videos: "var(--k-video)", sound
 
 // The last storage numbers, shown straight away (no "Measuring…" flash) while they are checked again.
 let lastKinds = null;
+// Favourites in "Edit": each tile shows a remove button. Kept here so it lasts while the page redraws.
+let favEdit = false, swallowClick = false;
 
 export function homeScreen() {
   const tablet = isTablet();
@@ -52,9 +54,25 @@ export function homeScreen() {
       fill(d);
     }).catch(() => { if (!lastKinds) storage.replaceChildren(head(), mapBtn()); });
   }
-  const favTile = (f) => h("button", { class: "gtile", style: { border: "1px solid var(--line)", padding: "12px" }, onclick: () => go(`files/${f.path}`), oncontextmenu: (e) => { e.preventDefault(); toggleFav(f.path); } },
-    tile(f.path.includes("/") ? kindFor(f.path) : "folder", 40, 20),
+  if (!favs.length) favEdit = false;
+  const editFavs = (on) => { favEdit = on; changed(); };
+  // A tap opens it (or, in Edit, takes it away). Pressing and holding starts Edit, like a phone's home screen.
+  const favTile = (f) => {
+    let timer = null, x0 = 0, y0 = 0;
+    const stop = () => { clearTimeout(timer); timer = null; };
+    return h("button", { class: "gtile fav" + (favEdit ? " editing" : ""), style: { border: "1px solid var(--line)", padding: "12px" },
+      "aria-label": favEdit ? `${t("Remove from favourites")}: ${f.label || rootLabel(f.path)}` : null,
+      onpointerdown: (e) => { swallowClick = false; if (favEdit || e.button) return; x0 = e.clientX; y0 = e.clientY; timer = setTimeout(() => { timer = null; swallowClick = true; editFavs(true); }, 500); },
+      onpointerup: stop, onpointercancel: stop,
+      // A finger that moves (scrolling the page) is not a hold.
+      onpointermove: (e) => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); },
+      oncontextmenu: (e) => { e.preventDefault(); if (!favEdit) editFavs(true); },
+      // The tap that ends a hold lands on the redrawn tile: it must not take that favourite away.
+      onclick: () => { if (swallowClick) { swallowClick = false; return; } favEdit ? removeFav(f.path) : openFav(f); } },
+    favEdit ? h("span", { class: "fav-x", "aria-hidden": "true" }, icon("close", 14, 0.3)) : null,
+    tile(favIsDir(f) ? "folder" : kindFor(f.path), 40, 20),
     h("div", { style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("span", { class: "n" }, f.label || rootLabel(f.path)), h("span", { class: "m", style: { fontSize: "12px" } }, prettyPath(f.path.split("/").slice(0, -1).join("/")) || rootLabel(f.path))));
+  };
   // Your folders come first: one big tile per place, with a plain line saying what is in it.
   const placeTile = (r) => h("button", { class: "ptile", onclick: () => go(`files/${r.id}`) },
     h("div", { class: `tile k-place p-${r.id}`, style: { width: "48px", height: "48px" } }, icon(placeIcon(r.id), 26, 0.3)),
@@ -77,11 +95,12 @@ export function homeScreen() {
         h("div", { class: "kinds" }, COLLECTIONS.map(([id, label, ic, k]) =>
           h("button", { class: "ktile", onclick: () => go(`collection/${id}`) }, h("div", { class: `tile k-${k}`, style: { width: "40px", height: "40px" } }, icon(ic, 22, 0.3)), h("span", null, t(label)))))),
       favs.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
-        h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Favourites"))),
+        h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Favourites")),
+          h("button", { class: "linkbtn", onclick: () => editFavs(!favEdit) }, favEdit ? t("Done") : t("Edit"))),
         h("div", { style: { display: "grid", gridTemplateColumns: `repeat(${tablet ? 4 : 2}, minmax(0,1fr))`, gap: "10px" } }, favs.map(favTile))) : null,
       // Storage on the left and recent files on the right (one under the other on a phone).
       tablet ? h("div", { class: "home-pair" + (recent.length ? "" : " one") }, storage, recentCard) : storage,
-      favs.length ? null : h("div", { class: "muted", style: { fontSize: "13px" } }, t("Tip: use ··· › Add to favourites on any folder to keep it on this page."))),
+      favs.length ? null : h("div", { class: "muted", style: { fontSize: "13px" } }, t("Tip: press and hold a folder, then More › Add to favourites, to keep it on this page."))),
     tabbar("files"));
   return { el: root };
 }

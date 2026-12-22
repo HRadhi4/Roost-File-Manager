@@ -647,7 +647,6 @@ export const ZH = {
 "Files other apps can use": "其他应用可以使用的文件",
 "Files that other apps keep": "其他应用保存的文件",
 "Security certificates (look only)": "安全证书（仅查看）",
-"Tip: use ··· › Add to favourites on any folder to keep it on this page.": "提示：在任意文件夹上使用 ··· › 加入收藏，即可把它放在这一页。",
 "Home Assistant": "Home Assistant",
 "Shared": "共享",
 "Apps' files": "应用文件",
@@ -943,5 +942,7 @@ export const ZH = {
 "This file has no slides to show.": "此文件没有可显示的幻灯片。",
 "Slide {n}": "第 {n} 张幻灯片",
 "This file is too big to preview. Download it to open it.": "此文件太大，无法预览。请下载后打开。",
-"This file can't be shown. Download it to open it.": "无法显示此文件。请下载后打开。"
+"This file can't be shown. Download it to open it.": "无法显示此文件。请下载后打开。",
+"Removed from favourites": "已从收藏中移除",
+"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "提示：长按文件夹，然后选择 更多 › 加入收藏，即可将其保留在此页面。"
 };

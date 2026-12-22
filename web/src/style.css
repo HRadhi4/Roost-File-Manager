@@ -660,3 +660,8 @@ body:not(.tablet) .grid { padding-inline: 16px; margin-top: 10px; gap: 10px; }
 .slide .s-text p { margin: 0 0 6px; font-size: 15px; overflow-wrap: anywhere; }
 .slide .s-pics { display: flex; flex-wrap: wrap; gap: 8px; }
 .slide .s-pics img { max-height: 220px; max-width: 100%; border-radius: 8px; object-fit: contain; }
+/* Favourites on the Files page: Edit / Done beside the title, and a remove mark on each tile while editing. */
+.linkbtn { margin-inline-start: auto; background: none; border: 0; padding: 6px 2px; font: inherit; font-size: 14px; font-weight: 600; color: var(--deep); cursor: pointer; white-space: nowrap; }
+.gtile.fav { position: relative; -webkit-touch-callout: none; touch-action: manipulation; }
+.fav-x { position: absolute; top: 8px; inset-inline-end: 8px; width: 24px; height: 24px; border-radius: 50%; background: var(--bad-fg); color: var(--card); display: flex; align-items: center; justify-content: center; }
+.gtile.fav.editing { border-color: var(--bad-line) !important; }

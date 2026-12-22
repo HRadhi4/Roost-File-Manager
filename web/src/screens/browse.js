@@ -8,6 +8,7 @@ import { go, tabbar, isTablet, savePrefs } from "../main.js";
 import {
   openEntry, moreSheet, deletePaths, copyPaths, paste, makeArchive, renameMany, renameOne, shareLink, download,
   newFolder, prettyPath, fail, details, newMenu, hidePaths, lockWithPassword, sendToServer,
+  openFav, favIsDir,
 } from "../actions.js";
 import { uploadSheet, dropTarget } from "../upload.js";
 import { pageMenu, tip } from "../help.js";
@@ -368,7 +369,9 @@ export function browseScreen(path) {
     return h("nav", { class: "side-list", "aria-label": t("Places") },
       h("div", { class: "side-head" }, t("Places")),
       S.me.roots.map((r) => row(t(r.label), placeIcon(r.id), r.id, here === r.id && !favs.some((f) => f.path === path))),
-      favs.length ? [h("div", { class: "side-head" }, t("Favourites")), favs.map((f) => row(f.label || nameOf(f.path) || rootLabel(f.path), "folder", f.path, f.path === path, "k-folder"))] : null);
+      favs.length ? [h("div", { class: "side-head" }, t("Favourites")), favs.map((f) => favIsDir(f) ? row(f.label || nameOf(f.path) || rootLabel(f.path), "folder", f.path, f.path === path, "k-folder")
+        : h("a", { class: "side-row", href: "#", onclick: (ev) => { ev.preventDefault(); openFav(f); } },
+          h("span", { class: "tile k-file", style: { width: "32px", height: "32px" } }, icon("file", 18, 0.3)), h("span", { class: "side-txt" }, f.label || nameOf(f.path))))] : null);
   }
 
   function pane(p, entries, grid) {

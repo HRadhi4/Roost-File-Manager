@@ -647,7 +647,6 @@ export const RU = {
 "Files other apps can use": "Файлы, доступные другим приложениям",
 "Files that other apps keep": "Файлы, которые хранят другие приложения",
 "Security certificates (look only)": "Сертификаты безопасности (только просмотр)",
-"Tip: use ··· › Add to favourites on any folder to keep it on this page.": "Совет: нажмите ··· › Добавить в избранное у любой папки, чтобы она была на этой странице.",
 "Home Assistant": "Home Assistant",
 "Shared": "Общая папка",
 "Apps' files": "Файлы приложений",
@@ -943,5 +942,7 @@ export const RU = {
 "This file has no slides to show.": "В этом файле нет слайдов для показа.",
 "Slide {n}": "Слайд {n}",
 "This file is too big to preview. Download it to open it.": "Файл слишком большой для просмотра. Скачайте его, чтобы открыть.",
-"This file can't be shown. Download it to open it.": "Этот файл нельзя показать. Скачайте его, чтобы открыть."
+"This file can't be shown. Download it to open it.": "Этот файл нельзя показать. Скачайте его, чтобы открыть.",
+"Removed from favourites": "Удалено из избранного",
+"Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "Совет: нажмите и удерживайте папку, затем «Ещё» › «Добавить в избранное», чтобы она была на этой странице."
 };
