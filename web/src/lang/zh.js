@@ -944,5 +944,7 @@ export const ZH = {
 "This file can't be shown. Download it to open it.": "无法显示此文件。请下载后打开。",
 "Removed from favourites": "已从收藏中移除",
 "Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "提示：长按文件夹，然后选择 更多 › 加入收藏，即可将其保留在此页面。",
-"First part only": "仅显示开头部分"
+"First part only": "仅显示开头部分",
+"Open in the code editor": "在代码编辑器中打开",
+"Show as a table": "以表格显示"
 };

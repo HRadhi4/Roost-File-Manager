@@ -944,5 +944,7 @@ export const ES = {
 "This file can't be shown. Download it to open it.": "No se puede mostrar este archivo. Descárgalo para abrirlo.",
 "Removed from favourites": "Quitado de favoritos",
 "Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "Consejo: mantén pulsada una carpeta y luego Más › Añadir a favoritos para tenerla en esta página.",
-"First part only": "Solo la primera parte"
+"First part only": "Solo la primera parte",
+"Open in the code editor": "Abrir en el editor de código",
+"Show as a table": "Mostrar como tabla"
 };

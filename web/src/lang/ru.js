@@ -944,5 +944,7 @@ export const RU = {
 "This file can't be shown. Download it to open it.": "Этот файл нельзя показать. Скачайте его, чтобы открыть.",
 "Removed from favourites": "Удалено из избранного",
 "Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "Совет: нажмите и удерживайте папку, затем «Ещё» › «Добавить в избранное», чтобы она была на этой странице.",
-"First part only": "Только начало"
+"First part only": "Только начало",
+"Open in the code editor": "Открыть в редакторе кода",
+"Show as a table": "Показать как таблицу"
 };

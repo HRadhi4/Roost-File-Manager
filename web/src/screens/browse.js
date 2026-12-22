@@ -8,7 +8,7 @@ import { go, tabbar, isTablet, savePrefs } from "../main.js";
 import {
   openEntry, moreSheet, deletePaths, copyPaths, paste, makeArchive, renameMany, renameOne, shareLink, download,
   newFolder, prettyPath, fail, details, newMenu, hidePaths, lockWithPassword, sendToServer,
-  openFav, favIsDir,
+  openFav, favIsDir, VIEWABLE,
 } from "../actions.js";
 import { uploadSheet, dropTarget } from "../upload.js";
 import { pageMenu, tip } from "../help.js";
@@ -325,7 +325,7 @@ export function browseScreen(path) {
       h("div", { class: "row-flex", style: { gap: "12px" } }, tile(e.kind, 48, 24), h("div", { class: "grow" }, h("h2", null, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, meta(e))),
         ibtn(t("Close"), "close", () => { st.focus = null; S.selection.clear(); S.selecting = false; draw(); }, { class: "bare" })),
       e.kind === "image" && !e.protected ? h("img", { src: url("thumb", { path: e.path, s: 768 }), alt: "", style: { width: "100%", borderRadius: "14px", background: "var(--soft)" } }) : null,
-      btn(e.editable ? t("Edit") : t("Open"), () => openEntry(e), "dark", e.editable ? "file-code" : "eye"),
+      btn(e.editable && !VIEWABLE.has(e.kind) ? t("Edit") : t("Open"), () => openEntry(e), "dark", e.editable && !VIEWABLE.has(e.kind) ? "file-code" : "eye"),
       h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex"), canEdit(e.path) && S.me.share_links ? btn(t("Share"), () => shareLink(e.path), "flex") : null),
       h("div", { class: "row-flex" }, canEdit(e.path) ? btn(t("Rename"), () => renameOne(e.path), "flex") : null, btn(t("Details"), () => details(e.path), "flex")),
       canEdit(e.path) ? btn(t("Delete"), () => deletePaths([e.path]), "danger") : null);

@@ -69,11 +69,11 @@ export function unlock(path) {
 }
 
 // ---------- opening ----------
-const VIEWABLE = new Set(["image", "svg", "video", "sound", "pdf", "office", "drawing", "zip"]);
+export const VIEWABLE = new Set(["image", "svg", "video", "sound", "pdf", "office", "drawing", "zip"]);
 
 export function openEntry(e) {
   if (e.dir) return go(`files/${e.path}`);
-  post("recent", { path: e.path, what: e.editable ? "Edited" : "Opened" }).catch(() => {});
+  post("recent", { path: e.path, what: e.editable && !VIEWABLE.has(e.kind) ? "Edited" : "Opened" }).catch(() => {});
   if (e.protected) {
     (async () => {
       const st = await get("entry", { path: e.path });

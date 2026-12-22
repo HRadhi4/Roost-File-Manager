@@ -733,10 +733,19 @@ function officeViewer(e) {
   const box = h("div", { class: "office-box" }, h("div", { class: "empty" }, t("Opening…")));
   // Bigger / Smaller (Word only) sit on their own line, so the name at the top is never squeezed.
   const tools = h("div", { class: "row-flex", style: { gap: "8px", justifyContent: "flex-end", padding: "10px 20px 0" }, hidden: true });
-  root.append(header(e.name, bytes(e.size), ibtn(t("Download"), "download", () => download(e.path))), tools, h("div", { class: "scroll" }, box));
+  // CSV is text too: the same file can be opened in the code editor (which has a button back to the table).
+  const toCode = () => go(`edit/${e.path}`, { replace: true });
+  const right = [e.editable && isTablet() ? ibtn(t("Open in the code editor"), "file-code", toCode) : null, ibtn(t("Download"), "download", () => download(e.path))];
+  if (e.editable && !isTablet()) { tools.hidden = false; tools.append(btn(t("Open in the code editor"), toCode, "sm", "file-code")); }
+  root.append(header(e.name, bytes(e.size), right), tools, h("div", { class: "scroll" }, box));
   let undo = () => {};
   const ext = e.name.toLowerCase().split(".").pop();
   (async () => {
+    if (ext === "csv" || ext === "tsv") {
+      // Read by the server, so files saved by Excel in any language come out right.
+      const f = await guarded(() => get("text", { path: e.path }));
+      return (await import("./office.js")).csvView(f.content, box, f.cut);
+    }
     if (e.size > 80e6) throw new Error(t("This file is too big to preview. Download it to open it."));
     const buf = await (await fetch(url("raw", { path: e.path }))).arrayBuffer();
     const m = await import("./office.js");

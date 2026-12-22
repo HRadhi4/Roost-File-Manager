@@ -88,6 +88,59 @@ export async function sheetView(buf, box) {
   await show(0);
 }
 
+/** A CSV or TSV file as a table. Everything shows exactly as written (0055 stays 0055). */
+export function csvView(text, box, cutFile = false) {
+  const { rows, cols, cut } = parseCsv(text, MAX_ROWS, MAX_COLS);
+  box.replaceChildren(h("div", { class: "xl-area" }, grid(rows, cols, cut || cutFile)));
+}
+
+/** Splits CSV text into rows and cells: quoted cells may hold the separator, line ends and "" for a quote. */
+export function parseCsv(text, maxRows = Infinity, maxCols = Infinity) {
+  // Excel's own first line "sep=;" names the separator and isn't part of the table.
+  const named = /^sep=(.)\r?\n/i.exec(text);
+  if (named) text = text.slice(named[0].length);
+  const sep = named ? named[1] : separatorOf(text);
+  const rows = [];
+  let row = [], n = 0, cols = 0, cut = false, i = 0;
+  const cell = (val) => {
+    if (n < maxCols) { if (val !== "") { row[n] = { val, num: /^\s*[-+]?[\d.,]*\d%?\s*$/.test(val) }; cols = Math.max(cols, n + 1); } } else cut = true;
+    n++;
+  };
+  while (i < text.length) {
+    if (rows.length >= maxRows) { cut = true; break; }
+    let val = "";
+    if (text[i] === '"') {
+      for (i++; i < text.length; i++) {
+        if (text[i] !== '"') val += text[i];
+        else if (text[i + 1] === '"') { val += '"'; i++; }
+        else { i++; break; }
+      }
+    }
+    const from = i;
+    while (i < text.length && text[i] !== sep && text[i] !== "\n" && text[i] !== "\r") i++;
+    cell(val + text.slice(from, i));
+    if (text[i] === sep) { i++; if (i < text.length) continue; cell(""); }
+    if (text[i] === "\r") i++;
+    if (text[i] === "\n") i++;
+    rows.push(row); row = []; n = 0;
+  }
+  return { rows, cols, cut };
+}
+
+/** The separator that splits the first lines into the same number of cells, outside quotes. */
+function separatorOf(text) {
+  const lines = text.slice(0, 20000).replace(/"(?:[^"]|"")*"/g, "").split(/\r?\n/).filter((l) => l.trim()).slice(0, 20);
+  let best = ",", score = 0;
+  for (const s of [",", ";", "\t", "|"]) {
+    const counts = lines.map((l) => l.split(s).length - 1);
+    const first = counts[0] || 0;
+    // Lines that agree with the first one count most: "1,5;2,5" is split by ; and not by the decimal commas.
+    const v = first ? counts.filter((c) => c === first).length * 100 + first : 0;
+    if (v > score) { best = s; score = v; }
+  }
+  return best;
+}
+
 async function readDateStyles(zip) {
   const f = zip.file("xl/styles.xml");
   const out = new Set();
@@ -135,6 +188,11 @@ async function sheetTable(text, strings, dateStyles) {
       maxCol = Math.max(maxCol, ci + 1);
     }
   }
+  return grid(rows, maxCol, cut);
+}
+
+/** The table itself: letters on top, numbers at the side, like Excel. */
+function grid(rows, maxCol, cut) {
   const last = rows.length;
   if (!last) return h("div", { class: "empty" }, t("This sheet is empty."));
   const head = h("tr", null, h("th", { class: "corner" }), ...Array.from({ length: maxCol }, (_, i) => h("th", null, colName(i))));

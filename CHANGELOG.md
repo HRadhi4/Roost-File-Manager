@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- CSV and TSV files open as a table, like Excel, with a button to switch to the code editor and back.
 - Text files (MD, TXT, CSV and others) open from the Documents page and from search; before, they were downloaded instead.
 - Text files saved by Excel or Notepad in Arabic and other languages open too, and saving keeps them the way they were.
 - Text files over 5 MB open to look at their first part, instead of downloading.

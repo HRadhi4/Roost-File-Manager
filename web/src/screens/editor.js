@@ -353,7 +353,8 @@ export function editorScreen(path) {
     toast(t("Showing changes since {when}. Use the arrows to take back a part.", { when: ago(v.at) }), { action: { label: t("Stop comparing"), run: () => view.dispatch({ effects: merge.reconfigure([]) }) }, ms: 15000 });
   }
 
-  const extraTools = () => [[t("Go to line"), "arrow-right", () => gotoLine(view)], [t("Tidy spacing"), "menu", tidy], [t("Compare with older copy"), "compare", olderVersions]];
+  const extraTools = () => [[t("Go to line"), "arrow-right", () => gotoLine(view)], [t("Tidy spacing"), "menu", tidy], [t("Compare with older copy"), "compare", olderVersions],
+    ...(["csv", "tsv"].includes(ext) ? [[t("Show as a table"), "grid", () => leave(() => go(`view/${path}`, { replace: true }))]] : [])];
   const tools = () => h("div", { class: "seg hide-kiosk", style: { gap: "2px" } },
     [[t("Undo"), "undo", () => { undo(view); view.focus(); }], [t("Redo"), "redo", () => { redo(view); view.focus(); }], [t("Find and replace"), "search", () => openSearchPanel(view)],
       [t("Select more"), "expand", () => selectMore(view)], ...extraTools()].map(([l, ic, fn]) => ibtn(l, ic, fn, { class: "bare" })));
@@ -438,14 +439,15 @@ export function editorScreen(path) {
     view.focus();
   }
 
-  async function back() {
+  const back = () => leave(() => go(`files/${parentOf(path)}`));
+  async function leave(then) {
     if (st.dirty) {
       const a = await ask(t("Save your changes?"), t("You changed {name}.", { name }), [{ label: t("Save"), value: "save", cls: "primary" }, { label: t("Don't save"), value: "drop", cls: "danger" }, { label: t("Keep editing"), value: null }]);
       if (!a) return;
       if (a === "save") await save();
       if (st.dirty && a === "save") return;
     }
-    go(`files/${parentOf(path)}`);
+    then();
   }
 
   const beforeUnload = (e) => { if (st.dirty) { e.preventDefault(); e.returnValue = ""; } };

@@ -946,5 +946,7 @@ export const AR = {
 "This file can't be shown. Download it to open it.": "لا يمكن عرض هذا الملف. نزّله لفتحه.",
 "Removed from favourites": "أزيل من المفضلة",
 "Tip: press and hold a folder, then More › Add to favourites, to keep it on this page.": "نصيحة: اضغط مطولًا على مجلد، ثم المزيد › أضف إلى المفضلة، لإبقائه في هذه الصفحة.",
-"First part only": "الجزء الأول فقط"
+"First part only": "الجزء الأول فقط",
+"Open in the code editor": "افتح في محرر الأكواد",
+"Show as a table": "اعرض كجدول"
 };
