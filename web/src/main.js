@@ -13,6 +13,8 @@ import { rulesScreen } from "./screens/rules.js";
 import { networkScreen } from "./screens/network.js";
 import { searchScreen } from "./screens/search.js";
 import { storageScreen } from "./screens/storage.js";
+import { tagScreen } from "./screens/tag.js";
+import { loadTags } from "./tags.js";
 import { collectionScreen } from "./screens/collection.js";
 import { startJobWatch } from "./jobs.js";
 
@@ -39,6 +41,8 @@ export async function savePrefs(patch) {
 
 // ---------- routing (the address after # keeps Back working) ----------
 export function go(hash, { replace = false } = {}) {
+  // Paths come here as they are; a % sign in a name ("50% off") must not be read as part of an address.
+  hash = /^(files|view|edit|network|storage)\//.test(hash) ? hash.replaceAll("%", "%25") : hash;
   if (location.hash === "#" + hash) return render();
   // replace: move within one page (like going deeper in the Storage map) without adding a Back step.
   if (replace) { history.replaceState(history.state, "", "#" + hash); render(); }
@@ -55,7 +59,8 @@ export function goBack() {
 }
 
 function route() {
-  const raw = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
+  let raw = location.hash.replace(/^#\/?/, "");
+  try { raw = decodeURIComponent(raw); } catch {}
   const [head, ...rest] = raw.split("/");
   const tail = rest.join("/");
   return { head: head || "files", tail };
@@ -139,7 +144,9 @@ export function render() {
     case "rules": screen = rulesScreen(tail); break;
     case "search": screen = searchScreen(tail); break;
     case "storage": screen = storageScreen(tail); break;
-    case "collection": screen = collectionScreen(tail); break;
+    case "collection": screen = tail === "photos" ? lazy(() => import("./screens/photos.js").then((m) => m.photosScreen())) : collectionScreen(tail); break;
+    case "tag": screen = tagScreen(tail); break;
+    case "diff": screen = lazy(() => import("./screens/diff.js").then((m) => m.diffScreen(...tail.split("\n")))); break;
     case "edit": screen = lazy(() => import("./screens/editor.js").then((m) => m.editorScreen(tail))); break;
     case "view": screen = lazy(() => import("./screens/viewer.js").then((m) => m.viewerScreen(tail))); break;
     default: screen = homeScreen();
@@ -207,9 +214,11 @@ async function start() {
     const me = await get("me");
     S.me = me;
     S.prefs = me.prefs;
+    const tags = loadTags();
     await setLang(S.prefs.lang || browserLang());
     applyTheme();
     startJobWatch();
+    await tags;
     render();
   } catch (e) {
     await setLang(browserLang());
@@ -256,7 +265,9 @@ function fitNames() {
     const two = !!ttl && ttl.children.length === 1 && ttl.firstElementChild.contains(el);
     el.classList.toggle("two", two);
     el.style.whiteSpace = two ? "normal" : "nowrap";
-    const fits = () => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= (two ? 42 : el.clientHeight + 1) && (two || el.scrollHeight <= el.clientHeight + 1);
+    // On one line only the width counts; on two, the height tells a third line (letters of the Arabic font reach a
+    // little over their line, so a few extra pixels are not one).
+    const fits = () => el.scrollWidth <= el.clientWidth + 1 && (!two || el.scrollHeight <= 48);
     if (el.textContent !== soft(name)) el.textContent = soft(name);
     if (!el.clientWidth || fits()) continue;
     const dot = name.lastIndexOf(".");

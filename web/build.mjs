@@ -28,6 +28,9 @@ const built = await esbuild.build({
 // The PDF reader's helper runs separately.
 cpSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "dist/pdf.worker.min.mjs");
 
+// The offline map in Photos (made by tools/make-map.mjs).
+cpSync("src/map", "dist/map", { recursive: true });
+
 // Fonts, bundled so nothing loads from the internet.
 const fonts = [
   ["@fontsource/inter", ["inter-latin-400-normal", "inter-latin-500-normal", "inter-latin-600-normal", "inter-latin-ext-400-normal", "inter-latin-ext-500-normal", "inter-latin-ext-600-normal", "inter-cyrillic-400-normal", "inter-cyrillic-500-normal", "inter-cyrillic-600-normal"]],

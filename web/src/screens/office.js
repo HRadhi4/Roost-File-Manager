@@ -1,9 +1,10 @@
 // Look at Word, Excel and PowerPoint files (read only), all inside the App: nothing is sent anywhere.
 // Word pages are drawn by docx-preview; Excel and PowerPoint are read here from the file's own XML.
 import { t } from "../i18n.js";
+import { tableView } from "./table.js";
 import { h } from "../ui.js";
 
-const MAX_ROWS = 2000, MAX_COLS = 100;
+const MAX_ROWS = 50000, MAX_COLS = 100;
 
 const xml = (text) => new DOMParser().parseFromString(text, "application/xml");
 const kids = (el, name) => [...el.getElementsByTagNameNS("*", name)];
@@ -81,64 +82,13 @@ export async function sheetView(buf, box) {
   const show = async (i) => {
     [...tabs.children].forEach((c, k) => c.classList.toggle("on", k === i));
     area.replaceChildren(h("div", { class: "empty" }, t("Opening…")));
-    area.replaceChildren(await sheetTable(await zip.file(sheets[i].path).async("text"), strings, dateStyles));
+    const d = await sheetRows(await zip.file(sheets[i].path).async("text"), strings, dateStyles);
+    area.replaceChildren();
+    tableView(area, { rows: d.rows, cols: d.cols, cut: d.cut });
   };
   sheets.forEach((s, i) => tabs.append(h("button", { class: "chip", onclick: () => show(i) }, s.name)));
   box.replaceChildren(sheets.length > 1 ? tabs : h("div"), area);
   await show(0);
-}
-
-/** A CSV or TSV file as a table. Everything shows exactly as written (0055 stays 0055). */
-export function csvView(text, box, cutFile = false) {
-  const { rows, cols, cut } = parseCsv(text, MAX_ROWS, MAX_COLS);
-  box.replaceChildren(h("div", { class: "xl-area" }, grid(rows, cols, cut || cutFile)));
-}
-
-/** Splits CSV text into rows and cells: quoted cells may hold the separator, line ends and "" for a quote. */
-export function parseCsv(text, maxRows = Infinity, maxCols = Infinity) {
-  // Excel's own first line "sep=;" names the separator and isn't part of the table.
-  const named = /^sep=(.)\r?\n/i.exec(text);
-  if (named) text = text.slice(named[0].length);
-  const sep = named ? named[1] : separatorOf(text);
-  const rows = [];
-  let row = [], n = 0, cols = 0, cut = false, i = 0;
-  const cell = (val) => {
-    if (n < maxCols) { if (val !== "") { row[n] = { val, num: /^\s*[-+]?[\d.,]*\d%?\s*$/.test(val) }; cols = Math.max(cols, n + 1); } } else cut = true;
-    n++;
-  };
-  while (i < text.length) {
-    if (rows.length >= maxRows) { cut = true; break; }
-    let val = "";
-    if (text[i] === '"') {
-      for (i++; i < text.length; i++) {
-        if (text[i] !== '"') val += text[i];
-        else if (text[i + 1] === '"') { val += '"'; i++; }
-        else { i++; break; }
-      }
-    }
-    const from = i;
-    while (i < text.length && text[i] !== sep && text[i] !== "\n" && text[i] !== "\r") i++;
-    cell(val + text.slice(from, i));
-    if (text[i] === sep) { i++; if (i < text.length) continue; cell(""); }
-    if (text[i] === "\r") i++;
-    if (text[i] === "\n") i++;
-    rows.push(row); row = []; n = 0;
-  }
-  return { rows, cols, cut };
-}
-
-/** The separator that splits the first lines into the same number of cells, outside quotes. */
-function separatorOf(text) {
-  const lines = text.slice(0, 20000).replace(/"(?:[^"]|"")*"/g, "").split(/\r?\n/).filter((l) => l.trim()).slice(0, 20);
-  let best = ",", score = 0;
-  for (const s of [",", ";", "\t", "|"]) {
-    const counts = lines.map((l) => l.split(s).length - 1);
-    const first = counts[0] || 0;
-    // Lines that agree with the first one count most: "1,5;2,5" is split by ; and not by the decimal commas.
-    const v = first ? counts.filter((c) => c === first).length * 100 + first : 0;
-    if (v > score) { best = s; score = v; }
-  }
-  return best;
 }
 
 async function readDateStyles(zip) {
@@ -159,10 +109,9 @@ async function readDateStyles(zip) {
   return out;
 }
 
-const colName = (n) => { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 const colIndex = (ref) => { let n = 0; for (const ch of ref.replace(/\d+/g, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
 
-async function sheetTable(text, strings, dateStyles) {
+async function sheetRows(text, strings, dateStyles) {
   const doc = xml(text);
   const rows = [];
   let maxCol = 0, cut = false;
@@ -184,25 +133,11 @@ async function sheetTable(text, strings, dateStyles) {
       // A formula Excel never worked out (e.g. made by a program) shows as the formula itself.
       if (val === "" && kids(c, "f")[0]?.textContent) val = "=" + kids(c, "f")[0].textContent;
       if (val === "") continue;
-      (rows[r] ||= [])[ci] = { val, num: !type && v !== "" && !isNaN(+v) };
+      (rows[r] ||= [])[ci] = { val, num: !type && v !== "" && !isNaN(+v), n: !type && v !== "" && !isNaN(+v) ? +v : undefined };
       maxCol = Math.max(maxCol, ci + 1);
     }
   }
-  return grid(rows, maxCol, cut);
-}
-
-/** The table itself: letters on top, numbers at the side, like Excel. */
-function grid(rows, maxCol, cut) {
-  const last = rows.length;
-  if (!last) return h("div", { class: "empty" }, t("This sheet is empty."));
-  const head = h("tr", null, h("th", { class: "corner" }), ...Array.from({ length: maxCol }, (_, i) => h("th", null, colName(i))));
-  const body = [];
-  for (let r = 0; r < last; r++) {
-    const cells = rows[r] || [];
-    body.push(h("tr", null, h("th", null, String(r + 1)), ...Array.from({ length: maxCol }, (_, i) => h("td", { class: cells[i]?.num ? "num" : "" }, cells[i]?.val ?? ""))));
-  }
-  return h("div", { class: "xl-wrap" }, h("table", { class: "xl" }, h("thead", null, head), h("tbody", null, body)),
-    cut ? h("div", { class: "muted", style: { padding: "10px", fontSize: "13px" } }, t("Showing the first {rows} rows and {cols} columns. Download the file to see everything.", { rows: MAX_ROWS, cols: MAX_COLS })) : null);
+  return { rows: Array.from(rows, (r) => r || []), cols: maxCol, cut };
 }
 
 function excelDate(serial) {

@@ -1,13 +1,18 @@
 //! Home Assistant backups: what is in one (backup.json), and the files inside each part (homeassistant.tar.gz,
 //! share.tar.gz, an app's tar.gz…), also when the backup is protected with its key ("SecureTar", versions 1–3).
 //! Only read here; taking files out goes through the same safe writer as any archive.
-use crate::app::Resolved;
+use crate::app::{App, Resolved, User};
+use crate::error::{ApiError, ApiResult};
 use crate::jobs::Job;
+use crate::settings::Level;
 use anyhow::{anyhow, bail, Result};
+use axum::extract::State;
+use axum::Json;
 use serde_json::{json, Value};
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::Arc;
 
 const MAX_ENTRIES: usize = 200_000;
 
@@ -197,6 +202,200 @@ pub fn extract(job: &Job, outer: &Path, part: &str, password: &str, dest: &Resol
         count += 1;
     }
     Ok(count)
+}
+
+/// Take a single file out (to look at it, or to bring it back). Stops reading as soon as it is found.
+pub fn take_one(job: &Job, outer: &Path, part: &str, password: &str, entry: &str, dest: &Resolved) -> Result<()> {
+    let mut a = open_part(outer, part, password)?;
+    for e in a.entries().map_err(wrap)? {
+        job.checkpoint()?;
+        let mut e = e.map_err(wrap)?;
+        if !e.header().entry_type().is_file() || clean(&e.path().map_err(wrap)?.to_string_lossy()) != entry {
+            continue;
+        }
+        crate::peek::size_ok(job, e.size())?;
+        let short = entry.strip_prefix("data/").unwrap_or(entry);
+        let Some(t) = crate::archive::target_for(dest, short, &None) else { break };
+        let t = crate::archive::prepare_file(&t)?;
+        let mut budget = e.size();
+        return crate::archive::write_limited(job, &mut budget, &mut e, &t);
+    }
+    bail!(ApiError::not_found("That file isn't there any more."))
+}
+
+/// Files that change by themselves all the time and that Home Assistant leaves out of its backups:
+/// comparing them would only hide the changes that matter.
+fn passing(rel: &str) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    let l = name.to_lowercase();
+    rel.split('/').any(|p| p == "__pycache__" || p == ".git")
+        || rel.starts_with("tts/") || rel.starts_with("backups/") || rel.starts_with("tmp_backups/")
+        || l.ends_with(".db") || l.ends_with(".db-wal") || l.ends_with(".db-shm")
+        || l.ends_with(".log") || l.contains(".log.") || l.contains(".corrupt.") || l == ".ds_store" || l == ".ha_restore" || l == ".ha_version"
+}
+
+/// Is the file on disk exactly what `r` holds?
+fn same(mut r: impl Read, path: &Path) -> std::io::Result<bool> {
+    let mut f = File::open(path)?;
+    let (mut a, mut b) = (vec![0u8; 128 * 1024], vec![0u8; 128 * 1024]);
+    loop {
+        let n = r.read(&mut a)?;
+        if n == 0 {
+            return Ok(f.read(&mut b[..1])? == 0);
+        }
+        if f.read_exact(&mut b[..n]).is_err() || a[..n] != b[..n] {
+            return Ok(false);
+        }
+    }
+}
+
+const MAX_SHOWN: usize = 5000;
+
+/// What is different between a part of a backup and the same folder now. `see` says which files may be shown.
+pub fn compare(job: &Job, outer: &Path, part: &str, password: &str, now: &Resolved, see: &dyn Fn(&str) -> bool) -> Result<Value> {
+    let ha = part.starts_with("homeassistant.");
+    let mut a = open_part(outer, part, password)?;
+    let total = locate(outer, part)?.1;
+    job.add_total(total.max(1));
+    let (mut changed, mut gone, mut added, mut equal) = (Vec::new(), Vec::new(), Vec::new(), 0u64);
+    let mut known = std::collections::HashSet::new();
+    let mut more = false;
+    for e in a.entries().map_err(wrap)?.take(MAX_ENTRIES) {
+        job.checkpoint()?;
+        let mut e = e.map_err(wrap)?;
+        let name = clean(&e.path().map_err(wrap)?.to_string_lossy());
+        if !e.header().entry_type().is_file() {
+            continue;
+        }
+        // Home Assistant's own part keeps its files under "data/".
+        let rel = match name.strip_prefix("data/") {
+            Some(r) => r.to_string(),
+            None if ha => continue,
+            None => name.clone(),
+        };
+        if passing(&rel) || crate::archive::safe_rel(&rel).is_none() {
+            continue;
+        }
+        known.insert(rel.clone());
+        job.add_done(e.size() / 4 + 512);
+        if !see(&rel) {
+            continue;
+        }
+        job.set_current(&rel);
+        let p = now.full.join(&rel);
+        let size = e.size();
+        let meta = std::fs::symlink_metadata(&p);
+        let row = |now_size: Option<u64>, when: i64| json!({"name": rel, "entry": name, "size": size, "now": now_size, "modified": when});
+        match meta {
+            Ok(m) if m.is_file() => {
+                if m.len() == size && same(&mut e, &p).unwrap_or(false) {
+                    equal += 1;
+                } else if changed.len() < MAX_SHOWN {
+                    changed.push(row(Some(m.len()), crate::util::mtime(&m)));
+                } else {
+                    more = true;
+                }
+            }
+            Ok(_) => {}
+            Err(_) if gone.len() < MAX_SHOWN => gone.push(row(None, 0)),
+            Err(_) => more = true,
+        }
+    }
+    for e in walkdir::WalkDir::new(&now.full).follow_links(false).into_iter().filter_entry(|e| !matches!(e.file_name().to_str(), Some("__pycache__" | ".git"))).flatten().take(MAX_ENTRIES) {
+        if !e.file_type().is_file() {
+            continue;
+        }
+        let rel = e.path().strip_prefix(&now.full)?.to_string_lossy().to_string();
+        if known.contains(&rel) || passing(&rel) || !see(&rel) {
+            continue;
+        }
+        let Ok(m) = e.metadata() else { continue };
+        if added.len() < MAX_SHOWN {
+            added.push(json!({"name": rel, "now": m.len(), "modified": crate::util::mtime(&m)}));
+        } else {
+            more = true;
+        }
+    }
+    for l in [&mut changed, &mut gone, &mut added] {
+        l.sort_by(|a, b| a["name"].as_str().map(str::to_lowercase).cmp(&b["name"].as_str().map(str::to_lowercase)));
+    }
+    Ok(json!({"changed": changed, "gone": gone, "added": added, "same": equal, "root": now.vpath(), "more": more}))
+}
+
+#[derive(serde::Deserialize)]
+pub struct CompareQ {
+    path: String,
+    part: String,
+    #[serde(default)]
+    password: String,
+    /// The file to bring back (restore only).
+    #[serde(default)]
+    entry: String,
+}
+
+/// A wrong or missing key, told in the words the screens know.
+fn plain(e: anyhow::Error) -> anyhow::Error {
+    if e.is::<NeedsKey>() || e.is::<WrongKey>() { anyhow!(ApiError::bad(e.to_string())) } else { e }
+}
+
+pub async fn compare_job(State(app): State<Arc<App>>, user: User, Json(q): Json<CompareQ>) -> ApiResult<Json<Value>> {
+    let src = app.check(&user, &q.path, Level::View)?;
+    app.require_open(&user, &src)?;
+    let root = crate::peek::part_root(&app, &q.part).ok_or_else(|| ApiError::bad("This part can't be compared, because its folder isn't in Roost File Manager."))?;
+    let now = app.check(&user, &root, Level::View)?;
+    let (app2, admin) = (app.clone(), user.admin);
+    let job = app.jobs.start("compare", &user.id, &format!("Comparing {}", src.name()), move |job| {
+        // People who aren't admins never see protected files, not even their names.
+        let see = |rel: &str| admin || !app2.path_is_protected(&format!("{root}/{rel}"));
+        compare(job, &src.full, &q.part, &q.password, &now, &see).map(Some).map_err(plain)
+    });
+    Ok(Json(json!({"job": job.id})))
+}
+
+/// Bring one file back from a backup. What is there now goes to the recycle bin first.
+pub async fn restore_job(State(app): State<Arc<App>>, user: User, Json(q): Json<CompareQ>) -> ApiResult<Json<Value>> {
+    let src = app.check(&user, &q.path, Level::View)?;
+    app.require_open(&user, &src)?;
+    let root = crate::peek::part_root(&app, &q.part).ok_or_else(|| ApiError::bad("This part can't be compared, because its folder isn't in Roost File Manager."))?;
+    let rel = q.entry.strip_prefix("data/").unwrap_or(&q.entry).to_string();
+    if crate::archive::safe_rel(&rel).is_none() {
+        return Err(ApiError::bad("That path is not allowed."));
+    }
+    let to = app.check(&user, &format!("{root}/{rel}"), Level::Edit)?;
+    app.require_open(&user, &to)?;
+    let (app2, who, entry) = (app.clone(), user.clone(), q.entry.clone());
+    let job = app.jobs.start("restore", &user.id, &format!("Bringing back {}", to.name()), move |job| {
+        let (t, f) = crate::peek::fill(&app2, &who, |t| take_one(job, &src.full, &q.part, &q.password, &entry, t)).map_err(plain)?;
+        let res = (|| -> Result<()> {
+            let parent = to.full.parent().ok_or_else(|| anyhow!("bad path"))?;
+            std::fs::create_dir_all(parent)?;
+            crate::app::check_inside(&to.root.path, parent).map_err(|e| anyhow!(e))?;
+            let old = std::fs::symlink_metadata(&to.full).ok();
+            if old.as_ref().is_some_and(|m| m.is_dir()) {
+                bail!(ApiError::bad("There is a folder with that name now, so the file can't come back."));
+            }
+            // Ready beside its place first, so the old file only leaves when the new one is complete.
+            let tmp = to.full.with_file_name(format!(".rfm-part-{}", crate::util::random_id(6)));
+            std::fs::copy(&f, &tmp)?;
+            let put = (|| -> Result<()> {
+                if let Some(m) = &old {
+                    std::fs::set_permissions(&tmp, m.permissions())?;
+                    crate::bin::trash(&app2, &who, &to).map_err(|e| anyhow!(e))?;
+                }
+                std::fs::rename(&tmp, &to.full)?;
+                Ok(())
+            })();
+            if put.is_err() {
+                let _ = std::fs::remove_file(&tmp);
+            }
+            put
+        })();
+        let _ = std::fs::remove_dir_all(&t.full);
+        res?;
+        Ok(Some(json!({"path": to.vpath()})))
+    });
+    app.log(&user, "bring back", &format!("{root}/{rel}"), &q.path);
+    Ok(Json(json!({"job": job.id})))
 }
 
 // ---------- SecureTar versions 1 and 2: AES-128-CBC, key from 100 rounds of SHA-256 ----------

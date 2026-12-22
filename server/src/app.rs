@@ -56,6 +56,8 @@ pub struct App {
     pub events: crate::svc::Events,
     pub sizes: crate::svc::Sizes,
     pub rules: Store<Vec<crate::rules::Rule>>,
+    pub tags: Store<crate::tags::AllTags>,
+    pub photos: Store<crate::photos::Index>,
 }
 
 /// A path someone asked for, checked and placed inside one of the folders.
@@ -152,6 +154,8 @@ impl App {
             events: Default::default(),
             sizes: Default::default(),
             rules: Store::open(d.join("rules.json")),
+            tags: Store::open(d.join("tags.json")),
+            photos: Store::open(d.join("photos.json")),
             cfg,
         }
     }
@@ -166,6 +170,9 @@ impl App {
 
     /// What a person may do in a folder.
     pub fn level(&self, user: &User, root_id: &str) -> Level {
+        if root_id == crate::peek::ROOT {
+            return Level::View; // whose file it is, is checked in `check`
+        }
         let Some(root) = self.cfg.root(root_id) else { return Level::None };
         if !self.root_enabled(root_id) {
             return Level::None;
@@ -184,7 +191,11 @@ impl App {
         let trimmed = vpath.trim_matches('/');
         let mut parts = trimmed.split('/').filter(|p| !p.is_empty());
         let root_id = parts.next().ok_or_else(|| ApiError::bad("Choose a place first."))?;
-        let root = self.cfg.root(root_id).ok_or_else(|| ApiError::not_found("That place does not exist."))?.clone();
+        let root = if root_id == crate::peek::ROOT {
+            crate::peek::root(self)
+        } else {
+            self.cfg.root(root_id).ok_or_else(|| ApiError::not_found("That place does not exist."))?.clone()
+        };
         if !self.root_enabled(&root.id) {
             return Err(ApiError::forbidden("That place is switched off in Settings."));
         }
@@ -208,6 +219,10 @@ impl App {
     /// Resolve and check the person may do `need` there.
     pub fn check(&self, user: &User, vpath: &str, need: Level) -> ApiResult<Resolved> {
         let r = self.resolve(vpath)?;
+        // A file opened from an archive, backup or server belongs only to the person who opened it.
+        if r.root.id == crate::peek::ROOT && !crate::peek::is_owner(user, &r.rel) {
+            return Err(ApiError::not_found("That file isn't there any more."));
+        }
         let have = self.level(user, &r.root.id);
         if have < need || have == Level::None {
             return Err(match need {

@@ -704,6 +704,17 @@ pub async fn remote_get(State(app): State<Arc<App>>, user: User, AxPath(id): AxP
     Ok(Json(json!({"job": job.id})))
 }
 
+/// Fetch a single file, to look at it.
+pub fn take_one(app: &App, id: &str, password: &str, path: &str, dst: &Path, job: &Job, rt: &tokio::runtime::Handle) -> Result<()> {
+    let (p, mut c) = connect(app, id, password, rt)?;
+    let full = remote_path(&p, path)?;
+    let (dir, name) = full.rsplit_once('/').ok_or_else(|| anyhow!("bad path"))?;
+    let list = c.list(if dir.is_empty() { "/" } else { dir })?;
+    let e = list.iter().find(|e| e.name == name && !e.dir).ok_or_else(|| anyhow!(ApiError::not_found("That file isn't there any more.")))?;
+    crate::peek::size_ok(job, e.size)?;
+    c.get(&full, dst, job)
+}
+
 #[derive(Deserialize)]
 pub struct PutQ {
     sources: Vec<String>,

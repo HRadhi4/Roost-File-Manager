@@ -182,6 +182,7 @@ pub async fn rename(State(app): State<Arc<App>>, user: User, Json(q): Json<NameQ
         return Err(ApiError::forbidden("This holds protected files that would stop being protected under the new name. Keep the name, or ask an admin to change the protected list."));
     }
     std::fs::rename(&r.full, &to.full)?;
+    crate::tags::moved(&app, &r.vpath(), &to.vpath());
     app.log(&user, "rename", &r.vpath(), &q.name);
     Ok(Json(json!({"path": to.vpath()})))
 }
@@ -307,6 +308,14 @@ pub async fn rename_many(State(app): State<Arc<App>>, user: User, Json(q): Json<
         done += 1;
         undo.push(json!({"path": format!("{}/{}", r.parent_vpath().unwrap_or_default(), new), "name": old}));
     }
+    // In two steps, so names that swap places ("a" to "b", "b" to "c") don't mix.
+    let moves: Vec<(String, String, String)> = plan.iter().map(|(r, _, new)| (r.vpath(), format!("{}\n", r.vpath()), format!("{}/{}", r.parent_vpath().unwrap_or_default(), new))).collect();
+    for (from, between, _) in &moves {
+        crate::tags::moved(&app, from, between);
+    }
+    for (_, between, to) in &moves {
+        crate::tags::moved(&app, between, to);
+    }
     app.log(&user, "rename many", &q.paths[0], &format!("{} files", plan.len()));
     Ok(Json(json!({ "preview": preview, "undo": undo })))
 }
@@ -431,6 +440,7 @@ pub async fn transfer(State(app): State<Arc<App>>, user: User, Json(q): Json<Tra
                     }
                     Err(e) => return Err(e.into()),
                 }
+                crate::tags::moved(&app2, &s.vpath(), &landed);
             } else {
                 copy_with_progress(&app2, job, &s.full, &target, &s.vpath(), admin)?;
             }
@@ -490,6 +500,7 @@ pub async fn undo_transfer(State(app): State<Arc<App>>, user: User, Json(q): Jso
                 return Err(ApiError::forbidden("This holds protected files that would stop being protected under the new name. Keep the name, or ask an admin to change the protected list."));
             }
             std::fs::rename(&to.full, &from.full).map_err(|_| ApiError::bad("It couldn't go back. Move it by hand."))?;
+            crate::tags::moved(&app, &to.vpath(), &from.vpath());
         }
         undone += 1;
     }

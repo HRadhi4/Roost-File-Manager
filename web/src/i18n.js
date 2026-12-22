@@ -53,6 +53,9 @@ export function tJob(title) {
     [/^Copying (\d+) from the network$/, (m) => t("Copying {n} from the network", { n: m[1] })],
     [/^Copying (\d+) to the network$/, (m) => t("Copying {n} to the network", { n: m[1] })],
     [/^Copying (\d+) between servers$/, (m) => t("Copying {n} between servers", { n: m[1] })],
+    [/^Opening (.+)$/, (m) => t("Opening {name}", { name: m[1] })],
+    [/^Comparing (.+)$/, (m) => t("Comparing {name}", { name: m[1] })],
+    [/^Bringing back (.+)$/, (m) => t("Bringing back {name}", { name: m[1] })],
     [/^Cleaning (.+)$/, (m) => t("Cleaning {name}", { name: m[1] })],
     [/^Sending (.+) to the network$/, (m) => t("Sending {name} to the network", { name: m[1] })],
   ];

@@ -7,6 +7,10 @@ export const S = {
   selection: new Set(),
   selecting: false,
   jobs: [],
+  /** Your tags, and which files and folders have them. */
+  tags: { tags: [], files: {} },
+  /** The photos being swiped through when they come from Photos and not from one folder. */
+  gallery: null,
 };
 
 const subs = new Set();

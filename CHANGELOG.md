@@ -2,7 +2,17 @@
 
 ## Coming next
 
-- CSV and TSV files open as a table, like Excel, with a button to switch to the code editor and back.
+- Markdown (MD) files open as a finished page: headings, lists, tables, ticks and pictures, with a button to the code editor.
+- CSV tables can be changed: tap a cell, type and save. Add rows, undo, sort by any column and find words. Sorting and finding work in Excel sheets too.
+- Open a file straight from a server or NAS, or from inside a ZIP or a Home Assistant backup, without copying it out first. Folders inside archives can be opened too.
+- Backups: Compare with now shows what is different, missing or new since then, line by line, and brings back single files (the file you have now goes to the bin).
+- Tags: put a name and a colour on files and folders, and see everything with one tag together. Tags, favourites and recent files now follow when something is renamed or moved.
+- Log viewer: errors in red, warnings in yellow, buttons to show only those, find, and new lines as they are written.
+- Photos by the month they were taken, or on a map. The map is part of the App, so nothing about your photos leaves your home.
+- Fixed: the Save button at the top of the code editor did nothing on phones.
+- Fixed: in Arabic, file names at the top of a page were cut down to one letter, and names like "50% off" were turned around.
+- Fixed: folders and files with a % sign in the name didn't open.
+- CSV and TSV files open as a table, like Excel, with a button to the code editor and back.
 - Text files (MD, TXT, CSV and others) open from the Documents page and from search; before, they were downloaded instead.
 - Text files saved by Excel or Notepad in Arabic and other languages open too, and saving keeps them the way they were.
 - Text files over 5 MB open to look at their first part, instead of downloading.

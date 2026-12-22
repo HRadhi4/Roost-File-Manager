@@ -33,6 +33,7 @@
     "pdfjs-dist": "^6.5.438"
   },
   "dependencies": {
+    "@lezer/markdown": "^1.8.3",
     "@replit/codemirror-indentation-markers": "^6.5.3",
     "docx-preview": "^0.4.1",
     "jszip": "^3.10.2"

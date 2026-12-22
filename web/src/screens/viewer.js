@@ -5,7 +5,8 @@ import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, toast, ask } 
 import { S, nameOf, parentOf, canEdit, canUpload, changed, sortEntries } from "../state.js";
 import { addFiles } from "../upload.js";
 import { go, isTablet, backBtn } from "../main.js";
-import { guarded, fail, download, prettyPath, shareLink, photoRows } from "../actions.js";
+import { guarded, fail, download, prettyPath, shareLink, photoRows, viewerOf, openEntry } from "../actions.js";
+import { logViewer } from "./logview.js";
 import { archiveScreen } from "./archive.js";
 import { pageMenu } from "../help.js";
 
@@ -21,7 +22,7 @@ export function viewerScreen(path) {
   guarded(() => get("entry", { path }))
     .then((e) => {
       const s = { ...e, path };
-      const view = { image: imageViewer, svg: svgViewer, sound: soundViewer, video: videoViewer, pdf: pdfViewer, office: officeViewer, drawing: drawingViewer, zip: (x) => ({ el: archiveScreen(x) }) }[e.kind];
+      const view = { image: imageViewer, svg: svgViewer, sound: soundViewer, video: videoViewer, pdf: pdfViewer, office: officeViewer, drawing: drawingViewer, zip: (x) => ({ el: archiveScreen(x) }), md: mdViewer, log: logViewer }[viewerOf(e)];
       if (!view) return go(`files/${parentOf(path)}`);
       const v = view(s);
       cleanup = v.cleanup || cleanup;
@@ -182,7 +183,7 @@ function imageViewer(e) {
     nextB.hidden = idx >= list.length - 1;
   };
   marks();
-  folderOf(e, "image").then((l) => { list = l; idx = Math.max(0, list.findIndex((x) => x.path === e.path)); marks(); drawPanel(); preload(); });
+  folderOf(e, "image").then((l) => { list = l; idx = Math.max(0, list.findIndex((x) => x.path === e.path)); marks(); if (st.info) drawPanel(); preload(); });
   const preload = () => [idx - 1, idx + 1].forEach((n) => { if (list[n]) new Image().src = url("raw", { path: list[n].path }); });
 
   // Zoom: pinch with two fingers or double-tap; drag to look around a zoomed picture.
@@ -355,6 +356,8 @@ const extOf = (n) => (n.includes(".") ? n.split(".").pop().toUpperCase() : "");
 let volumeNow = 1;
 
 async function folderOf(e, kind) {
+  // Opened from Photos: swiping goes through those photos, in that order.
+  if (kind === "image" && S.gallery?.some((x) => x.path === e.path)) return S.gallery;
   try {
     const r = await get("list", { path: parentOf(e.path) });
     const hide = !S.prefs.show_hidden;
@@ -728,24 +731,42 @@ function pdfViewer(e) {
 }
 
 // ---------- Word, Excel and PowerPoint: a look-only preview ----------
+/** Viewers of files that are text too get a button to the code editor: in the header, or on its own line on a phone. */
+function codeButton(e, tools) {
+  if (!e.editable) return null;
+  const run = () => go(`edit/${e.path}`, { replace: true });
+  if (isTablet()) return ibtn(t("Open in the code editor"), "file-code", run);
+  tools.hidden = false;
+  tools.append(btn(t("Open in the code editor"), run, "sm", "file-code"));
+  return null;
+}
+const toolLine = () => h("div", { class: "row-flex", style: { gap: "8px", justifyContent: "flex-end", padding: "10px 20px 0" }, hidden: true });
+
+function mdViewer(e) {
+  const root = h("div", { class: "screen" });
+  const box = h("div", { class: "md-page" }, h("div", { class: "empty" }, t("Opening…")));
+  const tools = toolLine();
+  root.append(header(e.name, prettyPath(parentOf(e.path)), [codeButton(e, tools), ibtn(t("Download"), "download", () => download(e.path))], "md"), tools, h("div", { class: "scroll" }, box));
+  (async () => {
+    const f = await guarded(() => get("text", { path: e.path }));
+    if (!f) return history.back();
+    const m = await import("./markdown.js");
+    box.replaceChildren(m.markdownView(f.content, e.path, async (path) => { try { openEntry({ ...(await get("entry", { path })), path }); } catch (er) { fail(er); } }),
+      f.cut ? h("div", { class: "muted" }, t("First part only")) : null);
+  })().catch((er) => box.replaceChildren(h("div", { class: "empty" }, icon("warning", 48, 0.3), t(er.message))));
+  return { el: root };
+}
+
 function officeViewer(e) {
+  const ext = e.name.toLowerCase().split(".").pop();
+  if (ext === "csv" || ext === "tsv") return csvViewer(e);
   const root = h("div", { class: "screen" });
   const box = h("div", { class: "office-box" }, h("div", { class: "empty" }, t("Opening…")));
   // Bigger / Smaller (Word only) sit on their own line, so the name at the top is never squeezed.
-  const tools = h("div", { class: "row-flex", style: { gap: "8px", justifyContent: "flex-end", padding: "10px 20px 0" }, hidden: true });
-  // CSV is text too: the same file can be opened in the code editor (which has a button back to the table).
-  const toCode = () => go(`edit/${e.path}`, { replace: true });
-  const right = [e.editable && isTablet() ? ibtn(t("Open in the code editor"), "file-code", toCode) : null, ibtn(t("Download"), "download", () => download(e.path))];
-  if (e.editable && !isTablet()) { tools.hidden = false; tools.append(btn(t("Open in the code editor"), toCode, "sm", "file-code")); }
-  root.append(header(e.name, bytes(e.size), right), tools, h("div", { class: "scroll" }, box));
+  const tools = toolLine();
+  root.append(header(e.name, bytes(e.size), ibtn(t("Download"), "download", () => download(e.path))), tools, h("div", { class: "scroll" }, box));
   let undo = () => {};
-  const ext = e.name.toLowerCase().split(".").pop();
   (async () => {
-    if (ext === "csv" || ext === "tsv") {
-      // Read by the server, so files saved by Excel in any language come out right.
-      const f = await guarded(() => get("text", { path: e.path }));
-      return (await import("./office.js")).csvView(f.content, box, f.cut);
-    }
     if (e.size > 80e6) throw new Error(t("This file is too big to preview. Download it to open it."));
     const buf = await (await fetch(url("raw", { path: e.path }))).arrayBuffer();
     const m = await import("./office.js");
@@ -755,6 +776,40 @@ function officeViewer(e) {
   })().catch((er) => box.replaceChildren(h("div", { class: "empty" }, icon("warning", 48, 0.3), er.message && !/zip|central directory|end of/i.test(er.message) ? er.message : t("This file can't be shown. Download it to open it."),
     btn(t("Download"), () => download(e.path), "primary", "download"))));
   return { el: root, cleanup: () => undo() };
+}
+
+/** CSV as a table you can change: tap a cell, type, and save. */
+function csvViewer(e) {
+  const root = h("div", { class: "screen" });
+  const box = h("div", { class: "office-box" }, h("div", { class: "empty" }, t("Opening…")));
+  const tools = toolLine();
+  let table = null;
+  const save = ibtn(t("Save"), "save", () => table?.save(), { class: "primary" });
+  const undo = ibtn(t("Undo"), "undo", () => table?.undo());
+  save.hidden = undo.hidden = true;
+  // Leaving with changes that aren't saved asks first, as in the code editor.
+  const leave = async (then) => {
+    if (table?.dirty()) {
+      const a = await ask(t("Save your changes?"), t("You changed {name}.", { name: e.name }), [{ label: t("Save"), value: "save", cls: "primary" }, { label: t("Don't save"), value: "drop", cls: "danger" }, { label: t("Keep editing"), value: null }]);
+      if (!a || (a === "save" && !(await table.save()))) return;
+    }
+    then();
+  };
+  const toCode = () => leave(() => go(`edit/${e.path}`, { replace: true }));
+  const code = !e.editable ? null : isTablet() ? ibtn(t("Open in the code editor"), "file-code", toCode) : (tools.append(btn(t("Open in the code editor"), toCode, "sm", "file-code")), tools.hidden = false, null);
+  root.append(h("div", { class: "pad" }, h("div", { class: "row-flex head" }, backBtn(() => leave(() => (history.length > 1 ? history.back() : go("files")))),
+    h("div", { class: "grow ttl" }, h("h1", { class: "title small nm", title: e.name, "data-name": e.name }, e.name), h("span", { class: "muted" }, bytes(e.size))),
+    undo, save, code, isTablet() ? ibtn(t("Download"), "download", () => download(e.path)) : null, pageMenu("table", [isTablet() ? null : { label: t("Download"), icon: "download", run: () => download(e.path) }]))),
+    tools, h("div", { class: "scroll" }, box));
+  const warn = (ev) => { if (table?.dirty()) { ev.preventDefault(); ev.returnValue = ""; } };
+  window.addEventListener("beforeunload", warn);
+  (async () => {
+    // Read by the server, so files saved by Excel in any language come out right.
+    const f = await guarded(() => get("text", { path: e.path }));
+    if (!f) return history.back();
+    table = (await import("./table.js")).csvTable(f, box, { path: e.path, onState: (dirty) => { save.hidden = undo.hidden = !dirty; } });
+  })().catch((er) => box.replaceChildren(h("div", { class: "empty" }, icon("warning", 48, 0.3), t(er.message))));
+  return { el: root, cleanup: () => window.removeEventListener("beforeunload", warn) };
 }
 
 // ---------- drawings: DXF in full, DWG by its saved preview ----------

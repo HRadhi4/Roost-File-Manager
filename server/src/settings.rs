@@ -80,6 +80,9 @@ impl Default for Settings {
 pub struct Favourite {
     pub path: String,
     pub label: String,
+    /// A folder (true) or a file (false); older favourites don't say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dir: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]

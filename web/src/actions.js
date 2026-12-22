@@ -69,11 +69,16 @@ export function unlock(path) {
 }
 
 // ---------- opening ----------
-export const VIEWABLE = new Set(["image", "svg", "video", "sound", "pdf", "office", "drawing", "zip"]);
+const VIEWABLE = new Set(["image", "svg", "video", "sound", "pdf", "office", "drawing", "zip"]);
+/** Which viewer opens a file, or null when it opens in the code editor (or can only be downloaded). */
+export const viewerOf = (e) => (/\.(md|markdown)$/i.test(e.name) ? "md" : /\.log(\.(\d+|old|fault|bak|txt))?$/i.test(e.name) ? "log" : VIEWABLE.has(e.kind) ? e.kind : null);
+/** Opened straight from an archive, a backup or a server: kept only for a while, and only to look at. */
+export const isPeek = (path) => path.startsWith("peek/");
 
-export function openEntry(e) {
+export function openEntry(e, { gallery = null } = {}) {
   if (e.dir) return go(`files/${e.path}`);
-  post("recent", { path: e.path, what: e.editable && !VIEWABLE.has(e.kind) ? "Edited" : "Opened" }).catch(() => {});
+  S.gallery = gallery;
+  if (!isPeek(e.path)) post("recent", { path: e.path, what: e.editable && !viewerOf(e) ? "Edited" : "Opened" }).catch(() => {});
   if (e.protected) {
     (async () => {
       const st = await get("entry", { path: e.path });
@@ -81,9 +86,35 @@ export function openEntry(e) {
     })().catch(fail);
     return;
   }
-  if (VIEWABLE.has(e.kind)) return go(`view/${e.path}`);
+  if (viewerOf(e)) return go(`view/${e.path}`);
   if (e.editable) return go(`edit/${e.path}`);
+  if (isPeek(e.path)) toast(t("This kind of file can't be shown here, so it is downloaded."));
   download(e.path);
+}
+
+/** Open one file from inside an archive or backup, or from a server, without copying it to a folder first. */
+let peeking = false;
+export async function peek(what, size = 0) {
+  if (peeking) return;
+  if (size > 2e9) return toast(t("This file is too big to open from here. Copy it to a folder first."), { bad: true, ms: 7000 });
+  peeking = true;
+  const slow = setTimeout(() => toast(t("Opening…"), { ms: 3000 }), 400);
+  const end = () => { peeking = false; clearTimeout(slow); };
+  try {
+    const r = await guarded(() => post("peek", what));
+    if (!r) return end();
+    track(r.job, { quick: true, quiet: true, onStop: end, onDone: async (res) => {
+      end();
+      try { openEntry({ ...(await get("entry", { path: res.path })), path: res.path }); } catch (e) { fail(e); }
+    } });
+  } catch (e) { end(); fail(e); }
+}
+
+/** After things were renamed or moved: favourites, recent files and tags follow on the server, so read them again. */
+export async function afterMove() {
+  const [p] = await Promise.all([get("prefs").catch(() => null), import("./tags.js").then((m) => m.loadTags())]);
+  if (p) S.prefs = p;
+  changed();
 }
 
 export function download(path) {
@@ -113,7 +144,7 @@ export async function newFile(dir) {
 export async function renameOne(path) {
   const name = await askText(t("Rename"), t("New name"), nameOf(path), t("Rename"));
   if (!name || name === nameOf(path)) return;
-  try { await guarded(() => post("rename", { path, name })); changed(); } catch (e) { fail(e); }
+  try { await guarded(() => post("rename", { path, name })); await afterMove(); } catch (e) { fail(e); }
 }
 
 /** Rename many files at once (the Rename mockup). */
@@ -161,7 +192,7 @@ export function renameMany(paths) {
           close();
           S.selection.clear();
           S.selecting = false;
-          changed();
+          await afterMove();
           toast(t("Renamed {n} files.", { n: paths.length }), { ms: 15000, action: { label: t("Undo"), run: () => undoRename(r.undo) } });
         } catch (e) { fail(e); }
       }, "primary big", "pencil"),
@@ -172,7 +203,7 @@ export function renameMany(paths) {
 
 async function undoRename(undo) {
   for (const u of undo || []) await post("rename", u).catch(() => {});
-  changed();
+  await afterMove();
 }
 
 // ---------- deleting (to the bin, with undo) ----------
@@ -225,13 +256,13 @@ export async function paste(dest, clip = S.clipboard) {
     track(r.job, {
       quiet: true,
       onDone: (res) => {
-        changed();
+        op === "move" ? afterMove() : changed();
         const placed = res?.placed || [];
         const where = prettyPath(dest);
         const msg = op === "move" ? t("Moved {n} to {place}.", { n: placed.length, place: where }) : t("Copied {n} to {place}.", { n: placed.length, place: where });
         // Undo: copies go to the bin; moved things go back where they were.
         toast(msg, placed.length ? { ms: 12000, action: { label: t("Undo"), run: () => post("transfer/undo", { op, placed })
-          .then((u) => { toast(op === "move" ? t("Put back where it was.") : t("The copies are in the bin.")); changed(); return u; })
+          .then((u) => { toast(op === "move" ? t("Put back where it was.") : t("The copies are in the bin.")); afterMove(); return u; })
           .catch(fail) } } : {});
       },
     });
@@ -367,6 +398,8 @@ const line = (a, b) => h("div", { class: "row-flex" }, h("span", { class: "muted
 
 export function prettyPath(p) {
   if (!p) return "";
+  // A file opened from an archive, backup or server: its private folder names mean nothing to people.
+  if (isPeek(p)) return [t("Preview"), ...p.split("/").slice(3)].join(isRtl() ? " ‹ " : " › ");
   const [root, ...rest] = p.split("/");
   return [rootLabel(root), ...rest].join(isRtl() ? " ‹ " : " › ");
 }
@@ -390,6 +423,7 @@ export function moreSheet(e, dir, { skip = [] } = {}) {
     canEdit(p) && [isHidden(p) ? t("Show it again") : t("Hide"), isHidden(p) ? "eye" : "eye-off", () => hidePaths([p], !isHidden(p))],
     parentOf(p) && parentOf(p) !== dir && [t("Open its folder"), "folder", () => go(`files/${parentOf(p)}`)],
     [isFav(p) ? t("Remove from favourites") : t("Add to favourites"), "star", () => toggleFav(p, !!e.dir)],
+    [t("Tags"), "palette", () => import("./tags.js").then((m) => m.tagSheet([p]))],
     [t("Details"), "info", () => details(p)],
     canEdit(p) && [t("Delete"), "bin", () => deletePaths([p]), "danger"],
   ].filter(Boolean).filter(([label]) => !skip.includes(label));
@@ -429,7 +463,7 @@ export async function hidePaths(paths, hide = true) {
   }
   S.selection.clear();
   S.selecting = false;
-  changed();
+  await afterMove();
   if (!done) return;
   toast(hide ? t("Hidden. Turn on Show hidden files in View to see it again.") : t("It shows again."), hide ? {
     ms: 8000,

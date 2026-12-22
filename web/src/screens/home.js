@@ -7,6 +7,7 @@ import { go, tabbar, isTablet } from "../main.js";
 import { openEntry, prettyPath, removeFav, openFav, favIsDir } from "../actions.js";
 import { placeIcon, PLACE_NOTE } from "./browse.js";
 import { COLLECTIONS } from "./collection.js";
+import { dot } from "../tags.js";
 import { pageMenu, networkFolderGuide } from "../help.js";
 
 const KIND_LABEL = { pictures: "Pictures", videos: "Videos", sounds: "Sounds", documents: "Documents", archives: "Archives", drawings: "Drawings", code: "Code", other: "Other files" };
@@ -107,6 +108,8 @@ export function homeScreen() {
           // No Edit button: press and hold a favourite to start. Done only shows while removing.
           favEdit ? h("button", { class: "linkbtn", onclick: () => editFavs(false) }, t("Done")) : null),
         h("div", { style: { display: "grid", gridTemplateColumns: `repeat(${tablet ? 4 : 2}, minmax(0,1fr))`, gap: "10px" } }, favs.map(favTile))) : null,
+      S.tags.tags.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } }, h("h2", { class: "sub" }, t("Tags")),
+        h("div", { class: "row-flex wrap", style: { gap: "8px" } }, S.tags.tags.map((x) => h("button", { class: "chip", onclick: () => go(`tag/${x.id}`) }, dot(x.color, 12), x.name)))) : null,
       // Storage on the left and recent files on the right (one under the other on a phone).
       tablet ? h("div", { class: "home-pair" + (recent.length ? "" : " one") }, storage, recentCard) : storage,
       favs.length ? null : h("div", { class: "muted", style: { fontSize: "13px" } }, t("Tip: press and hold a folder, then More › Add to favourites, to keep it on this page."))),

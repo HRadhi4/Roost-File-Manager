@@ -11,7 +11,7 @@ let card = null;
 export function startJobWatch() {}
 
 export function track(id, opts = {}) {
-  watching.set(id, opts);
+  watching.set(id, { ...opts, since: Date.now() });
   tick();
 }
 
@@ -32,7 +32,8 @@ async function tick() {
     let j;
     try { j = await get(`jobs/${id}`); } catch { watching.delete(id); continue; }
     if (j.state === "running") {
-      show(j);
+      // Something that takes only a moment (opening a file from a server) doesn't flash the card.
+      if (Date.now() - opts.since > (opts.quick ? 700 : 0)) show(j);
       continue;
     }
     watching.delete(id);
@@ -41,14 +42,16 @@ async function tick() {
       opts.onDone?.(j.result);
     } else if (j.state === "failed") toast(j.error?.startsWith("It stopped: ") ? `${t("It stopped:")} ${j.error.slice(12)}` : t(j.error || "It stopped."), { bad: true, ms: 8000 });
     else toast(t("Stopped."));
-    changed();
+    if (j.state !== "done") opts.onStop?.(j);
+    if (!opts.quick) changed();
   }
   if (!watching.size) {
     card?.remove();
     card = null;
     return;
   }
-  timer = setTimeout(tick, 700);
+  const young = [...watching.values()].some((o) => o.quick && Date.now() - o.since < 2000);
+  timer = setTimeout(tick, young ? 150 : 700);
 }
 
 function show(j) {

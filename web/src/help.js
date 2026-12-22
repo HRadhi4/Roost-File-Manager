@@ -50,11 +50,40 @@ const HELP = {
   ],
   archive: [
     ["file-zip", "See what is inside a ZIP, RAR or other archive without opening it."],
+    ["eye", "Tap a folder to go into it, or a file to look at it without extracting it."],
     ["download", "Extract all here, or tick some files and extract only those."],
+    ["compare", "In a Home Assistant backup, Compare with now shows what changed since, and brings back single files."],
   ],
   viewer: [
     ["image", "Look at the file. Download keeps a copy on this phone or computer."],
     ["share", "Share makes a link others can open without signing in."],
+  ],
+  md: [
+    ["eye", "The text is shown as a finished page. Tap a link to another file to open it."],
+    ["file-code", "Open in the code editor shows the text itself, to change it."],
+  ],
+  table: [
+    ["pencil", "Tap a cell to change it. Enter goes to the next one down, and Save keeps your changes."],
+    ["sort", "Tap a column's letter to sort by it, again for the other way round, and once more to stop."],
+    ["search", "Find shows only the rows that hold your words."],
+  ],
+  log: [
+    ["warning", "Errors are red and warnings are yellow. The buttons at the top show only those."],
+    ["play", "While Live is on, new lines show as soon as they are written."],
+    ["arrow-up", "Scroll to the top for older lines."],
+  ],
+  photos: [
+    ["image", "Your photos by the month they were taken. Tap one, then swipe to see the others."],
+    ["search", "On a map groups them by place. The map is inside this App, so no one learns where you have been."],
+    ["more", "Press and hold a photo for everything else you can do with it."],
+  ],
+  tag: [
+    ["palette", "Everything with this tag, wherever it is kept."],
+    ["more", "Press and hold a file, then More › Tags, to put a tag on it or take it off."],
+  ],
+  diff: [
+    ["compare", "Red lines were in the backup and are gone now. Green lines are new since then."],
+    ["history", "Bring it back puts the whole file back as it was in the backup."],
   ],
   music: [
     ["music", "The other songs in this folder play one after another."],

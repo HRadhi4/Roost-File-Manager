@@ -3,9 +3,9 @@ import { get, post } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago } from "../ui.js";
 import { S, nameOf, parentOf } from "../state.js";
-import { go, isTablet } from "../main.js";
+import { go, goBack, isTablet } from "../main.js";
 import { pageMenu } from "../help.js";
-import { guarded, fail, prettyPath } from "../actions.js";
+import { guarded, fail, prettyPath, isPeek } from "../actions.js";
 
 import { EditorState, Compartment } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, crosshairCursor, highlightTrailingWhitespace } from "@codemirror/view";
@@ -29,7 +29,10 @@ import { unifiedMergeView } from "@codemirror/merge";
 
 const LANG = { yaml, yml: yaml, json, js: javascript, mjs: javascript, ts: () => javascript({ typescript: true }), py: python, css, html, htm: html, md: markdown, svg: html, xml: html };
 
-const roostHighlight = HighlightStyle.define([
+/** The colours for a file, by its ending. */
+export const languageOf = (name) => { const l = LANG[name.split(".").pop().toLowerCase()]; return l ? [l()] : []; };
+
+export const roostHighlight = HighlightStyle.define([
   { tag: [tags.propertyName, tags.definition(tags.propertyName), tags.keyword], color: "var(--hl-key)" },
   { tag: [tags.string, tags.special(tags.string)], color: "var(--hl-str)" },
   { tag: [tags.number, tags.bool, tags.null, tags.atom, tags.literal, tags.variableName, tags.content, tags.attributeValue], color: "var(--hl-val)" },
@@ -39,7 +42,7 @@ const roostHighlight = HighlightStyle.define([
   { tag: tags.meta, color: "var(--k-sound)" },
 ]);
 
-const theme = EditorView.theme({
+export const theme = EditorView.theme({
   "&": { backgroundColor: "var(--card)", color: "var(--ink)", height: "100%" },
   ".cm-content": { caretColor: "#C27A12", padding: "16px 0" },
   ".cm-cursor": { borderLeftColor: "#C27A12", borderLeftWidth: "2px" },
@@ -354,7 +357,8 @@ export function editorScreen(path) {
   }
 
   const extraTools = () => [[t("Go to line"), "arrow-right", () => gotoLine(view)], [t("Tidy spacing"), "menu", tidy], [t("Compare with older copy"), "compare", olderVersions],
-    ...(["csv", "tsv"].includes(ext) ? [[t("Show as a table"), "grid", () => leave(() => go(`view/${path}`, { replace: true }))]] : [])];
+    ...(["csv", "tsv"].includes(ext) ? [[t("Show as a table"), "grid", toView]] : ["md", "markdown"].includes(ext) ? [[t("Show as a page"), "eye", toView]] : [])];
+  const toView = () => leave(() => go(`view/${path}`, { replace: true }));
   const tools = () => h("div", { class: "seg hide-kiosk", style: { gap: "2px" } },
     [[t("Undo"), "undo", () => { undo(view); view.focus(); }], [t("Redo"), "redo", () => { redo(view); view.focus(); }], [t("Find and replace"), "search", () => openSearchPanel(view)],
       [t("Select more"), "expand", () => selectMore(view)], ...extraTools()].map(([l, ic, fn]) => ibtn(l, ic, fn, { class: "bare" })));
@@ -421,7 +425,7 @@ export function editorScreen(path) {
           roomy && haTools && reloadLabel(path) ? ibtn(reloadLabel(path), "refresh", reloadNow) : null,
           !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null, pageMenu("editor", roomy ? haMenu().filter((x) => x.icon === "text") : haMenu()))
       : h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
-          h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, !st.readOnly ? ibtn(t("Save"), () => save(), "save", { class: "primary" }) : null, pageMenu("editor", haMenu())),
+          h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, !st.readOnly ? ibtn(t("Save"), "save", () => save(), { class: "primary" }) : null, pageMenu("editor", haMenu())),
           Object.assign(subLine(), { style: "font-size:13px;margin-top:-6px" }),
           h("div", { class: "row-flex wrap toolrow", style: { gap: "8px" } }, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null));
     const keys = h("div", { class: "keys hide-kiosk", "aria-label": t("Typing helpers") },
@@ -439,7 +443,7 @@ export function editorScreen(path) {
     view.focus();
   }
 
-  const back = () => leave(() => go(`files/${parentOf(path)}`));
+  const back = () => leave(() => (isPeek(path) ? goBack() : go(`files/${parentOf(path)}`)));
   async function leave(then) {
     if (st.dirty) {
       const a = await ask(t("Save your changes?"), t("You changed {name}.", { name }), [{ label: t("Save"), value: "save", cls: "primary" }, { label: t("Don't save"), value: "drop", cls: "danger" }, { label: t("Keep editing"), value: null }]);

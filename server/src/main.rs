@@ -17,6 +17,10 @@ mod ha;
 mod imgedit;
 mod jobs;
 mod net;
+mod peek;
+mod photos;
+mod tags;
+mod logs;
 mod rules;
 mod search;
 mod serve;
@@ -63,7 +67,7 @@ fn cache_rule(path: &str) -> &'static str {
     let hashed = stem.rsplit_once('-').is_some_and(|(_, h)| h.len() == 8 && h.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()));
     if hashed {
         "public, max-age=31536000, immutable"
-    } else if path.starts_with("fonts/") {
+    } else if path.starts_with("fonts/") || path.starts_with("map/") {
         "public, max-age=604800"
     } else {
         "no-cache"
@@ -112,6 +116,14 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/upload/start", post(upload::start))
         .route("/api/upload/{id}", get(upload::status).put(upload::chunk).delete(upload::cancel))
         .route("/api/upload/{id}/finish", post(upload::finish))
+        .route("/api/peek", post(peek::open))
+        .route("/api/backup/compare", post(backup::compare_job))
+        .route("/api/backup/restore", post(backup::restore_job))
+        .route("/api/photos", get(photos::list))
+        .route("/api/tags", get(tags::list).post(tags::save))
+        .route("/api/tags/set", post(tags::set))
+        .route("/api/tags/{id}", get(tags::files).delete(tags::remove))
+        .route("/api/log", get(logs::read))
         .route("/api/archive/list", post(archive::list))
         .route("/api/archive/extract", post(archive::extract_job))
         .route("/api/archive/create", post(archive::create_job))
@@ -189,6 +201,7 @@ async fn main() {
     let _ = std::fs::create_dir_all(&cfg.data);
     tracing::info!(mode = ?cfg.mode, roots = cfg.roots.len(), "Roost File Manager {}", env!("CARGO_PKG_VERSION"));
     let app = Arc::new(App::new(cfg.clone()));
+    peek::tidy(&app, true);
 
     // Tidy up now and every hour: old bin items, half-finished temporary files.
     {
@@ -198,6 +211,7 @@ async fn main() {
                 let a = app.clone();
                 let _ = tokio::task::spawn_blocking(move || {
                     bin::purge_old(&a);
+                    peek::tidy(&a, false);
                     if let Ok(rd) = std::fs::read_dir(a.data("tmp")) {
                         for e in rd.flatten() {
                             if e.metadata().and_then(|m| m.modified()).map(|t| t.elapsed().unwrap_or_default().as_secs() > 3600).unwrap_or(false) {

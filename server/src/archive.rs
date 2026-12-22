@@ -363,6 +363,17 @@ pub fn extract(job: &Job, src: &Path, name: &str, dest: &Resolved, password: &st
     Ok(count)
 }
 
+/// Take a single file out, to look at it.
+pub fn take_one(job: &Job, src: &Path, name: &str, dest: &Resolved, password: &str, entry: &str) -> Result<()> {
+    let size = list_entries(src, name, password)?.iter().find(|e| e.name == entry && !e.dir).map(|e| e.size);
+    let Some(size) = size else { bail!(ApiError::not_found("That file isn't there any more.")) };
+    if size > crate::peek::MAX {
+        bail!(ApiError::bad("This file is too big to open from here. Copy it to a folder first."));
+    }
+    extract(job, src, name, dest, password, Some(vec![entry.to_string()]))?;
+    Ok(())
+}
+
 #[derive(Deserialize)]
 pub struct ExtractQ {
     path: String,

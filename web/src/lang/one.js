@@ -2,6 +2,13 @@
 // a message missing here keeps its usual words (Chinese needs none).
 export const ONE = {
   en: {
+    "{n} photos": "1 photo",
+    "{n} photos don't say where they were taken.": "1 photo doesn't say where it was taken.",
+    "{n} rows": "1 row",
+    "{n} more lines": "1 more line",
+    "{n} files are the same. The database and logs are left out.": "1 file is the same. The database and logs are left out.",
+    "Show {n} hidden files that differ too": "Show 1 hidden file that differs too",
+    "{n} items are tagged {tag}.": "1 item is tagged {tag}.",
     "By {who} · {n} downloads · ends {when}": "By {who} · 1 download · ends {when}",
     "Deleted {when} · goes in {n} days": "Deleted {when} · goes in 1 day",
     "Files stay {n} days, then go for good": "Files stay 1 day, then go for good",
@@ -34,6 +41,14 @@ export const ONE = {
     "{n} days ago": "1 day ago",
   },
   es: {
+    "{n} photos": "1 foto",
+    "{n} photos don't say where they were taken.": "1 foto no indica dónde se hizo.",
+    "{n} rows": "1 fila",
+    "{n} found": "1 encontrada",
+    "{n} more lines": "1 línea más",
+    "{n} files are the same. The database and logs are left out.": "1 archivo es igual. La base de datos y los registros no se incluyen.",
+    "Show {n} hidden files that differ too": "Mostrar 1 archivo oculto que también cambia",
+    "{n} items are tagged {tag}.": "1 elemento tiene la etiqueta {tag}.",
     "By {who} · {n} downloads · ends {when}": "Por {who} · 1 descarga · termina {when}",
     "Deleted {when} · goes in {n} days": "Borrado {when} · se va en 1 día",
     "Extract {n} selected here": "Extraer aquí 1 elegido",
@@ -92,6 +107,11 @@ export const ONE = {
     "keeps only the newest {n}": "оставляет только самый новый",
   },
   ar: {
+    "{n} photos": "صورة واحدة",
+    "{n} photos don't say where they were taken.": "صورة واحدة لا تذكر مكان التقاطها.",
+    "{n} more lines": "سطر واحد آخر",
+    "Show {n} hidden files that differ too": "اعرض ملفًا مخفيًا واحدًا مختلفًا أيضًا",
+    "{n} items are tagged {tag}.": "أُضيف الوسم {tag} إلى عنصر واحد.",
     "By {who} · {n} downloads · ends {when}": "من {who} · تنزيل واحد · ينتهي {when}",
     "Deleted {when} · goes in {n} days": "حُذف {when} · يُزال بعد يوم واحد",
     "Extract {n} selected here": "فك العنصر المختار هنا",

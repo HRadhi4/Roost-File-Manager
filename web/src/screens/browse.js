@@ -3,12 +3,13 @@
 import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle, swap, nameText } from "../ui.js";
+import { tagDots, tagSheet, loadTags, dot } from "../tags.js";
 import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel, sortEntries } from "../state.js";
 import { go, tabbar, isTablet, savePrefs } from "../main.js";
 import {
   openEntry, moreSheet, deletePaths, copyPaths, paste, makeArchive, renameMany, renameOne, shareLink, download,
   newFolder, prettyPath, fail, details, newMenu, hidePaths, lockWithPassword, sendToServer,
-  openFav, favIsDir, VIEWABLE,
+  openFav, favIsDir, viewerOf,
 } from "../actions.js";
 import { uploadSheet, dropTarget } from "../upload.js";
 import { pageMenu, tip } from "../help.js";
@@ -109,8 +110,8 @@ function fileList(entries, opts) {
     const common = {
       role: "listitem", tabindex: "0", draggable: dragGroup && !COARSE ? "true" : null, ondragstart: start,
       onpointerdown: press, onpointerup: lift, onpointerleave: release, onpointercancel: release, onclick: click,
-      ondblclick: () => openEntry(e),
-      onkeydown: (ev) => { if (ev.key === "Enter") openEntry(e); if (ev.key === " ") { ev.preventDefault(); onSelect(e, false, ev); } },
+      ondblclick: () => onOpen(e),
+      onkeydown: (ev) => { if (ev.key === "Enter") onOpen(e); if (ev.key === " ") { ev.preventDefault(); onSelect(e, false, ev); } },
       oncontextmenu: (ev) => { ev.preventDefault(); if (ev.pointerType === "touch" || justHeld() || pressTimer) return; moreSheet(e, dir); },
       onpointermove: (ev) => { if (pressTimer && (Math.abs(ev.movementX) > 6 || Math.abs(ev.movementY) > 6)) release(); },
       "aria-selected": isSel ? "true" : "false",
@@ -127,10 +128,10 @@ function fileList(entries, opts) {
       wrap.append(h("div", { class: `gtile ${isSel ? "sel" : ""}`, ...common },
         S.selecting || isSel ? h("span", { class: "gcheck" + (isSel ? " on" : ""), "aria-hidden": "true" }, isSel ? icon("check", 18, 0) : null) : null,
         h("div", { class: `pic k-${e.kind}` }, thumbOr(e, "big")),
-        h("div", { class: "txt" }, h("span", { class: "n cut", title: e.name, "data-name": e.name }, e.name), h("span", { class: "m" }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : S.prefs.grid_size === "small" ? bytes(e.size) : `${bytes(e.size)} · ${when(e.modified)}`))));
+        h("div", { class: "txt" }, h("span", { class: "n cut", title: e.name, "data-name": e.name }, e.name), h("span", { class: "m" }, tagDots(e.path), e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected") : S.prefs.grid_size === "small" ? bytes(e.size) : `${bytes(e.size)} · ${when(e.modified)}`))));
     } else {
       wrap.append(h("div", { class: `frow ${isSel ? "sel" : ""}`, ...common },
-        thumbOr(e), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("div", { class: "name", title: e.name }, nameText(e.name)), h("div", { class: "meta" }, meta(e))), right));
+        thumbOr(e), h("div", { class: "grow", style: { display: "flex", flexDirection: "column", gap: "2px" } }, h("div", { class: "name", title: e.name }, nameText(e.name)), h("div", { class: "meta" }, tagDots(e.path), meta(e))), right));
     }
   }
   if (!entries.length) {
@@ -189,7 +190,7 @@ export function browseScreen(path) {
 
   async function load() {
     try {
-      const r = await get("list", { path, hidden: S.prefs.show_hidden ? "true" : "false" });
+      const [r] = await Promise.all([get("list", { path, hidden: S.prefs.show_hidden ? "true" : "false" }), S.tags.tags.length ? loadTags().then((c) => { if (c) queueMicrotask(draw); }) : null]);
       const fresh = { entries: r.entries, level: r.level, free: r.free, total: r.total, name: r.name };
       const same = before && !st.error && JSON.stringify(before) === JSON.stringify(fresh);
       seen.set(seenKey(path), fresh);
@@ -222,7 +223,7 @@ export function browseScreen(path) {
         const to = parts.slice(0, i + 1).join("/");
         return i < parts.length - 1 ? [h("a", { onclick: () => go(`files/${to}`), href: `#files/${encodeURI(to)}` }, label), icon(chev, 14, 0)] : h("b", null, label);
       }));
-    const searchBox = h("label", { class: "search", style: tablet ? { width: "300px" } : null }, icon("search", 20),
+    const searchBox = h("label", { class: "search", style: tablet ? { width: window.innerWidth < 960 ? "200px" : "300px" } : null }, icon("search", 20),
       h("input", { placeholder: t("Search files and folders"), "aria-label": t("Search"),
         onkeydown: (e) => e.key === "Enter" && e.target.value.trim() && go(`search/${encodeURIComponent(e.target.value.trim())}?${encodeURIComponent(path)}`) }));
     const places = h("div", { class: "chips" }, S.me.roots.map((r) => chip(t(r.label), parts[0] === r.id, () => go(`files/${r.id}`), placeIcon(r.id))));
@@ -254,8 +255,9 @@ export function browseScreen(path) {
           h("h1", { class: "title" }, t("Files")), h("div", { style: { marginInlineStart: "8px" } }, crumbs), h("div", { class: "grow" }),
           searchBox,
           // Words next to the icons, so nobody has to guess what a button does.
-          btn(t("View"), viewSheet, "", "sort"),
-          canUpload(path) || S.me.user.admin ? btn(t("New"), () => newMenu(path), "", "plus") : null,
+          // A narrow tablet has room for the icons only.
+          window.innerWidth < 960 ? ibtn(t("View"), "sort", viewSheet) : btn(t("View"), viewSheet, "", "sort"),
+          !(canUpload(path) || S.me.user.admin) ? null : window.innerWidth < 960 ? ibtn(t("New"), "plus", () => newMenu(path)) : btn(t("New"), () => newMenu(path), "", "plus"),
           canUpload(path) ? btn(t("Upload"), () => uploadSheet(path), "primary", "upload") : null, menu),
         h("div", { class: "row-flex", style: { gap: "8px" } }, wideScreen() ? h("div", { class: "grow" }) : h("div", { class: "chips grow", style: { minWidth: "0", marginInlineEnd: "0", paddingInlineEnd: "0" } }, [...places.childNodes]), h("div", { class: "muted", style: { fontSize: "14px", whiteSpace: "nowrap" } }, `${counts()} · ${t("{free} free of {total}", { free: bytes(st.free), total: bytes(st.total) })}`)),
         S.selecting ? h("div", { class: "muted", style: { fontSize: "13px" } }, crumbs) : null);
@@ -287,6 +289,7 @@ export function browseScreen(path) {
       [t("Hide"), "eye-off", () => hidePaths(paths, true), n > 0 && canEdit(path), false],
       [t("Lock"), "lock", () => lockWithPassword(paths, path), n > 0 && canUpload(path), false],
       [t("Send"), "network-drive", () => sendToServer(paths), n > 0 && S.me.user.admin, false],
+      [t("Tags"), "palette", () => tagSheet(paths), n > 0, false],
       [t("Details"), "info", () => details(paths[0]), n === 1, false],
     ];
     // The four main buttons always stay in their places (greyed out when they can't be used), so hands learn them.
@@ -325,7 +328,7 @@ export function browseScreen(path) {
       h("div", { class: "row-flex", style: { gap: "12px" } }, tile(e.kind, 48, 24), h("div", { class: "grow" }, h("h2", null, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, meta(e))),
         ibtn(t("Close"), "close", () => { st.focus = null; S.selection.clear(); S.selecting = false; draw(); }, { class: "bare" })),
       e.kind === "image" && !e.protected ? h("img", { src: url("thumb", { path: e.path, s: 768 }), alt: "", style: { width: "100%", borderRadius: "14px", background: "var(--soft)" } }) : null,
-      btn(e.editable && !VIEWABLE.has(e.kind) ? t("Edit") : t("Open"), () => openEntry(e), "dark", e.editable && !VIEWABLE.has(e.kind) ? "file-code" : "eye"),
+      btn(e.editable && !viewerOf(e) ? t("Edit") : t("Open"), () => openEntry(e), "dark", e.editable && !viewerOf(e) ? "file-code" : "eye"),
       h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex"), canEdit(e.path) && S.me.share_links ? btn(t("Share"), () => shareLink(e.path), "flex") : null),
       h("div", { class: "row-flex" }, canEdit(e.path) ? btn(t("Rename"), () => renameOne(e.path), "flex") : null, btn(t("Details"), () => details(e.path), "flex")),
       canEdit(e.path) ? btn(t("Delete"), () => deletePaths([e.path]), "danger") : null);
@@ -371,7 +374,9 @@ export function browseScreen(path) {
       S.me.roots.map((r) => row(t(r.label), placeIcon(r.id), r.id, here === r.id && !favs.some((f) => f.path === path))),
       favs.length ? [h("div", { class: "side-head" }, t("Favourites")), favs.map((f) => favIsDir(f) ? row(f.label || nameOf(f.path) || rootLabel(f.path), "folder", f.path, f.path === path, "k-folder")
         : h("a", { class: "side-row", href: "#", onclick: (ev) => { ev.preventDefault(); openFav(f); } },
-          h("span", { class: "tile k-file", style: { width: "32px", height: "32px" } }, icon("file", 18, 0.3)), h("span", { class: "side-txt" }, f.label || nameOf(f.path))))] : null);
+          h("span", { class: "tile k-file", style: { width: "32px", height: "32px" } }, icon("file", 18, 0.3)), h("span", { class: "side-txt" }, f.label || nameOf(f.path))))] : null,
+      S.tags.tags.length ? [h("div", { class: "side-head" }, t("Tags")), S.tags.tags.map((x) => h("a", { class: "side-row", href: `#tag/${x.id}` },
+        h("span", { class: "tile", style: { width: "32px", height: "32px", background: "none" } }, dot(x.color, 14)), h("span", { class: "side-txt" }, x.name)))] : null);
   }
 
   function pane(p, entries, grid) {
