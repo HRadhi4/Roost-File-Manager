@@ -2,10 +2,10 @@
 import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, sheet, sheetTitle, toast, ask } from "../ui.js";
-import { nameOf, parentOf, canEdit, canUpload, changed } from "../state.js";
+import { S, nameOf, parentOf, canEdit, canUpload, changed, sortEntries } from "../state.js";
 import { addFiles } from "../upload.js";
 import { go, isTablet, backBtn } from "../main.js";
-import { guarded, fail, download, prettyPath, shareLink } from "../actions.js";
+import { guarded, fail, download, prettyPath, shareLink, photoRows } from "../actions.js";
 import { archiveScreen } from "./archive.js";
 import { pageMenu } from "../help.js";
 
@@ -21,7 +21,7 @@ export function viewerScreen(path) {
   guarded(() => get("entry", { path }))
     .then((e) => {
       const s = { ...e, path };
-      const view = { image: imageViewer, svg: svgViewer, sound: soundViewer, video: videoViewer, pdf: pdfViewer, drawing: drawingViewer, zip: (x) => ({ el: archiveScreen(x) }) }[e.kind];
+      const view = { image: imageViewer, svg: svgViewer, sound: soundViewer, video: videoViewer, pdf: pdfViewer, office: officeViewer, drawing: drawingViewer, zip: (x) => ({ el: archiveScreen(x) }) }[e.kind];
       if (!view) return go(`files/${parentOf(path)}`);
       const v = view(s);
       cleanup = v.cleanup || cleanup;
@@ -147,15 +147,171 @@ function imageViewer(e) {
         h("div", { class: "row-flex", style: { gap: "8px" } }, chip(t("Half size"), false, () => preset(() => 0.5), null, "grow sm"), chip("Full HD", false, () => preset((w, hh) => Math.min(1, 1920 / Math.max(w, hh))), null, "grow sm"),
           chip(t("Small for web"), false, () => preset((w, hh) => Math.min(1, 1200 / Math.max(w, hh))), null, "grow sm")), est) : null,
       st.mode !== "view" ? h("div", { class: "row-flex", style: { marginTop: "6px" } }, canEdit(e.path) ? btn(t("Replace original"), () => saveAs("replace"), "big flex") : null, btn(t("Save as copy"), () => saveAs("copy"), "primary big flex"))
-        : h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "big flex", "download"), canEdit(e.path) ? btn(t("Share"), () => shareLink(e.path), "big flex", "share") : null));
+        : h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "big flex", "download"),
+          list.length > 1 ? btn(t("Slideshow"), () => startShow(), "big flex", "play") : null,
+          canEdit(e.path) && S.me.share_links ? btn(t("Share"), () => shareLink(e.path), "big flex", "share") : null),
+      st.mode === "view" && st.info?.photo ? h("div", { class: "card", style: { gap: "8px", fontSize: "14px" } }, photoRows(st.info.photo)) : null);
   }
 
-  get("image/info", { path: e.path }).then((info) => {
-    st.info = info;
-    root.querySelector(".sub-line").textContent = `${info.width} × ${info.height} · ${bytes(info.size)}`;
-    drawPanel();
-  }).catch(fail);
+  const loadInfo = () => {
+    const want = e.path;
+    get("image/info", { path: want }).then((info) => {
+      if (want !== e.path) return;
+      st.info = info;
+      root.querySelector(".sub-line").textContent = `${info.width} × ${info.height} · ${bytes(info.size)}`;
+      drawPanel();
+    }).catch(fail);
+  };
+  loadInfo();
   img.onload = placeBox;
+
+  // ---- Going through the folder's pictures: swipe, arrow keys or the side buttons, like any gallery. ----
+  let list = [e], idx = 0, showT = 0;
+  const rtl = () => document.documentElement.dir === "rtl";
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const count = h("div", { class: "vcount", hidden: true });
+  const side = (d) => h("button", { class: `vside ${d > 0 ? "next" : "prev"}`, "aria-label": d > 0 ? t("Next picture") : t("Previous picture"), onclick: (ev) => { ev.stopPropagation(); stopShow(); step(d); } },
+    icon((d > 0) !== rtl() ? "chevron-right" : "chevron-left", 26, 0));
+  const prevB = side(-1), nextB = side(1);
+  const showBtn = h("button", { class: "vshow", hidden: true, "aria-label": t("Stop the slideshow"), onclick: (ev) => { ev.stopPropagation(); stopShow(); } }, icon("pause", 24, 0));
+  stage.append(count, showBtn, ...(touch ? [] : [prevB, nextB]));
+  const marks = () => {
+    count.hidden = list.length < 2;
+    count.textContent = t("{n} of {total}", { n: idx + 1, total: list.length });
+    prevB.hidden = idx === 0;
+    nextB.hidden = idx >= list.length - 1;
+  };
+  marks();
+  folderOf(e, "image").then((l) => { list = l; idx = Math.max(0, list.findIndex((x) => x.path === e.path)); marks(); drawPanel(); preload(); });
+  const preload = () => [idx - 1, idx + 1].forEach((n) => { if (list[n]) new Image().src = url("raw", { path: list[n].path }); });
+
+  // Zoom: pinch with two fingers or double-tap; drag to look around a zoomed picture.
+  let zoom = { s: 1, x: 0, y: 0 };
+  const apply = (anim, slide = 0) => {
+    img.style.transition = anim ? "transform .22s ease, opacity .22s ease" : "none";
+    img.style.transform = `translate(${zoom.x + slide}px, ${zoom.y}px) scale(${zoom.s})`;
+  };
+  const clampPan = () => {
+    const r = stage.getBoundingClientRect(), w = img.offsetWidth * zoom.s, hh = img.offsetHeight * zoom.s;
+    const mx = Math.max(0, (w - r.width) / 2), my = Math.max(0, (hh - r.height) / 2);
+    zoom.x = Math.min(mx, Math.max(-mx, zoom.x));
+    zoom.y = Math.min(my, Math.max(-my, zoom.y));
+  };
+  const resetZoom = (anim = true) => { zoom = { s: 1, x: 0, y: 0 }; apply(anim); };
+
+  function show(n, from = 0) {
+    e = list[n];
+    idx = n;
+    st.info = null;
+    st.crop = null;
+    resetZoom(false);
+    img.style.opacity = "0";
+    img.src = url("raw", { path: e.path });
+    img.alt = e.name;
+    img.onload = () => {
+      placeBox();
+      // The new picture comes in from the side it was swiped from.
+      zoom.x = from * 60; apply(false); img.style.opacity = "0";
+      requestAnimationFrame(() => { zoom.x = 0; apply(true); img.style.opacity = "1"; });
+    };
+    const ttl = root.querySelector(".head h1");
+    ttl.textContent = e.name; ttl.title = e.name; ttl.dataset.name = e.name;
+    root.querySelector(".sub-line").textContent = bytes(e.size);
+    history.replaceState(history.state, "", "#view/" + e.path.split("/").map(encodeURIComponent).join("/"));
+    marks();
+    loadInfo();
+    preload();
+  }
+  function step(d) {
+    if (st.mode !== "view") return;
+    const n = idx + d;
+    if (n < 0 || n >= list.length) { zoom.x = -d * 24; apply(true); setTimeout(() => { zoom.x = 0; apply(true); }, 180); return false; }
+    // Out to one side, in from the other.
+    zoom.x = -d * 80 * (rtl() ? -1 : 1); apply(true); img.style.opacity = "0";
+    setTimeout(() => show(n, d * (rtl() ? -1 : 1)), 160);
+    return true;
+  }
+  function startShow() {
+    stopShow();
+    showBtn.hidden = false;
+    stage.classList.add("showing");
+    showT = setInterval(() => { if (!step(1)) show(0, 1); }, 4000);
+  }
+  function stopShow() { clearInterval(showT); showT = 0; showBtn.hidden = true; stage.classList.remove("showing"); }
+
+  const pts = new Map();
+  let g = null, lastTap = 0;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  stage.addEventListener("pointerdown", (ev) => {
+    if (st.mode !== "view" || ev.target.closest("button")) return;
+    stage.setPointerCapture(ev.pointerId);
+    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (showT) stopShow();
+    if (pts.size === 2) { const [p, q] = [...pts.values()]; g = { pinch: true, d: dist(p, q), s: zoom.s }; }
+    else g = { pinch: false, sx: ev.clientX, sy: ev.clientY, x: zoom.x, y: zoom.y };
+  });
+  stage.addEventListener("pointermove", (ev) => {
+    if (!g || !pts.has(ev.pointerId)) return;
+    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (g.pinch) {
+      if (pts.size < 2) return;
+      const [p, q] = [...pts.values()];
+      zoom.s = Math.min(5, Math.max(1, (g.s * dist(p, q)) / g.d));
+      clampPan(); apply(false);
+    } else if (zoom.s > 1) {
+      zoom.x = g.x + ev.clientX - g.sx; zoom.y = g.y + ev.clientY - g.sy;
+      clampPan(); apply(false);
+    } else if (list.length > 1) {
+      // The picture follows the finger while swiping.
+      apply(false, ev.clientX - g.sx);
+    }
+  });
+  const lift = (ev) => {
+    if (!pts.has(ev.pointerId)) return;
+    pts.delete(ev.pointerId);
+    if (!g) return;
+    if (g.pinch) { if (pts.size === 0) { if (zoom.s < 1.05) resetZoom(); g = null; } return; }
+    const dx = ev.clientX - g.sx, dy = ev.clientY - g.sy;
+    g = null;
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+      // Double-tap: zoom in where you tapped, or back out.
+      if (Date.now() - lastTap < 320) {
+        lastTap = 0;
+        if (zoom.s > 1) resetZoom();
+        else {
+          const r = img.getBoundingClientRect();
+          zoom.s = 2.5;
+          zoom.x = (r.left + r.width / 2 - ev.clientX) * 1.5; zoom.y = (r.top + r.height / 2 - ev.clientY) * 1.5;
+          clampPan(); apply(true);
+        }
+      } else lastTap = Date.now();
+      return;
+    }
+    if (zoom.s > 1) return;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step((dx < 0) !== rtl() ? 1 : -1);
+    else apply(true);
+  };
+  stage.addEventListener("pointerup", lift);
+  stage.addEventListener("pointercancel", lift);
+  // Ctrl + mouse wheel zooms on a computer, like in other picture viewers.
+  stage.addEventListener("wheel", (ev) => {
+    if (st.mode !== "view" || !(ev.ctrlKey || zoom.s > 1)) return;
+    ev.preventDefault();
+    zoom.s = Math.min(5, Math.max(1, zoom.s * (ev.deltaY < 0 ? 1.15 : 1 / 1.15)));
+    if (zoom.s === 1) zoom = { s: 1, x: 0, y: 0 };
+    clampPan(); apply(true);
+  }, { passive: false });
+  const onKey = (ev) => {
+    if (st.mode !== "view" || document.querySelector(".sheet-wrap") || ev.target.closest?.("input, textarea")) return;
+    const fwd = rtl() ? "ArrowLeft" : "ArrowRight", back = rtl() ? "ArrowRight" : "ArrowLeft";
+    if (ev.key === fwd) { stopShow(); step(1); }
+    else if (ev.key === back) { stopShow(); step(-1); }
+    else if (ev.key === " " && list.length > 1) { ev.preventDefault(); showT ? stopShow() : startShow(); }
+    else if (ev.key === "+" || ev.key === "=") { zoom.s = Math.min(5, zoom.s * 1.25); clampPan(); apply(true); }
+    else if (ev.key === "-") { zoom.s = Math.max(1, zoom.s / 1.25); if (zoom.s === 1) zoom = { s: 1, x: 0, y: 0 }; clampPan(); apply(true); }
+    else if (ev.key === "0") resetZoom();
+  };
+  window.addEventListener("keydown", onKey);
   const head = header(e.name, "", null);
   head.querySelector(".muted")?.remove();
   head.querySelector(".grow").append(h("span", { class: "muted sub-line", style: { fontSize: "13px" } }, bytes(e.size)));
@@ -163,7 +319,7 @@ function imageViewer(e) {
     ? h("div", { class: "scroll", style: { padding: "6px 28px 24px", display: "flex", gap: "20px", alignItems: "flex-start", width: "100%" } },
         stage, h("div", { style: { width: "340px", flex: "none", display: "flex", flexDirection: "column", gap: "14px" } }, panel))
     : h("div", { class: "scroll", style: { padding: "14px 20px 30px", display: "flex", flexDirection: "column", gap: "14px", maxWidth: "760px", width: "100%", marginInline: "auto" } }, stage, panel));
-  return { el: root, cleanup: () => window.removeEventListener("resize", placeBox) };
+  return { el: root, cleanup: () => { window.removeEventListener("resize", placeBox); window.removeEventListener("keydown", onKey); stopShow(); } };
 }
 
 // ---------- SVG ----------
@@ -201,8 +357,8 @@ let volumeNow = 1;
 async function folderOf(e, kind) {
   try {
     const r = await get("list", { path: parentOf(e.path) });
-    const list = (r.entries || []).filter((x) => !x.dir && x.kind === kind && !x.protected);
-    list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const hide = !S.prefs.show_hidden;
+    const list = sortEntries((r.entries || []).filter((x) => !x.dir && x.kind === kind && !x.protected && !(hide && x.name.startsWith("."))));
     return list.length ? list : [e];
   } catch { return [e]; }
 }
@@ -569,6 +725,27 @@ function pdfViewer(e) {
     render();
   }).catch((er) => { info.textContent = t("This PDF can't be shown."); console.warn(er); });
   return { el: root, cleanup: () => { try { doc?.loadingTask?.destroy?.(); } catch {} } };
+}
+
+// ---------- Word, Excel and PowerPoint: a look-only preview ----------
+function officeViewer(e) {
+  const root = h("div", { class: "screen" });
+  const box = h("div", { class: "office-box" }, h("div", { class: "empty" }, t("Opening…")));
+  // Bigger / Smaller (Word only) sit on their own line, so the name at the top is never squeezed.
+  const tools = h("div", { class: "row-flex", style: { gap: "8px", justifyContent: "flex-end", padding: "10px 20px 0" }, hidden: true });
+  root.append(header(e.name, bytes(e.size), ibtn(t("Download"), "download", () => download(e.path))), tools, h("div", { class: "scroll" }, box));
+  let undo = () => {};
+  const ext = e.name.toLowerCase().split(".").pop();
+  (async () => {
+    if (e.size > 80e6) throw new Error(t("This file is too big to preview. Download it to open it."));
+    const buf = await (await fetch(url("raw", { path: e.path }))).arrayBuffer();
+    const m = await import("./office.js");
+    if (ext.startsWith("doc")) await m.wordView(buf, box, (zoom) => { tools.hidden = false; tools.append(ibtn(t("Smaller"), "minus", () => zoom(-1)), ibtn(t("Bigger"), "plus", () => zoom(1))); });
+    else if (ext.startsWith("xls")) await m.sheetView(buf, box);
+    else undo = (await m.slidesView(buf, box)) || undo;
+  })().catch((er) => box.replaceChildren(h("div", { class: "empty" }, icon("warning", 48, 0.3), er.message && !/zip|central directory|end of/i.test(er.message) ? er.message : t("This file can't be shown. Download it to open it."),
+    btn(t("Download"), () => download(e.path), "primary", "download"))));
+  return { el: root, cleanup: () => undo() };
 }
 
 // ---------- drawings: DXF in full, DWG by its saved preview ----------

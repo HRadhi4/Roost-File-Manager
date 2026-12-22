@@ -197,9 +197,16 @@ fn key_problems(text: &str) -> Vec<Problem> {
     let mut out = Vec::new();
     for (i, line) in lines.iter().enumerate() {
         // The key's own place: exactly `col` spaces in, or straight after the item's "- ".
-        let rest = if line.len() > col && line[..col].trim().is_empty() && !line[col..].starts_with(' ') { &line[col..] }
-            else if automations && line.len() > col && line[..col - 2].trim().is_empty() && line[col - 2..].starts_with("- ") { &line[col..] }
-            else { continue };
+        // Only lines that start with spaces can hold a key at `col` (and slicing them is always on a character edge).
+        if line.len() <= col || !line.is_char_boundary(col) || !line[..col].bytes().all(|b| b == b' ' || b == b'-') {
+            continue;
+        }
+        let own_place = line[..col].trim().is_empty() && !line[col..].starts_with(' ');
+        let after_dash = automations && col >= 2 && line[..col - 2].trim().is_empty() && line[col - 2..].starts_with("- ");
+        if !(own_place || after_dash) {
+            continue;
+        }
+        let rest = &line[col..];
         let Some(c) = key_re.captures(rest) else { continue };
         let key = &c[1];
         if allowed.contains(&key) {
@@ -303,9 +310,104 @@ pub async fn entities(State(app): State<Arc<App>>, user: User, Query(q): Query<E
     Ok(Json(json!({"entities": list})))
 }
 
+// ---------- Working with Home Assistant from the editor (admins only: these change or read the whole setup) ----------
+
+fn ha_admin(user: &User) -> ApiResult<()> {
+    if user.admin && user.id != "automation" { Ok(()) } else { Err(ApiError::forbidden("Only an admin can do this.")) }
+}
+
+/// Home Assistant's own check of the whole configuration, the same as "Check configuration" in its settings.
+/// Run it before restarting: a mistake found here would have stopped Home Assistant from starting.
+pub async fn ha_check(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    ha_admin(&user)?;
+    let v = app.ha.api_post("config/core/check_config", json!({}), user.token.as_deref()).await.map_err(|e| ApiError::bad(format!("Home Assistant couldn't run the check: {e}")))?;
+    app.log(&user, "check", "", "Home Assistant configuration");
+    Ok(Json(json!({"valid": v["result"] == "valid", "errors": v["errors"], "warnings": v["warnings"]})))
+}
+
+#[derive(Deserialize)]
+pub struct ReloadQ {
+    path: String,
+}
+
+/// Which reload a saved file needs, so changes work without restarting Home Assistant.
+/// (domain, service, what it reloads). Only files in the Home Assistant folder.
+pub fn reload_for(vpath: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    let rel = vpath.strip_prefix("config/")?;
+    let ext = util::ext(rel);
+    if ext != "yaml" && ext != "yml" {
+        return None;
+    }
+    Some(match rel {
+        "automations.yaml" => ("automation", "reload", "Automations"),
+        "scripts.yaml" => ("script", "reload", "Scripts"),
+        "scenes.yaml" => ("scene", "reload", "Scenes"),
+        "groups.yaml" => ("group", "reload", "Groups"),
+        "customize.yaml" => ("homeassistant", "reload_core_config", "Customisations"),
+        _ if rel.starts_with("themes/") => ("frontend", "reload_themes", "Themes"),
+        _ if rel.starts_with(".storage/") || rel.starts_with("custom_components/") => return None,
+        // configuration.yaml, packages, templates and anything !included: everything that can be reloaded.
+        _ => ("homeassistant", "reload_all", "All YAML"),
+    })
+}
+
+pub async fn ha_reload(State(app): State<Arc<App>>, user: User, Json(q): Json<ReloadQ>) -> ApiResult<Json<Value>> {
+    ha_admin(&user)?;
+    let r = app.check(&user, &q.path, Level::View)?;
+    let Some((domain, service, what)) = reload_for(&r.vpath()) else {
+        return Err(ApiError::bad("This file can't be reloaded. Restart Home Assistant for it to take effect."));
+    };
+    app.ha.call_service(domain, service, json!({}), user.token.as_deref()).await.map_err(|e| ApiError::bad(format!("Home Assistant couldn't reload: {e}")))?;
+    app.log(&user, "reload", &r.vpath(), what);
+    Ok(Json(json!({"reloaded": what})))
+}
+
+#[derive(Deserialize)]
+pub struct TemplateQ {
+    template: String,
+}
+
+/// What a template gives right now, worked out by Home Assistant with the real devices.
+pub async fn ha_template(State(app): State<Arc<App>>, user: User, Json(q): Json<TemplateQ>) -> ApiResult<Json<Value>> {
+    ha_admin(&user)?;
+    if q.template.len() > 20_000 {
+        return Err(ApiError::bad("This template is too long to try."));
+    }
+    match app.ha.api_post("template", json!({"template": q.template}), user.token.as_deref()).await {
+        Ok(v) => Ok(Json(json!({"result": match v { Value::String(s) => s, other => other.to_string() }}))),
+        Err(e) => Ok(Json(json!({"error": e.to_string()}))),
+    }
+}
+
+/// Every action with its settings and what they do, for the editor's suggestions.
+pub async fn ha_actions(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    let v = app.ha.service_details(user.token.as_deref()).await.unwrap_or_else(|_| json!({}));
+    Ok(Json(json!({"actions": v})))
+}
+
+/// The names in secrets.yaml (never what they hold), so `!secret` can be suggested and checked.
+pub async fn secret_names(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    ha_admin(&user)?;
+    let Ok(r) = app.resolve("config/secrets.yaml") else { return Ok(Json(json!({"names": []}))) };
+    let text = std::fs::read_to_string(&r.full).unwrap_or_default();
+    let re = regex::Regex::new(r"^([A-Za-z0-9_\-]+)\s*:").unwrap();
+    let names: Vec<String> = text.lines().filter_map(|l| re.captures(l).map(|c| c[1].to_string())).collect();
+    Ok(Json(json!({"names": names})))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn picks_the_right_reload() {
+        assert_eq!(reload_for("config/automations.yaml").unwrap().0, "automation");
+        assert_eq!(reload_for("config/scripts.yaml").unwrap().0, "script");
+        assert_eq!(reload_for("config/packages/kitchen.yaml").unwrap().1, "reload_all");
+        assert_eq!(reload_for("config/themes/roost.yaml").unwrap().1, "reload_themes");
+        assert!(reload_for("config/.storage/core.config").is_none());
+        assert!(reload_for("media/notes.yaml").is_none());
+        assert!(reload_for("config/notes.txt").is_none());
+    }
     #[test]
     fn finds_typo() {
         let p = yaml_problems("- alias: x\n  triggers: []\n  actoins:\n    - action: light.turn_on\n");
@@ -320,6 +422,9 @@ mod tests {
         assert!(p.iter().any(|p| p.line == 4 && p.message.contains("“icon”")), "{p:?}");
         let p = yaml_problems("  - id: '1'\n    alias: a\n    triggers: []\n    actions: []\n    descripton: x\n");
         assert!(p.iter().any(|p| p.line == 5 && p.message.contains("“description”")), "indented lists too: {p:?}");
+        // Letters from other languages never trip it up.
+        let p = yaml_problems("- alias: سلام\n  triggers: []\n  actions: []\n  وصف: x\n");
+        assert!(p.iter().all(|p| p.level != "error" || p.line == 4), "{p:?}");
     }
     #[test]
     fn finds_tab() {

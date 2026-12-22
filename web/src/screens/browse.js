@@ -3,7 +3,7 @@
 import { get, post, url } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, chip, btn, tile, bytes, when, sheet, sheetTitle, toggle, swap, nameText } from "../ui.js";
-import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel } from "../state.js";
+import { S, changed, canEdit, canUpload, parentOf, nameOf, rootLabel, sortEntries } from "../state.js";
 import { go, tabbar, isTablet, savePrefs } from "../main.js";
 import {
   openEntry, moreSheet, deletePaths, copyPaths, paste, makeArchive, renameMany, renameOne, shareLink, download,
@@ -19,16 +19,6 @@ const PLACE_ICONS = { config: "home-config", media: "media", share: "folder-shar
 export const PLACE_NOTE = { config: "Your setup and YAML files", media: "Pictures, videos and sounds", share: "Files other apps can use", backups: "Home Assistant backups", apps: "Files that other apps keep", ssl: "Security certificates (look only)" };
 export const placeIcon = (id) => PLACE_ICONS[id] || "folder";
 
-function sortEntries(list) {
-  const by = S.prefs.sort || "name";
-  const cmp = {
-    name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
-    date: (a, b) => b.modified - a.modified,
-    size: (a, b) => b.size - a.size,
-  }[by] || ((a, b) => a.name.localeCompare(b.name));
-  return [...list].sort((a, b) => (b.dir - a.dir) || cmp(a, b));
-}
-
 const meta = (e) => (e.dir ? t("{n} items", { n: e.items ?? 0 }) : e.protected ? t("Protected · unlock to open") : e.kind === "zip" ? `${bytes(e.size)} · ${t("Tap to look inside")}` : `${bytes(e.size)} · ${when(e.modified)}`);
 
 function thumbOr(e, size) {
@@ -37,7 +27,7 @@ function thumbOr(e, size) {
     img.onerror = () => img.replaceWith(size === "big" ? icon("image", 40, 0.3) : tile("image"));
     return img;
   }
-  return size === "big" ? icon({ folder: "folder", image: "image", svg: "image", video: "file-video", sound: "file-sound", zip: "file-zip", pdf: "file-pdf", code: "file-code", drawing: "file-drawing", lock: "lock" }[e.kind] || "file", 40, 0.3) : tile(e.kind);
+  return size === "big" ? icon({ folder: "folder", image: "image", svg: "image", video: "file-video", sound: "file-sound", zip: "file-zip", pdf: "file-pdf", office: "file", code: "file-code", drawing: "file-drawing", lock: "lock" }[e.kind] || "file", 40, 0.3) : tile(e.kind);
 }
 
 /** Sort and view choices. */

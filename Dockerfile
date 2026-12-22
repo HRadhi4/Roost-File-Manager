@@ -83,6 +83,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src/server
 COPY server/ ./
+COPY smb-helper/ /src/smb-helper/
 COPY --from=web /src/web/dist /src/web/dist
 RUN set -eux; \
     case "$TARGETARCH" in \
@@ -93,7 +94,10 @@ RUN set -eux; \
     esac; \
     rustup target add "$T"; \
     cargo build --release --locked --target "$T"; \
-    cp "target/$T/release/roost-file-manager" /roost-file-manager
+    cp "target/$T/release/roost-file-manager" /roost-file-manager; \
+    cd /src/smb-helper; \
+    cargo build --release --locked --target "$T"; \
+    cp "target/$T/release/rfm-smb" /rfm-smb
 
 FROM debian:bookworm-slim
 ARG BUILD_VERSION=dev
@@ -102,6 +106,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tini \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=server /roost-file-manager /usr/local/bin/roost-file-manager
+# Windows shares and NAS drives (SMB): a small helper program of its own.
+COPY --from=server /rfm-smb /usr/local/bin/rfm-smb
 COPY --from=dwg /out/dwg2dxf /usr/local/bin/dwg2dxf
 COPY --from=dwg /out/doc/ /usr/share/doc/libredwg/
 COPY --from=media /out/ffmpeg /out/ffprobe /usr/local/bin/

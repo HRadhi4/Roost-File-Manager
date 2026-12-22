@@ -1,0 +1,21 @@
+[package]
+name = "rfm-smb"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Roost File Manager's helper for Windows shares and NAS drives (SMB), run as its own small program."
+publish = false
+
+[dependencies]
+smb = { version = "0.13", default-features = false, features = ["async", "sign", "encrypt"] }
+tokio = { version = "1", features = ["rt", "macros", "io-std", "io-util", "fs"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

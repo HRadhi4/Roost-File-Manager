@@ -52,7 +52,7 @@ export function networkScreen(tail) {
 
 function formScreen(id) {
   const root = h("div", { class: "screen" });
-  const st = { kind: "sftp", name: "", host: "", port: "", folder: "", user: "", password: "", remember: true, id: id || "" };
+  const st = { kind: "smb", name: "", host: "", port: "", folder: "", user: "", password: "", remember: true, id: id || "" };
   const draw = () => {
     const f = (label, key, type = "text", extra = {}) => {
       const i = h("input", { type, value: st[key], autocomplete: type === "password" ? "new-password" : "off", spellcheck: "false", ...extra });
@@ -65,17 +65,17 @@ function formScreen(id) {
         h("div", { class: "grow" }, h("h1", { class: "title small" }, t("Connect a place")), h("span", { class: "muted", style: { fontSize: "13px" } }, t("Another computer or storage box"))), pageMenu("network"))),
       h("div", { class: "scroll", style: { padding: "14px 20px 40px", display: "flex", flexDirection: "column", gap: "12px", maxWidth: "560px", width: "100%", marginInline: "auto" } },
         h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("How it connects")),
-        h("div", { class: "row-flex", style: { gap: "6px" } }, [["sftp", "SFTP"], ["ftps", "FTPS"], ["ftp", "FTP"]].map(([v, l]) => chip(l, st.kind === v, () => { st.kind = v; draw(); }, null, "grow sm"))),
-        st.kind !== "ftp" ? h("div", { class: "muted", style: { fontSize: "13px" } }, st.kind === "sftp" ? t("The safest. Most storage boxes and Linux computers have it. Not sure? Try this first.") : t("Encrypted. Some storage boxes use this.")) : null,
+        h("div", { class: "row-flex", style: { gap: "6px" } }, [["smb", "SMB"], ["sftp", "SFTP"], ["ftps", "FTPS"], ["ftp", "FTP"]].map(([v, l]) => chip(l, st.kind === v, () => { st.kind = v; draw(); }, null, "grow sm"))),
+        st.kind !== "ftp" ? h("div", { class: "muted", style: { fontSize: "13px" } }, st.kind === "smb" ? t("Shared folders on Windows computers and NAS boxes (Synology, QNAP, TrueNAS…).") : st.kind === "sftp" ? t("The safest. Most storage boxes and Linux computers have it. Not sure? Try this first.") : t("Encrypted. Some storage boxes use this.")) : null,
         f(t("Name"), "name", "text", { placeholder: "Studio NAS" }),
         h("div", { class: "row-flex", style: { alignItems: "flex-end" } }, f(t("Address"), "host", "text", { placeholder: "192.168.1.20", flex: true }),
-          h("div", { style: { width: "96px", flexShrink: 0 } }, f(t("Port (optional)"), "port", "number", { placeholder: st.kind === "sftp" ? "22" : "21" }))),
-        f(t("Folder"), "folder", "text", { placeholder: "/" }),
+          h("div", { style: { width: "96px", flexShrink: 0 } }, f(t("Port (optional)"), "port", "number", { placeholder: { sftp: "22", smb: "445" }[st.kind] || "21" }))),
+        st.kind === "smb" ? f(t("Shared folder"), "folder", "text", { placeholder: "Photos" }) : f(t("Folder"), "folder", "text", { placeholder: "/" }),
         f(t("User name"), "user"),
         f(t("Password"), "password", "password", { placeholder: id ? t("Leave empty to keep the saved one") : t("Type the password") }),
         setRow(t("Remember password"), t("Stored encrypted on your Home Assistant"), toggle(st.remember, t("Remember password"), (v) => (st.remember = v))),
         st.kind === "ftp" ? h("div", { class: "note warn" }, icon("warning", 18), t("Plain FTP is not encrypted: passwords and files travel readable. Pick FTPS or SFTP when the server supports it.")) : null,
-        st.kind !== "ftp" ? h("div", { class: "muted", style: { fontSize: "12px" } }, t("The first time, it remembers who the server is. If that ever changes, it won't connect, to keep you safe.")) : null,
+        st.kind === "sftp" || st.kind === "ftps" ? h("div", { class: "muted", style: { fontSize: "12px" } }, t("The first time, it remembers who the server is. If that ever changes, it won't connect, to keep you safe.")) : null,
         testOut,
         h("div", { class: "row-flex" },
           btn(t("Test"), async () => {

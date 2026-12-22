@@ -122,16 +122,34 @@ pub struct ListQ {
     path: String,
     #[serde(default)]
     password: String,
+    /// A part inside a Home Assistant backup (e.g. "homeassistant.tar.gz").
+    #[serde(default)]
+    part: String,
 }
 
 pub async fn list(State(app): State<Arc<App>>, user: User, Json(q): Json<ListQ>) -> ApiResult<Json<Value>> {
     let r = app.check(&user, &q.path, Level::View)?;
     app.require_open(&user, &r)?;
-    let (full, name, pw) = (r.full.clone(), r.name(), q.password.clone());
-    let entries = tokio::task::spawn_blocking(move || list_entries(&full, &name, &pw)).await.map_err(|_| ApiError::internal("Reading stopped."))?;
-    let entries = entries.map_err(|e| {
+    let (full, name, pw, part) = (r.full.clone(), r.name(), q.password.clone(), q.part.clone());
+    let res = tokio::task::spawn_blocking(move || -> Result<(Vec<ArcEntry>, Option<Value>)> {
+        if !part.is_empty() {
+            return Ok((crate::backup::list(&full, &part, &pw)?, None));
+        }
+        // A Home Assistant backup shows its parts first, with names people know.
+        let backup = if util::ext(&name) == "tar" { crate::backup::info(&full) } else { None };
+        Ok((list_entries(&full, &name, &pw)?, backup))
+    })
+    .await
+    .map_err(|_| ApiError::internal("Reading stopped."))?;
+    let (entries, backup) = res.map_err(|e| {
         let s = e.to_string().to_lowercase();
-        if s.contains("password") || s.contains("encrypt") {
+        if e.is::<crate::backup::NeedsKey>() {
+            ApiError::bad("This backup is protected. Enter its key to look inside.").with(json!({"needs_password": true, "backup": true}))
+        } else if e.is::<crate::backup::WrongKey>() {
+            ApiError::bad("That key doesn't open this backup.").with(json!({"needs_password": true, "backup": true}))
+        } else if e.to_string().contains("can't be opened here") {
+            ApiError::bad(e.to_string())
+        } else if s.contains("password") || s.contains("encrypt") {
             ApiError::bad("This archive needs a password.").with(json!({"needs_password": true}))
         } else {
             ApiError::bad("This archive can't be read. It may be damaged.")
@@ -144,7 +162,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Json(q): Json<ListQ>)
     Ok(Json(json!({
         "entries": entries, "total": total, "files": files, "free": free,
         "fits": free == 0 || total < free, "encrypted": entries.iter().any(|e| e.encrypted), "links": has_links,
-        "truncated": entries.len() >= MAX_ENTRIES,
+        "truncated": entries.len() >= MAX_ENTRIES, "backup": backup,
     })))
 }
 
@@ -155,7 +173,7 @@ struct Limited<'a> {
     left: &'a mut u64,
 }
 
-fn write_limited(job: &Job, budget: &mut u64, mut r: impl Read, dst: &Path) -> Result<()> {
+pub(crate) fn write_limited(job: &Job, budget: &mut u64, mut r: impl Read, dst: &Path) -> Result<()> {
     let tmp = dst.with_file_name(format!(".rfm-part-{}", util::random_id(6)));
     let res = (|| -> Result<()> {
         let mut w = File::create(&tmp)?;
@@ -185,7 +203,7 @@ fn write_limited(job: &Job, budget: &mut u64, mut r: impl Read, dst: &Path) -> R
 }
 
 /// Where an entry goes. None = skip it (outside the folder, a link, or not chosen).
-fn target_for(dest: &Resolved, name: &str, only: &Option<Vec<String>>) -> Option<PathBuf> {
+pub(crate) fn target_for(dest: &Resolved, name: &str, only: &Option<Vec<String>>) -> Option<PathBuf> {
     if let Some(sel) = only {
         let n = name.trim_end_matches('/');
         if !sel.iter().any(|s| {
@@ -201,7 +219,7 @@ fn target_for(dest: &Resolved, name: &str, only: &Option<Vec<String>>) -> Option
     Some(t)
 }
 
-fn prepare_file(t: &Path) -> Result<PathBuf> {
+pub(crate) fn prepare_file(t: &Path) -> Result<PathBuf> {
     let parent = t.parent().ok_or_else(|| anyhow!("bad path"))?;
     std::fs::create_dir_all(parent)?;
     let name = t.file_name().unwrap().to_string_lossy().to_string();
@@ -353,6 +371,8 @@ pub struct ExtractQ {
     password: String,
     #[serde(default)]
     entries: Option<Vec<String>>,
+    #[serde(default)]
+    part: String,
     /// Put everything in a new folder named after the archive.
     #[serde(default)]
     new_folder: bool,
@@ -374,9 +394,9 @@ pub async fn extract_job(State(app): State<Arc<App>>, user: User, Json(q): Json<
         dest = app.check(&user, &format!("{}/{}", dest.vpath(), fname), Level::Upload)?;
     }
     let title = format!("Extracting {}", src.name());
-    let (pw, only, d2) = (q.password.clone(), q.entries.clone(), dest.clone());
+    let (pw, only, d2, part) = (q.password.clone(), q.entries.clone(), dest.clone(), q.part.clone());
     let job = app.jobs.start("extract", &user.id, &title, move |job| {
-        let n = extract(job, &src.full, &src.name(), &d2, &pw, only)?;
+        let n = if part.is_empty() { extract(job, &src.full, &src.name(), &d2, &pw, only)? } else { crate::backup::extract(job, &src.full, &part, &pw, &d2, only)? };
         Ok(Some(json!({"files": n, "dest": d2.vpath()})))
     });
     app.log(&user, "extract", &q.path, &dest.vpath());

@@ -202,7 +202,9 @@ export function actionCompletion(getKnown) {
     const word = m[2];
     return {
       from: ctx.pos - word.length,
-      options: list.filter((s) => s.includes(word)).slice(0, 100).map((s) => ({ label: s, type: "function", boost: s.startsWith(word) ? 1 : 0 })),
+      // What each action does, from Home Assistant, shown beside the list.
+      options: list.filter((s) => s.includes(word)).slice(0, 100).map((s) => ({ label: s, type: "function", boost: s.startsWith(word) ? 1 : 0,
+        info: (c) => import("./editor-ha.js").then((m) => m.actionDetail(c.label)).then((d) => (d ? document.createTextNode(d) : null)) })),
       validFor: /^[a-z0-9_.]*$/,
     };
   };

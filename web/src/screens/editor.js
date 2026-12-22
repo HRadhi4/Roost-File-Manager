@@ -2,7 +2,7 @@
 import { get, post } from "../api.js";
 import { t } from "../i18n.js";
 import { h, icon, ibtn, btn, sheet, sheetTitle, toast, ask, ago } from "../ui.js";
-import { nameOf, parentOf } from "../state.js";
+import { S, nameOf, parentOf } from "../state.js";
 import { go, isTablet } from "../main.js";
 import { pageMenu } from "../help.js";
 import { guarded, fail, prettyPath } from "../actions.js";
@@ -16,6 +16,7 @@ import { linter, lintGutter, forceLinting, nextDiagnostic, previousDiagnostic } 
 import { indentationMarkers } from "@replit/codemirror-indentation-markers";
 import { lensField, setLens, selectMore, selectionBarField, unknownDevices, deviceHover, actionCompletion } from "./editor-help.js";
 import { autocompletion, completionKeymap, closeBrackets } from "@codemirror/autocomplete";
+import { jinjaMarks, tapInfo, haCompletion, secretCompletion, missingSecrets, outline, reloadLabel, haTheme, loadActionInfo } from "./editor-ha.js";
 import { tags } from "@lezer/highlight";
 import { yaml } from "@codemirror/lang-yaml";
 import { json } from "@codemirror/lang-json";
@@ -135,8 +136,9 @@ export function editorScreen(path) {
           ? (d.fix ? t("Home Assistant has no action called {name}. Did you mean {fix}?", { name: d.name, fix: d.fix[1] }) : t("Home Assistant has no action called {name}.", { name: d.name }))
           : (d.fix ? t("There's no device called {name}. Did you mean {fix}?", { name: d.name, fix: d.fix[1] }) : t("There's no device called {name}.", { name: d.name })),
       })) : [];
+      if (["yaml", "yml"].includes(ext) && path.startsWith("config/")) extra.push(...(await missingSecrets(text)));
       // The server also checks device names: keep one message per device, the one that suggests the right name.
-      const server = r.problems.filter((p) => !extra.some((d) => d.line === p.line && p.message.includes(d.name)));
+      const server = r.problems.filter((p) => !extra.some((d) => d.name && d.line === p.line && p.message.includes(d.name)));
       r.problems = [...server, ...extra].sort((a, b) => a.line - b.line);
       st.problems = r.problems;
       drawSide();
@@ -243,7 +245,8 @@ export function editorScreen(path) {
       st.dirty = false;
       st.versions = (await get("text/versions", { path })).versions;
       drawStatus();
-      toast(r.warnings?.length ? t("Saved, with {n} notes to look at.", { n: r.warnings.length }) : t("Saved."));
+      const reload = haTools ? reloadLabel(path) : null;
+      toast(r.warnings?.length ? t("Saved, with {n} notes to look at.", { n: r.warnings.length }) : t("Saved."), reload ? { action: { label: reload, run: reloadNow }, ms: 8000 } : undefined);
     } catch (e) {
       if (e.status === 422) {
         st.problems = e.details || [];
@@ -260,6 +263,78 @@ export function editorScreen(path) {
       } else fail(e);
     }
   }
+
+  // ---- Home Assistant tools (admins, files in the Home Assistant folder) ----
+  const haTools = S.me.user.admin && path.startsWith("config/") && ["yaml", "yml"].includes(ext);
+  const yamlAny = ["yaml", "yml"].includes(ext);
+  async function saveFirst() {
+    if (!st.dirty) return true;
+    await save();
+    return !st.dirty;
+  }
+  async function haCheck() {
+    if (!(await saveFirst())) return;
+    sheet((close) => {
+      const body = h("div", { class: "empty", style: { padding: "20px 0" } }, t("Home Assistant is checking everything…"));
+      post("editor/ha-check", {}).then((r) => {
+        if (r.valid) {
+          body.replaceWith(h("div", { class: "row-flex", style: { gap: "12px", padding: "8px 0" } }, h("span", { class: "tile k-zip", style: { width: "44px", height: "44px" } }, icon("check", 22, 0.3)),
+            h("div", { class: "grow" }, h("div", { style: { fontWeight: 600, fontSize: "16px" } }, t("All good")), h("div", { class: "muted", style: { fontSize: "14px" } }, t("Home Assistant can restart safely.")))));
+          return;
+        }
+        // Home Assistant's own words, with a jump to the line when it points into this file.
+        const text = String(r.errors || "");
+        const here = new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, line (\\d+)`).exec(text);
+        body.replaceWith(h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } },
+          h("div", { style: { fontWeight: 600, fontSize: "16px", color: "var(--bad-fg)" } }, t("Don't restart yet: Home Assistant found a mistake")),
+          h("pre", { class: "hacheck" }, text),
+          here ? btn(t("Go to line {n}", { n: here[1] }), () => { close(); jump(+here[1]); }, "primary") : null));
+      }).catch((e) => body.replaceWith(h("div", { class: "muted" }, t(e.message))));
+      return [sheetTitle(t("Check with Home Assistant")), body];
+    });
+  }
+  async function reloadNow() {
+    if (!(await saveFirst())) return;
+    try {
+      await post("editor/reload", { path });
+      toast(t("Done. Home Assistant is using the new version."));
+    } catch (e) { fail(e); }
+  }
+  function tryTemplate() {
+    // Start from the selected text, or the template on the cursor's line.
+    const sel = view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to);
+    const lineText = view.state.doc.lineAt(view.state.selection.main.head).text;
+    const m = /(\{\{.*\}\}|\{%.*%\})/.exec(lineText);
+    const input = h("textarea", { class: "tpl-in", rows: 5, spellcheck: "false", "aria-label": t("Template") });
+    input.value = sel || (m ? m[1] : "{{ states('sun.sun') }}");
+    const out = h("pre", { class: "tpl-out" });
+    let timer = 0;
+    const run = () => post("editor/template", { template: input.value }).then((r) => {
+      out.classList.toggle("bad", !!r.error);
+      out.textContent = r.error ? r.error : r.result === "" ? t("(empty)") : r.result;
+    }).catch((e) => { out.classList.add("bad"); out.textContent = t(e.message); });
+    input.oninput = () => { clearTimeout(timer); timer = setTimeout(run, 400); };
+    run();
+    sheet(() => [sheetTitle(t("Try a template")), input, h("div", { style: { fontSize: "13px", fontWeight: 600 } }, t("Right now it gives")), out]);
+    setTimeout(() => input.focus({ preventScroll: true }), 50);
+  }
+  function jumpList() {
+    const list = outline(view.state.doc.toString());
+    if (!list.length) return toast(t("Nothing to list in this file."));
+    const q = h("input", { type: "search", placeholder: t("Search by name"), "aria-label": t("Search by name") });
+    const box = h("div", { style: { display: "flex", flexDirection: "column" } });
+    const draw = (close) => box.replaceChildren(...list.filter((x) => !q.value || x.label.toLowerCase().includes(q.value.toLowerCase())).slice(0, 300).map((x) =>
+      h("button", { class: "frow", style: { paddingInline: "4px" }, onclick: () => { close(); jump(x.line); } },
+        h("div", { class: "grow", style: { minWidth: 0 } }, h("span", { class: "cut", "data-name": x.label, style: { fontWeight: 600, fontSize: "15px" } }, x.label), x.sub ? h("div", { class: "muted", style: { fontSize: "13px" } }, x.sub) : null),
+        h("span", { class: "muted", style: { fontSize: "13px", whiteSpace: "nowrap" } }, t("Line {n}", { n: x.line })))));
+    sheet((close) => { q.oninput = () => draw(close); draw(close); return [sheetTitle(t("Jump to"), t("{n} in this file", { n: list.length })), list.length > 8 ? q : null, box]; });
+  }
+  const haMenu = () => [
+    haTools && { label: t("Check with Home Assistant"), icon: "check", run: haCheck },
+    haTools && reloadLabel(path) && { label: reloadLabel(path), icon: "refresh", run: reloadNow },
+    S.me.user.admin && yamlAny && { label: t("Try a template"), icon: "text", run: tryTemplate },
+    yamlAny && { label: t("Jump to…"), icon: "layers", run: jumpList },
+  ].filter(Boolean);
 
   async function olderVersions() {
     try {
@@ -278,10 +353,10 @@ export function editorScreen(path) {
     toast(t("Showing changes since {when}. Use the arrows to take back a part.", { when: ago(v.at) }), { action: { label: t("Stop comparing"), run: () => view.dispatch({ effects: merge.reconfigure([]) }) }, ms: 15000 });
   }
 
+  const extraTools = () => [[t("Go to line"), "arrow-right", () => gotoLine(view)], [t("Tidy spacing"), "menu", tidy], [t("Compare with older copy"), "compare", olderVersions]];
   const tools = () => h("div", { class: "seg hide-kiosk", style: { gap: "2px" } },
     [[t("Undo"), "undo", () => { undo(view); view.focus(); }], [t("Redo"), "redo", () => { redo(view); view.focus(); }], [t("Find and replace"), "search", () => openSearchPanel(view)],
-      [t("Select more"), "expand", () => selectMore(view)], [t("Go to line"), "arrow-right", () => gotoLine(view)],
-      [t("Tidy spacing"), "menu", tidy], [t("Compare with older copy"), "compare", olderVersions]].map(([l, ic, fn]) => ibtn(l, ic, fn, { class: "bare" })));
+      [t("Select more"), "expand", () => selectMore(view)], ...extraTools()].map(([l, ic, fn]) => ibtn(l, ic, fn, { class: "bare" })));
   // Jump between problems, like F8 in VS Code.
   const problemNav = () => h("div", { class: "seg", style: { gap: "2px" } },
     ibtn(t("Previous problem"), "chevron-up", () => { previousDiagnostic(view); view.focus(); }, { class: "bare" }),
@@ -310,9 +385,9 @@ export function editorScreen(path) {
         // spaces left at line ends shown in red, problems on their own line, and a small bar over chosen text.
         EditorState.allowMultipleSelections.of(true), EditorView.editorAttributes.compute(["selection"], (s) => ({ class: s.selection.ranges.some((r) => !r.empty) ? "cm-has-sel" : "" })), rectangularSelection(), crosshairCursor(), highlightTrailingWhitespace(),
         indentationMarkers({ thickness: 1, colors: { light: "#E2DACB", dark: "#3A352E", activeLight: "#C9A35A", activeDark: "#8A6A2C" } }),
-        lensField, selectionBarField, deviceHover(getKnown),
+        lensField, selectionBarField, ...(matchMedia("(pointer: coarse)").matches ? [] : [deviceHover(getKnown)]), tapInfo(getKnown, path, matchMedia("(pointer: coarse)").matches), jinjaMarks, haTheme,
         highlightSelectionMatches(), indentUnit.of("  "), EditorState.tabSize.of(2), syntaxHighlighting(roostHighlight), theme, ...langExt,
-        lintGutter(), lintSource, autocompletion({ override: [actionCompletion(getKnown), entityCompletion], icons: false }),
+        lintGutter(), lintSource, autocompletion({ override: [actionCompletion(getKnown), haCompletion, secretCompletion, entityCompletion], icons: false }),
         keymap.of([{ key: "Mod-s", run: () => { save(); return true; } },
           { key: "Mod-l", run: selectLine }, { key: "Mod-g", run: gotoLine }, { key: "F8", run: nextDiagnostic }, { key: "Shift-F8", run: previousDiagnostic },
           { key: "Shift-Alt-ArrowRight", run: (v) => selectMore(v) }, ...completionKeymap, ...searchKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap]),
@@ -333,13 +408,19 @@ export function editorScreen(path) {
       h("div", { class: "row-flex", style: { gap: "8px", minWidth: 0 } }, h("h1", { class: "title small nm", title: name, "data-name": name, style: { flex: "1 1 0", minWidth: 0 } }, name), badge,
         st.readOnly ? h("span", { class: "badge" }, t("Look only")) : null),
       // On a phone the line under the name gets the full width (below), so it isn't squeezed.
-      tablet ? subLine() : null);
+      tablet && window.innerWidth >= 900 ? subLine() : null);
     const yamlish = ["yaml", "yml", "json"].includes(ext);
-    const head = tablet
+    const roomy = window.innerWidth >= 1180;
+    // Narrow tablets (under 900 px) use the two-line top of a phone, so nothing in it gets squeezed.
+    const head = tablet && window.innerWidth >= 900
       ? h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null,
-          !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null, pageMenu("editor"))
+          // Wide screens get Jump to, Check and Reload as buttons; narrower tablets keep them in the ⋮ menu.
+          roomy && yamlAny ? ibtn(t("Jump to…"), "layers", jumpList, { class: "bare" }) : null,
+          roomy && haTools ? ibtn(t("Check with Home Assistant"), "check", haCheck) : null,
+          roomy && haTools && reloadLabel(path) ? ibtn(reloadLabel(path), "refresh", reloadNow) : null,
+          !st.readOnly ? btn(t("Save"), () => save(), "primary", "save") : null, pageMenu("editor", roomy ? haMenu().filter((x) => x.icon === "text") : haMenu()))
       : h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
-          h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, !st.readOnly ? ibtn(t("Save"), () => save(), "save", { class: "primary" }) : null, pageMenu("editor")),
+          h("div", { class: "row-flex head" }, ibtn(t("Back to files"), "arrow-left", back, { class: "bare" }), title, !st.readOnly ? ibtn(t("Save"), () => save(), "save", { class: "primary" }) : null, pageMenu("editor", haMenu())),
           Object.assign(subLine(), { style: "font-size:13px;margin-top:-6px" }),
           h("div", { class: "row-flex wrap toolrow", style: { gap: "8px" } }, tools(), yamlish ? problemPill : null, yamlish ? problemNav() : null));
     const keys = h("div", { class: "keys hide-kiosk", "aria-label": t("Typing helpers") },
@@ -370,7 +451,7 @@ export function editorScreen(path) {
   const beforeUnload = (e) => { if (st.dirty) { e.preventDefault(); e.returnValue = ""; } };
   window.addEventListener("beforeunload", beforeUnload);
   root.append(h("div", { class: "empty" }, t("Opening…")));
-  if (["yaml", "yml"].includes(ext)) loadKnown();
+  if (["yaml", "yml"].includes(ext)) { loadKnown(); loadActionInfo(); }
   load();
   return { el: root, cleanup: () => { window.removeEventListener("beforeunload", beforeUnload); try { view?.destroy(); } catch {} } };
 }

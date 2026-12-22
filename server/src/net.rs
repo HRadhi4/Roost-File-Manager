@@ -105,6 +105,8 @@ pub enum Conn {
     /// (dropping it ends the connection; it is never read).
     #[allow(dead_code)]
     Sftp(Box<russh_sftp::client::SftpSession>, tokio::runtime::Handle, Box<russh::client::Handle<Trust>>),
+    /// A Windows share or NAS drive, through the rfm-smb helper.
+    Smb(Box<crate::smb::Smb>),
 }
 
 pub struct Trust {
@@ -241,6 +243,7 @@ impl Conn {
                 let fp = seen.lock().unwrap().clone();
                 Ok((Conn::Sftp(Box::new(sess.0), rt.clone(), Box::new(sess.1)), fp))
             }
+            "smb" => Ok((Conn::Smb(Box::new(crate::smb::Smb::open(&place.host, place.port, &place.folder, &place.user, password)?)), String::new())),
             _ => bail!("Unknown kind of place."),
         }
     }
@@ -265,6 +268,13 @@ impl Conn {
                     }
                 }
             }
+            Conn::Smb(s) => {
+                for e in s.list(path)? {
+                    let n = e["name"].as_str().unwrap_or_default().to_string();
+                    let dir = e["dir"] == true;
+                    out.push(RemoteEntry { kind: util::kind_of(&n, dir), dir, size: e["size"].as_u64().unwrap_or(0), modified: e["modified"].as_i64().unwrap_or(0), name: n });
+                }
+            }
             Conn::Sftp(s, rt, _) => {
                 let rd = rt.block_on(s.read_dir(path))?;
                 for e in rd {
@@ -282,6 +292,9 @@ impl Conn {
     }
 
     fn get(&mut self, path: &str, dst: &Path, job: &Job) -> Result<()> {
+        if let Conn::Smb(s) = self {
+            return s.get(path, dst, job);
+        }
         let mut w = std::fs::File::create(dst)?;
         let mut buf = vec![0u8; 256 * 1024];
         match self {
@@ -318,12 +331,16 @@ impl Conn {
                     job.add_done(n as u64);
                 }
             }
+            Conn::Smb(_) => unreachable!("handled above"),
         }
         w.sync_all()?;
         Ok(())
     }
 
     fn put(&mut self, src: &Path, path: &str, job: &Job) -> Result<()> {
+        if let Conn::Smb(s) = self {
+            return s.put(src, path, job);
+        }
         let mut r = std::fs::File::open(src)?;
         let mut buf = vec![0u8; 256 * 1024];
         match self {
@@ -361,6 +378,7 @@ impl Conn {
                 }
                 rt.block_on(f.shutdown())?;
             }
+            Conn::Smb(_) => unreachable!("handled above"),
         }
         Ok(())
     }
@@ -370,6 +388,7 @@ impl Conn {
             Conn::Ftp(s) => s.mkdir(path)?,
             Conn::Ftps(s) => s.mkdir(path)?,
             Conn::Sftp(s, rt, _) => rt.block_on(s.create_dir(path))?,
+            Conn::Smb(s) => s.mkdir(path)?,
         }
         Ok(())
     }
@@ -382,6 +401,7 @@ impl Conn {
             (Conn::Ftps(s), true) => s.rmdir(path)?,
             (Conn::Sftp(s, rt, _), false) => rt.block_on(s.remove_file(path))?,
             (Conn::Sftp(s, rt, _), true) => rt.block_on(s.remove_dir(path))?,
+            (Conn::Smb(s), d) => s.remove(path, d)?,
         }
         Ok(())
     }
@@ -391,6 +411,7 @@ impl Conn {
             Conn::Ftp(s) => s.rename(from, to)?,
             Conn::Ftps(s) => s.rename(from, to)?,
             Conn::Sftp(s, rt, _) => rt.block_on(s.rename(from, to))?,
+            Conn::Smb(s) => s.rename(from, to)?,
         }
         Ok(())
     }
@@ -525,14 +546,17 @@ pub struct PlaceQ {
 fn yes() -> bool { true }
 
 fn validate(q: &PlaceQ) -> ApiResult<Place> {
-    if !["ftp", "ftps", "sftp"].contains(&q.kind.as_str()) {
-        return Err(ApiError::bad("Choose FTP, FTPS or SFTP. For a Windows or NAS shared folder, add it in Home Assistant's Settings › System › Storage."));
+    if !["ftp", "ftps", "sftp", "smb"].contains(&q.kind.as_str()) {
+        return Err(ApiError::bad("Choose a Windows or NAS shared folder, FTP, FTPS or SFTP."));
+    }
+    if q.kind == "smb" && q.folder.split('/').all(|p| p.trim().is_empty()) {
+        return Err(ApiError::bad("Type the shared folder's name, like Photos."));
     }
     let host = q.host.trim();
     if host.is_empty() || host.len() > 253 || !host.chars().all(|c| c.is_ascii_alphanumeric() || ".-:[]".contains(c)) {
         return Err(ApiError::bad("Type the server address, like 192.168.1.20 or nas.local."));
     }
-    let port = if q.port == 0 { if q.kind == "sftp" { 22 } else { 21 } } else { q.port };
+    let port = if q.port == 0 { match q.kind.as_str() { "sftp" => 22, "smb" => 445, _ => 21 } } else { q.port };
     Ok(Place { id: q.id.clone(), name: q.name.trim().chars().take(60).collect(), kind: q.kind.clone(), host: host.into(), port, folder: q.folder.trim().into(), user: q.user.clone(), pass_enc: String::new(), host_key: String::new() })
 }
 

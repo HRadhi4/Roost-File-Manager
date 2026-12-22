@@ -26,3 +26,15 @@ export const canEdit = (path) => levelOf(path.split("/")[0]) === "edit";
 export const canUpload = (path) => ["upload", "edit"].includes(levelOf(path.split("/")[0]));
 export const parentOf = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 export const nameOf = (p) => p.split("/").pop();
+
+/** Files in the order the person chose in "Sort and view" (folders first). Viewers use it too, so swiping
+ *  through pictures follows the same order as the folder. */
+export function sortEntries(list) {
+  const by = S.prefs.sort || "name";
+  const cmp = {
+    name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
+    date: (a, b) => b.modified - a.modified,
+    size: (a, b) => b.size - a.size,
+  }[by] || ((a, b) => a.name.localeCompare(b.name));
+  return [...list].sort((a, b) => (b.dir - a.dir) || cmp(a, b));
+}

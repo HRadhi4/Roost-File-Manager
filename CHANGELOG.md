@@ -1,5 +1,13 @@
 # Changelog
 
+## Coming next
+
+- Photos: swipe between the pictures in a folder (or use the arrow keys), pinch or double-tap to zoom, and play a slideshow. Each photo shows when it was taken, the camera, its settings and a map link for where.
+- Word, Excel and PowerPoint files open for a look, right in the App.
+- Home Assistant backups show what they hold. Look inside any part and take out single files, also from backups protected with a backup key.
+- Windows and NAS shared folders (SMB) in Network, next to FTP and SFTP.
+- Code editor: check with Home Assistant before restarting, reload automations, scripts or all YAML after saving, try a template and see what it gives now, suggestions for each action's settings and for trigger and condition kinds, `!secret` names (a missing one is marked), tap a device to see its state, tap an `!include` to open it, and jump to any automation by name.
+
 ## 0.8.12
 
 - One font for everything in each language (Inter, IBM Plex Sans Arabic for Arabic, the system's Chinese font for Chinese); the separate heading font is gone, which also makes the App a little smaller.

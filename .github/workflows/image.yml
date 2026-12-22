@@ -41,6 +41,11 @@ jobs:
         run: |
           docker run --rm --entrypoint /usr/local/bin/dwg2dxf rfm-test:amd64 --version
           docker run --rm --entrypoint /bin/cat rfm-test:amd64 /usr/share/doc/libredwg/SOURCE
+      - name: The shared-folder (SMB) helper runs inside the image
+        if: matrix.arch == 'amd64'
+        run: |
+          echo '{"op":"list","path":""}' | docker run --rm -i --entrypoint /usr/local/bin/rfm-smb rfm-test:amd64 | grep -q "Not connected"
+          echo '{"op":"connect","host":"127.0.0.1","port":1,"share":"x","user":"u","pass":"p"}' | docker run --rm -i --entrypoint /usr/local/bin/rfm-smb rfm-test:amd64 | grep -q "Can't reach"
       - name: The small FFmpeg does everything the players need
         if: matrix.arch == 'amd64'
         run: |

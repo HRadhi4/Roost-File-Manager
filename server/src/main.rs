@@ -2,6 +2,8 @@
 mod admin;
 mod app;
 mod archive;
+mod backup;
+mod smb;
 mod auth;
 mod bin;
 mod config;
@@ -117,6 +119,11 @@ fn api(app: Arc<App>) -> Router {
         .route("/api/text/versions", get(editor::versions))
         .route("/api/text/version", get(editor::version))
         .route("/api/entities", get(editor::entities))
+        .route("/api/editor/ha-check", post(editor::ha_check))
+        .route("/api/editor/reload", post(editor::ha_reload))
+        .route("/api/editor/template", post(editor::ha_template))
+        .route("/api/editor/actions", get(editor::ha_actions))
+        .route("/api/editor/secrets", get(editor::secret_names))
         .route("/api/search", get(search::search))
         .route("/api/storage", get(search::storage))
         .route("/api/collection", get(search::collection))

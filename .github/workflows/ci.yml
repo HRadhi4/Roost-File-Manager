@@ -40,6 +40,9 @@ jobs:
       - name: Release build
         working-directory: server
         run: cargo build --release --locked
+      - name: Shared-folder helper (SMB) checks and builds
+        working-directory: smb-helper
+        run: cargo audit && cargo build --release --locked
 
   app-config:
     runs-on: ubuntu-latest

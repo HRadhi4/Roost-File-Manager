@@ -85,7 +85,7 @@ export const toggle = (on, label, onchange) => {
 
 export const KIND_ICON = {
   folder: "folder", file: "file", image: "image", svg: "image", video: "file-video", sound: "file-sound", zip: "file-zip",
-  pdf: "file-pdf", code: "file-code", drawing: "file-drawing", lock: "lock", nas: "network-drive",
+  pdf: "file-pdf", office: "file", code: "file-code", drawing: "file-drawing", lock: "lock", nas: "network-drive",
 };
 
 export const tile = (kind, size = 44, isz = 22, ic) =>

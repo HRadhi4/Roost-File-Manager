@@ -1,0 +1,6 @@
+# RUSTSEC-2023-0071 (rsa "Marvin attack"): a timing leak when a program decrypts or signs with its OWN RSA
+# private key. The SMB library pulls rsa in only for Kerberos certificate sign-in; this helper signs in with a
+# user name and password (NTLM) and holds no RSA private key, so the leak has nothing to expose here.
+# The fixed rsa 0.10.0 can't be used until the sign-in library (sspi) moves off its pre-release pin.
+[advisories]
+ignore = ["RUSTSEC-2023-0071"]

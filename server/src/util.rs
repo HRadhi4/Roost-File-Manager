@@ -51,6 +51,7 @@ pub fn kind_of(name: &str, is_dir: bool) -> &'static str {
         "mp3" | "wav" | "ogg" | "oga" | "flac" | "m4a" | "aac" | "opus" | "wma" => "sound",
         "zip" | "rar" | "7z" | "tar" | "gz" | "tgz" | "tar.gz" | "bz2" | "tar.bz2" | "xz" | "tar.xz" | "zst" | "tar.zst" => "zip",
         "pdf" => "pdf",
+        "docx" | "docm" | "xlsx" | "xlsm" | "pptx" | "pptm" => "office",
         "dwg" | "dxf" | "dwf" => "drawing",
         "yaml" | "yml" | "json" | "js" | "mjs" | "ts" | "py" | "sh" | "bash" | "conf" | "cfg" | "ini" | "toml" | "xml" | "html"
         | "htm" | "css" | "scss" | "jinja" | "j2" | "sql" | "rs" | "go" | "c" | "h" | "cpp" | "java" | "kt" | "lua" | "php"

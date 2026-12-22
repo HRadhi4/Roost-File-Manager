@@ -40,6 +40,7 @@ pub struct Ha {
     users: Mutex<Option<(Instant, Vec<HaUser>)>>,
     states: Mutex<Option<(Instant, Vec<Entity>)>>,
     services: Mutex<Option<(Instant, Vec<String>)>>,
+    service_info: Mutex<Option<(Instant, Value)>>,
 }
 
 impl Ha {
@@ -53,6 +54,7 @@ impl Ha {
             users: Mutex::new(None),
             states: Mutex::new(None),
             services: Mutex::new(None),
+            service_info: Mutex::new(None),
         }
     }
 
@@ -218,6 +220,46 @@ impl Ha {
         let token = token.map(String::from).or_else(|| self.service_token.clone()).ok_or_else(|| anyhow!("no token"))?;
         self.http.post(self.api_url(&format!("services/{domain}/{service}"))).bearer_auth(token).json(&data).send().await?.error_for_status()?;
         Ok(())
+    }
+
+    /// Ask Home Assistant something and get its answer (POST, JSON in and out). Used by the code editor to
+    /// check the configuration and to show what a template gives.
+    pub async fn api_post(&self, path: &str, body: Value, token: Option<&str>) -> Result<Value> {
+        let token = token.map(String::from).or_else(|| self.service_token.clone()).ok_or_else(|| anyhow!("no token"))?;
+        let r = self.http.post(self.api_url(path)).bearer_auth(token).json(&body).timeout(Duration::from_secs(90)).send().await?;
+        let status = r.status();
+        let text = r.text().await?;
+        if !status.is_success() {
+            // Home Assistant's own words (e.g. a template error) are the useful part.
+            let msg = serde_json::from_str::<Value>(&text).ok().and_then(|v| v["message"].as_str().map(String::from)).unwrap_or(text);
+            return Err(anyhow!("{}", msg.chars().take(600).collect::<String>()));
+        }
+        Ok(serde_json::from_str(&text).unwrap_or(Value::String(text)))
+    }
+
+    /// Every action with what it does and the settings it takes, for the editor's suggestions (five minutes).
+    pub async fn service_details(&self, token: Option<&str>) -> Result<Value> {
+        if let Some((at, v)) = self.service_info.lock().unwrap().as_ref() {
+            if at.elapsed() < Duration::from_secs(300) {
+                return Ok(v.clone());
+            }
+        }
+        let token = token.map(String::from).or_else(|| self.service_token.clone()).ok_or_else(|| anyhow!("no token"))?;
+        let v: Value = self.http.get(self.api_url("services")).bearer_auth(token).send().await?.error_for_status()?.json().await?;
+        let mut out = serde_json::Map::new();
+        for d in v.as_array().into_iter().flatten() {
+            let Some(domain) = d["domain"].as_str() else { continue };
+            for (name, sv) in d["services"].as_object().into_iter().flatten() {
+                let fields: serde_json::Map<String, Value> = sv["fields"].as_object().into_iter().flatten()
+                    .filter(|(_, f)| f.is_object())
+                    .map(|(k, f)| (k.clone(), json!({"name": f["name"], "description": f["description"], "required": f["required"] == true, "example": f["example"]})))
+                    .collect();
+                out.insert(format!("{domain}.{name}"), json!({"name": sv["name"], "description": sv["description"], "fields": fields}));
+            }
+        }
+        let v = Value::Object(out);
+        *self.service_info.lock().unwrap() = Some((Instant::now(), v.clone()));
+        Ok(v)
     }
 
     /// Check a person's Home Assistant password with Home Assistant itself.

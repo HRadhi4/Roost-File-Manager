@@ -129,7 +129,7 @@ h2.sub { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
 .tile { width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
 .k-folder { color: var(--k-folder); background: var(--k-folder-bg); } .k-file, .k-code { color: var(--k-file); background: var(--k-file-bg); }
 .k-image, .k-svg { color: var(--k-image); background: var(--k-image-bg); } .k-video { color: var(--k-video); background: var(--k-video-bg); }
-.k-zip { color: var(--k-zip); background: var(--k-zip-bg); } .k-lock, .k-pdf { color: var(--k-lock); background: var(--k-lock-bg); }
+.k-zip { color: var(--k-zip); background: var(--k-zip-bg); } .k-office { color: var(--k-video); background: var(--k-video-bg); } .k-lock, .k-pdf { color: var(--k-lock); background: var(--k-lock-bg); }
 .k-sound { color: var(--k-sound); background: var(--k-sound-bg); } .k-drawing { color: var(--k-drawing); background: var(--k-drawing-bg); }
 .k-nas { color: var(--k-file); background: var(--k-file-bg); }
 
@@ -251,7 +251,7 @@ h2.sub { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
 .piece { height: 38px; padding: 0 12px; border-radius: 19px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
 
 .viewer-stage { position: relative; flex-shrink: 0; border-radius: 20px; overflow: hidden; background: #2A2723; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; }
-.viewer-stage img { max-width: 100%; max-height: 100%; display: block; pointer-events: none; }
+.viewer-stage img { max-width: 100%; max-height: 100%; display: block; pointer-events: none; transform-origin: center; will-change: transform; }
 .cropbox { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(30,28,24,0.48); cursor: move; }
 .cropbox .g { position: absolute; background: rgba(255,255,255,0.6); }
 .cropbox .h { position: absolute; width: 26px; height: 26px; border: 5px solid #fff; }
@@ -624,3 +624,39 @@ video::cue { background: rgba(0,0,0,.65); color: #fff; font-family: var(--font);
 .grid.gs-small .gtile .gmore { top: 10px; inset-inline-end: 10px; width: 28px; height: 28px; }
 body:not(.tablet) .grid { padding-inline: 16px; margin-top: 10px; gap: 10px; }
 .fab svg path:first-child:not(:last-child) { display: none; }
+
+/* Picture viewer: count, side buttons and slideshow. */
+.vcount { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 99px; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; white-space: nowrap; }
+.vside { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.vside.prev { inset-inline-start: 12px; } .vside.next { inset-inline-end: 12px; }
+.viewer-stage:hover .vside, .vside:focus-visible { opacity: 1; }
+.vside[hidden], .vshow[hidden], .vcount[hidden] { display: none; }
+.vshow { position: absolute; top: 12px; inset-inline-end: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; display: flex; align-items: center; justify-content: center; }
+
+/* Editor: Home Assistant's check, and trying a template. */
+.hacheck, .tpl-out { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--soft); font-family: var(--mono); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }
+.tpl-out.bad { color: var(--bad-fg); }
+.tpl-in { width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-family: var(--mono); font-size: 14px; resize: vertical; }
+
+/* Word, Excel and PowerPoint previews. */
+.office-box { padding: 14px 16px 110px; display: flex; flex-direction: column; gap: 12px; }
+.docx-box { overflow-x: auto; border-radius: 14px; }
+.docx-box .docx-wrapper { width: max-content; min-width: 100%; box-sizing: border-box; }
+.docx-box .docx-wrapper { background: var(--soft); padding: 16px; border-radius: 14px; }
+.docx-box .docx-wrapper > section.docx { box-shadow: 0 2px 10px rgba(0,0,0,.12); margin-bottom: 16px; }
+.xl-area { min-width: 0; }
+.xl-wrap { overflow: auto; max-height: calc(100vh - 220px); border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.xl { border-collapse: collapse; font-size: 13px; }
+.xl th, .xl td { border: 1px solid var(--line); padding: 5px 8px; white-space: nowrap; text-align: start; }
+.xl td.num { text-align: end; font-variant-numeric: tabular-nums; }
+.xl thead th { position: sticky; top: 0; background: var(--soft); z-index: 1; font-weight: 600; color: var(--muted); text-align: center; }
+.xl tbody th { position: sticky; inset-inline-start: 0; background: var(--soft); color: var(--muted); font-weight: 600; text-align: center; }
+.xl th.corner { inset-inline-start: 0; z-index: 2; }
+.sheet-tabs { margin-inline: 0; padding-inline: 0; }
+.slides { display: flex; flex-direction: column; gap: 14px; max-width: 900px; width: 100%; margin-inline: auto; }
+.slide { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 36px 24px 20px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.slide .s-num { position: absolute; top: 10px; inset-inline-start: 14px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.slide .s-title { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.slide .s-text p { margin: 0 0 6px; font-size: 15px; overflow-wrap: anywhere; }
+.slide .s-pics { display: flex; flex-wrap: wrap; gap: 8px; }
+.slide .s-pics img { max-height: 220px; max-width: 100%; border-radius: 8px; object-fit: contain; }

@@ -64,7 +64,58 @@ pub async fn info(State(app): State<Arc<App>>, user: User, Query(q): Query<crate
     .map_err(|_| ApiError::internal("Reading stopped."))?
     .map_err(|_| ApiError::bad("This picture can't be read."))?;
     let size = std::fs::metadata(&r.full)?.len();
-    Ok(Json(json!({"width": w, "height": h, "size": size, "can_edit": app.level(&user, &r.root.id) >= Level::Upload})))
+    let full = r.full.clone();
+    let photo = tokio::task::spawn_blocking(move || photo_details(&full)).await.ok().flatten();
+    Ok(Json(json!({"width": w, "height": h, "size": size, "can_edit": app.level(&user, &r.root.id) >= Level::Upload, "photo": photo})))
+}
+
+/// What the camera wrote into the photo: when it was taken, the camera, the settings and where.
+/// Only read, never changed; a photo without these details simply has none.
+pub fn photo_details(p: &Path) -> Option<Value> {
+    use exif::{In, Tag, Value as EV};
+    let file = std::fs::File::open(p).ok()?;
+    // Some phones and editing apps write slightly broken details: keep whatever can be read.
+    let ex = match exif::Reader::new().continue_on_error(true).read_from_container(&mut std::io::BufReader::new(file)) {
+        Ok(e) => e,
+        Err(exif::Error::PartialResult(p)) => p.into_inner().0,
+        Err(_) => return None,
+    };
+    let text = |tag: Tag| ex.get_field(tag, In::PRIMARY).map(|f| f.display_value().to_string().trim_matches('"').trim().to_string()).filter(|s| !s.is_empty());
+    let rational = |tag: Tag| match ex.get_field(tag, In::PRIMARY).map(|f| &f.value) {
+        Some(EV::Rational(v)) if !v.is_empty() && v[0].denom != 0 => Some(v[0].num as f64 / v[0].denom as f64),
+        _ => None,
+    };
+    // "2024:03:12 08:41:03" → "2024-03-12T08:41:03" (the camera's own clock, no time zone).
+    let taken = text(Tag::DateTimeOriginal).or_else(|| text(Tag::DateTime)).and_then(|d| {
+        let n: Vec<&str> = d.split(|c: char| !c.is_ascii_digit()).filter(|x| !x.is_empty()).collect();
+        (n.len() >= 6 && n[0] != "0000").then(|| format!("{}-{}-{}T{}:{}:{}", n[0], n[1], n[2], n[3], n[4], n[5]))
+    });
+    let make = text(Tag::Make).unwrap_or_default();
+    let model = text(Tag::Model).unwrap_or_default();
+    // "Google" + "Pixel 8" reads "Google Pixel 8"; "Canon" + "Canon EOS R6" stays "Canon EOS R6".
+    let camera = if model.to_lowercase().starts_with(&make.to_lowercase()) { model } else { format!("{make} {model}").trim().to_string() };
+    let fnum = rational(Tag::FNumber);
+    let exposure = rational(Tag::ExposureTime);
+    let iso = ex.get_field(Tag::PhotographicSensitivity, In::PRIMARY).and_then(|f| f.value.get_uint(0));
+    let focal = rational(Tag::FocalLength);
+    let coord = |tag: Tag, refr: Tag| -> Option<f64> {
+        let EV::Rational(v) = &ex.get_field(tag, In::PRIMARY)?.value else { return None };
+        if v.len() < 3 || v.iter().any(|r| r.denom == 0) { return None; }
+        let deg = v[0].to_f64() + v[1].to_f64() / 60.0 + v[2].to_f64() / 3600.0;
+        let r = text(refr).unwrap_or_default();
+        Some(if r.starts_with('S') || r.starts_with('W') { -deg } else { deg })
+    };
+    let place = match (coord(Tag::GPSLatitude, Tag::GPSLatitudeRef), coord(Tag::GPSLongitude, Tag::GPSLongitudeRef)) {
+        (Some(la), Some(lo)) if la.abs() <= 90.0 && lo.abs() <= 180.0 && (la != 0.0 || lo != 0.0) => Some(json!({"lat": (la * 1e6).round() / 1e6, "lon": (lo * 1e6).round() / 1e6})),
+        _ => None,
+    };
+    let v = json!({
+        "taken": taken, "camera": if camera.is_empty() { None } else { Some(camera) },
+        "f": fnum.map(|f| (f * 10.0).round() / 10.0),
+        "exposure": exposure.map(|e| if e >= 1.0 { format!("{}s", (e * 10.0).round() / 10.0) } else { format!("1/{}", (1.0 / e).round()) }),
+        "iso": iso, "focal": focal.map(|f| f.round()), "place": place,
+    });
+    if v.as_object()?.values().all(|x| x.is_null()) { None } else { Some(v) }
 }
 
 #[derive(Deserialize)]
@@ -156,4 +207,18 @@ pub async fn edit(State(app): State<Arc<App>>, user: User, Json(q): Json<EditQ>)
     let vp = format!("{}/{}", r.parent_vpath().unwrap(), out.file_name().unwrap().to_string_lossy());
     app.log(&user, if replace { "edit picture" } else { "save picture copy" }, &r.vpath(), &vp);
     Ok(Json(json!({"path": vp, "size": std::fs::metadata(&out)?.len()})))
+}
+
+#[cfg(test)]
+mod photo_tests {
+    #[test]
+    fn reads_camera_details() {
+        let p = std::path::Path::new("/tmp/rfm/media/gallery/pic1.jpg");
+        if !p.exists() { return; }
+        let v = super::photo_details(p).expect("details");
+        assert_eq!(v["camera"], "Google Pixel 8");
+        assert_eq!(v["taken"], "2025-03-12T08:41:03");
+        assert_eq!(v["exposure"], "1/120");
+        assert!((v["place"]["lat"].as_f64().unwrap() - 26.225).abs() < 0.001);
+    }
 }

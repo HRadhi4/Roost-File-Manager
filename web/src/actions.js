@@ -69,7 +69,7 @@ export function unlock(path) {
 }
 
 // ---------- opening ----------
-const VIEWABLE = new Set(["image", "svg", "video", "sound", "pdf", "drawing", "zip"]);
+const VIEWABLE = new Set(["image", "svg", "video", "sound", "pdf", "office", "drawing", "zip"]);
 
 export function openEntry(e) {
   if (e.dir) return go(`files/${e.path}`);
@@ -319,9 +319,23 @@ export function toggleFav(path) {
 }
 
 // ---------- details ----------
+/** A photo's camera details as rows: when, which camera, the settings and where (with a map link). */
+export function photoRows(p) {
+  if (!p) return [];
+  const map = p.place ? `https://www.openstreetmap.org/?mlat=${p.place.lat}&mlon=${p.place.lon}#map=16/${p.place.lat}/${p.place.lon}` : null;
+  const settings = [p.f ? `f/${p.f}` : "", p.exposure || "", p.iso ? `ISO ${p.iso}` : "", p.focal ? `${p.focal} mm` : ""].filter(Boolean).join(" · ");
+  return [
+    p.taken ? line(t("Taken"), new Date(p.taken).toLocaleString(document.documentElement.lang, { dateStyle: "medium", timeStyle: "short" })) : null,
+    p.camera ? line(t("Camera"), p.camera) : null,
+    settings ? line(t("Settings"), h("bdi", null, settings)) : null,
+    map ? line(t("Place"), h("a", { href: map, target: "_blank", rel: "noopener noreferrer" }, t("Show on map"))) : null,
+  ].filter(Boolean);
+}
+
 export async function details(path) {
   try {
     const s = await get("entry", { path });
+    const photo = s.kind === "image" && !s.protected ? (await get("image/info", { path }).catch(() => null))?.photo : null;
     sheet(() => [
       h("div", { class: "row-flex" }, tile(s.kind, 52, 26), h("div", { class: "grow" }, h("h1", { style: { fontSize: "20px", overflowWrap: "anywhere" } }, s.name), h("div", { class: "muted", style: { fontSize: "14px" } }, prettyPath(parentOf(path))))),
       h("div", { class: "card", style: { gap: "8px", fontSize: "14px" } },
@@ -329,6 +343,7 @@ export async function details(path) {
         line(t("Changed"), new Date(s.modified * 1000).toLocaleString(document.documentElement.lang)),
         s.protected ? line(t("Protected"), s.unlocked ? t("Open for now") : t("Locked")) : null,
         s.link ? line(t("Link"), t("This is a shortcut to another place")) : null),
+      photo ? h("div", { class: "card", style: { gap: "8px", fontSize: "14px" } }, photoRows(photo)) : null,
     ]);
   } catch (e) { fail(e); }
 }
