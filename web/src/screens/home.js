@@ -81,6 +81,14 @@ export function homeScreen() {
     h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Recent")), h("a", { href: "#recent", style: { fontSize: "14px", fontWeight: 600, textDecoration: "none" } }, t("See all"))),
     recent.map((r) => h("div", { class: "frow", style: { paddingInline: "0" }, onclick: () => openRecent(r.path) }, tile(kindFor(r.path)),
       h("div", { class: "grow" }, h("div", { class: "name" }, r.path.split("/").pop()), h("div", { class: "meta" }, `${t(r.what)} ${ago(r.at)}`))))) : null;
+  // While removing, a tap anywhere else on the page ends it, like a phone's home screen.
+  // It is undone in place, without redrawing, so the button that was tapped still does its job.
+  if (favEdit) root.addEventListener("pointerdown", (e) => {
+    if (!favEdit || e.target.closest(".gtile.fav, .linkbtn, .toast")) return;
+    favEdit = false;
+    root.querySelectorAll(".gtile.fav.editing").forEach((el) => { el.classList.remove("editing"); el.removeAttribute("aria-label"); });
+    root.querySelectorAll(".fav-x, .linkbtn").forEach((el) => el.remove());
+  }, true);
   root.append(
     h("div", { class: "pad" },
       h("div", { class: "row-flex head" }, h("h1", { class: "title grow" }, t("Files")), pageMenu("home")),
@@ -96,7 +104,8 @@ export function homeScreen() {
           h("button", { class: "ktile", onclick: () => go(`collection/${id}`) }, h("div", { class: `tile k-${k}`, style: { width: "40px", height: "40px" } }, icon(ic, 22, 0.3)), h("span", null, t(label)))))),
       favs.length ? h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
         h("div", { class: "row-flex" }, h("h2", { class: "sub" }, t("Favourites")),
-          h("button", { class: "linkbtn", onclick: () => editFavs(!favEdit) }, favEdit ? t("Done") : t("Edit"))),
+          // No Edit button: press and hold a favourite to start. Done only shows while removing.
+          favEdit ? h("button", { class: "linkbtn", onclick: () => editFavs(false) }, t("Done")) : null),
         h("div", { style: { display: "grid", gridTemplateColumns: `repeat(${tablet ? 4 : 2}, minmax(0,1fr))`, gap: "10px" } }, favs.map(favTile))) : null,
       // Storage on the left and recent files on the right (one under the other on a phone).
       tablet ? h("div", { class: "home-pair" + (recent.length ? "" : " one") }, storage, recentCard) : storage,

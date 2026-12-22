@@ -2,7 +2,7 @@
 
 ## Coming next
 
-- Favourites: pressing and holding one no longer removes it. Edit beside the Favourites title (or press and hold) shows a remove mark on each, with Undo.
+- Favourites: pressing and holding one no longer removes it straight away; it shows a remove mark on each, with Undo. Done or a tap anywhere else ends it.
 - Favourite files open in their viewer instead of an empty folder.
 
 ## 0.9.0
