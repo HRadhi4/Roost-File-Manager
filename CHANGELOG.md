@@ -1,7 +1,10 @@
 # Changelog
 
-## Coming next
+## 0.30.0
 
+- **French**: the whole app and its automations in Home Assistant, beside English, Arabic, Spanish, Russian and Chinese. It follows your phone or computer until you pick one in Settings.
+- Chinese: the integration's words in Home Assistant were still in English, because Home Assistant looks for them under another name. They show now.
+- On a phone, the line under a page's title goes on a second line in the longer languages, in place of being cut.
 - On a phone: the name in the code editor is no longer split in the middle of a word, "Not saved yet" is under it, messages use the width of the screen, "Look and change" fits on one line, and the Windows shared folder card in Network is laid out right.
 
 ## 0.20.0

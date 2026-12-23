@@ -4,12 +4,13 @@ import { ONE } from "./lang/one.js";
 // Each language is loaded only when it is picked, so the app stays small.
 const LOAD = {
   ar: () => import("./lang/ar.js").then((m) => m.AR),
+  fr: () => import("./lang/fr.js").then((m) => m.FR),
   es: () => import("./lang/es.js").then((m) => m.ES),
   ru: () => import("./lang/ru.js").then((m) => m.RU),
   zh: () => import("./lang/zh.js").then((m) => m.ZH),
 };
 /** The languages offered, each named in its own words. */
-export const LANG_NAMES = [["en", "English"], ["ar", "العربية"], ["es", "Español"], ["ru", "Русский"], ["zh", "中文（简体）"]];
+export const LANG_NAMES = [["en", "English"], ["ar", "العربية"], ["fr", "Français"], ["es", "Español"], ["ru", "Русский"], ["zh", "中文（简体）"]];
 const LANGS = {};
 // A few English words that need a different key because they mean two things.
 const EN = { "Free crop": "Free", "Share folder": "Share" };

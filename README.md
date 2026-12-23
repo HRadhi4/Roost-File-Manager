@@ -50,7 +50,7 @@ A file manager for Home Assistant that feels like the one on your phone · photo
 | **Rules** | Keep folders tidy on their own (remove files older than a number of days, or keep only the newest), and send new files to a server every hour, day or week. |
 | **On your dashboard** | With the integration, the **Roost Files** card in [Roost Cards](https://github.com/HRadhi4/Roost-card) shows a folder, the newest camera pictures or a photo slideshow. Everyone sees only what you let them open. |
 | **Automations** | A Home Assistant integration (in HACS) with actions to copy, move, delete, rename, zip, unzip and tidy; sensors for free space, folders and the recycle bin; and events when a new file arrives, an upload finishes or a share link is used. |
-| **Your way** | Light, dark or system look. English, Arabic (right to left), Spanish, Russian and Chinese. Full screen. Roost icons. |
+| **Your way** | Light, dark or system look. English, Arabic (right to left), French, Spanish, Russian and Chinese. Full screen. Roost icons. |
 
 <p align="center">
   <img src="docs/screenshots/tablet-home.png" width="420" alt="The Files start screen on a tablet">

@@ -7,7 +7,7 @@ import { join } from "node:path";
 const files = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? files(join(d, f)) : f.endsWith(".js") ? [join(d, f)] : []));
 const src = files("src").filter((f) => !f.includes("lang/") && !f.endsWith("icons.js")).map((f) => readFileSync(f, "utf8")).join("\n");
 const { AR } = await import("../src/lang/ar.js");
-const LANGS = { ar: AR, es: (await import("../src/lang/es.js")).ES, ru: (await import("../src/lang/ru.js")).RU, zh: (await import("../src/lang/zh.js")).ZH };
+const LANGS = { ar: AR, fr: (await import("../src/lang/fr.js")).FR, es: (await import("../src/lang/es.js")).ES, ru: (await import("../src/lang/ru.js")).RU, zh: (await import("../src/lang/zh.js")).ZH };
 const { ICONS } = await import("../src/icons.js");
 
 test("every word on screen is translated in every language", () => {

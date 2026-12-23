@@ -125,7 +125,7 @@ export const RU = {
 "Files": "Файлы",
 "Files here": "Файлы здесь",
 "Files on the server are not touched.": "Файлы на сервере не затрагиваются.",
-"Files stay {n} days, then go for good": "Файлы хранятся {n} дн., затем удаляются навсегда",
+"Files stay {n} days, then go for good": "Хранятся {n} дн., затем удаляются",
 "Files you open will show here.": "Здесь появятся открытые вами файлы.",
 "Find": "Найти",
 "Find and replace": "Найти и заменить",

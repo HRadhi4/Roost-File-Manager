@@ -125,7 +125,7 @@ export const ES = {
 "Files": "Archivos",
 "Files here": "Archivos aquí",
 "Files on the server are not touched.": "Los archivos del servidor no se tocan.",
-"Files stay {n} days, then go for good": "Los archivos se quedan {n} días y luego se van para siempre",
+"Files stay {n} days, then go for good": "Se guardan {n} días y luego se borran",
 "Files you open will show here.": "Aquí aparecerán los archivos que abras.",
 "Find": "Buscar",
 "Find and replace": "Buscar y reemplazar",

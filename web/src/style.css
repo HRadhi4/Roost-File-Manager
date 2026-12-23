@@ -407,6 +407,8 @@ body:not(.tablet) .grid.gs-large { grid-template-columns: 1fr; }
 .head h1.title.small { font-size: 20px; line-height: 26px; }
 .head .ttl { display: flex; flex-direction: column; justify-content: center; gap: 0; min-width: 0; }
 .head .ttl > .muted, .head .ttl > span { font-size: 13px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the line under the title goes on a second line on a phone, in the longer languages too */
+@media (max-width: 700px) { .head .ttl > .muted { white-space: normal; overflow-wrap: anywhere; } }
 .fs-corner { position: absolute; top: 22px; inset-inline-end: 20px; z-index: 8; }
 .tablet .fs-corner { top: 24px; inset-inline-end: 28px; }
 .fs-corner .ibtn { background: var(--card); }
