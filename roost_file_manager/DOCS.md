@@ -47,7 +47,7 @@ Off until an admin switches them on in **Settings › Share links**. Links are s
 Open your folders straight from a phone or computer app, such as Files on iPhone, Finder on a Mac, File Explorer on Windows or FileZilla. It is off until an admin switches it on in **Settings › Let other devices in (FTP)**:
 
 1. Switch it on, keep or change the name, and press **Choose one** to set a password (at least 10 letters or numbers).
-2. Choose the folders: *Off*, *Look only* or *Look and change* for each. Home Assistant's own folder can at most be looked at, and Certificates are never shared.
+2. Choose the folders: *Off*, *Look only* or *Can change* for each. Home Assistant's own folder can at most be looked at, and Certificates are never shared.
 3. Press **Save**, then type the address it shows (like `ftp://192.168.1.20:2121`) on your device, with that name and password.
 
 Safe by design:

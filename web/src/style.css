@@ -816,5 +816,9 @@ body:not(.tablet) .logrow { flex-direction: column; gap: 0; }
 .card.frow, .card.frow:hover { flex-direction: row; align-items: center; background: var(--card); border: 1px solid var(--line); }
 /* As wide as its words need, up to the edges of a phone. */
 .toast { width: max-content; max-width: min(560px, calc(100% - 32px)); }
-.ftp-place .seg { grid-auto-columns: auto; }
-.ftp-place .seg .chip { padding-inline: 8px; white-space: nowrap; font-size: 13px; }
+/* Each choice is as wide as its words need; when the row is narrow the letters get smaller, never outside their box. */
+.ftp-place .seg { display: flex; }
+.ftp-place .seg .chip { flex: 1 1 auto; min-width: 0; padding-inline: 8px; white-space: nowrap; font-size: 13px; }
+@media (max-width: 400px) { .ftp-place .seg .chip { font-size: 12px; padding-inline: 6px; } }
+.selbar .dots svg path { stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.selbar .dots svg path:first-child:not(:last-child) { display: none; }

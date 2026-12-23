@@ -218,7 +218,7 @@ export function editorScreen(path) {
     const indent = /^\s*/.exec(line.text)[0];
     const text = PIECES[k].split("\n").map((l, i) => (i === 0 || !l ? l : indent + l)).join("\n");
     const at = line.text.trim() ? line.to : line.from;
-    view.dispatch({ changes: { from: at, insert: (line.text.trim() ? "\n" + indent : indent) + text }, selection: { anchor: at + (line.text.trim() ? 1 + indent.length : indent.length) + text.length } });
+    view.dispatch({ changes: { from: at, insert: (line.text.trim() ? "\n" + indent : indent) + text }, selection: { anchor: at + (line.text.trim() ? 1 + indent.length : indent.length) + text.length }, scrollIntoView: true });
     view.focus();
   }
 

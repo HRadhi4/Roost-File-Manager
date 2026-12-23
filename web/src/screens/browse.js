@@ -283,6 +283,14 @@ export function browseScreen(path) {
 
   const share = (paths) => shareLink(paths.length === 1 ? paths[0] : { paths, title: nameOf(path) });
 
+  // The same things have longer names in More. What is in the bar, or on the panel beside the files, is never in More too.
+  const IN_MORE = () => ({ [t("ZIP")]: [t("Make an archive")], [t("Download")]: [t("Download"), t("Download as ZIP")], [t("Share")]: [t("Share link")], [t("Lock")]: [t("Lock with a password")],
+    [t("Send")]: [t("Send to a server")], [t("Album")]: [t("Add to album")], [t("Hide")]: [t("Hide"), t("Show it again")] });
+  const notTwice = (acts, one) => {
+    const names = IN_MORE();
+    return [...acts.flatMap((a) => names[a[0]] || [a[0]]), ...(tablet && panelFor() === one ? [t("Open")] : [])];
+  };
+
   function selectionBar() {
     if (!S.selecting) return null;
     const paths = [...S.selection];
@@ -306,7 +314,7 @@ export function browseScreen(path) {
       [t("Details"), "info", () => details(paths[0]), n === 1, false],
     ];
     // The four main buttons always stay in their places (greyed out when they can't be used), so hands learn them.
-    const b = ([label, ic, fn, ok]) => h("button", { onclick: fn, disabled: !ok, "aria-label": label }, icon(ic, 22), label);
+    const b = ([label, ic, fn, ok]) => h("button", { onclick: fn, disabled: !ok, "aria-label": label, class: ic === "more" ? "dots" : null }, icon(ic, 22), label);
     const main = acts.filter((a) => a[4]);
     const rest = acts.filter((a) => !a[4] && a[3]);
     const more_ = (list) => sheet((close) => [
@@ -314,15 +322,14 @@ export function browseScreen(path) {
       h("div", { class: "actgrid" }, list.map(([label, ic, fn]) => h("button", { onclick: () => { close(); fn(); } }, icon(ic, 24), h("span", null, label)))),
     ]);
     const one = n === 1 ? st.entries.find((x) => x.path === paths[0]) : null;
-    const more = one ? b([t("More"), "more", () => moreSheet(one, path, { skip: main.map((a) => a[0]) }), true]) : b([t("More"), "more", () => more_(rest), rest.length > 0]);
+    const more = one ? b([t("More"), "more", () => moreSheet(one, path, { skip: notTwice(main, one) }), true]) : b([t("More"), "more", () => more_(rest), rest.length > 0]);
     if (tablet) {
-      // As many as fit on one line; the others are in More, never cut off at the edge.
-      const fit = Math.max(0, Math.floor((mainWidth() - 56 - 110 - 2 * 70) / 70) - main.length);
-      const shown = rest.length <= fit ? rest : rest.slice(0, fit), left = rest.slice(shown.length);
-      const skip = [...main, ...shown].map((a) => a[0]);
+      // The everyday things are on the bar. What is rarely needed is in More, the same at every width.
+      const daily = [t("Share"), t("Download")];
+      const shown = rest.filter((a) => daily.includes(a[0])), left = rest.filter((a) => !shown.includes(a));
       return h("div", { class: "selbar", role: "toolbar", "aria-label": t("Selected items") },
         h("span", { class: "count" }, t("{n} selected", { n })), main.map(b), shown.map(b),
-        one ? b([t("More"), "more", () => moreSheet(one, path, { skip: shown.some((a) => a[0] === t("Album")) ? [...skip, t("Add to album")] : skip }), true]) : left.length ? b([t("More"), "more", () => more_(left), true]) : null,
+        b([t("More"), "more", () => (one ? moreSheet(one, path, { skip: notTwice([...main, ...shown], one) }) : more_(left)), one || left.length > 0]),
         b([t("Done"), "close", () => { S.selection.clear(); S.selecting = false; draw(); }, true]));
     }
     return h("div", { class: "selbar fit", role: "toolbar", "aria-label": t("Selected items") }, main.map(b), more);
@@ -337,20 +344,22 @@ export function browseScreen(path) {
       h("button", { onclick: () => { S.clipboard = null; draw(); } }, icon("close", 22), t("Cancel")));
   }
 
-  function sidePanel() {
+  /** The one file shown on the panel beside the files, if any. */
+  function panelFor() {
     const one = S.selection.size === 1 ? st.entries.find((x) => S.selection.has(x.path)) : null;
-    const e = st.focus || one;
-    // On a small tablet the files keep the room; More in the bar below has the same things.
-    if (!e || (!st.focus && mainWidth() < 760)) return null;
+    // On a small tablet the files keep the room; Open is in More there.
+    return st.focus || (S.prefs.two_panes || mainWidth() < 760 ? null : one);
+  }
+  function sidePanel() {
+    const e = panelFor();
+    if (!e) return null;
     if (e.kind === "zip") return archivePanel(e, path, { compact: true, onClose: () => { st.focus = null; draw(); } });
     return h("aside", { class: "aside", "aria-label": e.name },
       h("div", { class: "row-flex", style: { gap: "12px" } }, tile(e.kind, 48, 24), h("div", { class: "grow" }, h("h2", null, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, meta(e))),
         ibtn(t("Close"), "close", () => { st.focus = null; S.selection.clear(); S.selecting = false; draw(); }, { class: "bare" })),
       e.kind === "image" && !e.protected ? h("img", { src: url("thumb", { path: e.path, s: 768 }), alt: "", style: { width: "100%", borderRadius: "14px", background: "var(--soft)" } }) : null,
       btn(e.editable && !viewerOf(e) ? t("Edit") : t("Open"), () => openEntry(e), "dark", e.editable && !viewerOf(e) ? "file-code" : "eye"),
-      h("div", { class: "row-flex" }, btn(t("Download"), () => download(e.path), "flex"), canEdit(e.path) && S.me.share_links ? btn(t("Share"), () => shareLink(e.path), "flex") : null),
-      h("div", { class: "row-flex" }, canEdit(e.path) ? btn(t("Rename"), () => renameOne(e.path), "flex") : null, btn(t("Details"), () => details(e.path), "flex")),
-      canEdit(e.path) ? btn(t("Delete"), () => deletePaths([e.path]), "danger") : null);
+    );
   }
 
   function draw() {

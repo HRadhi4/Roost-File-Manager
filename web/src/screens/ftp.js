@@ -5,7 +5,7 @@ import { h, icon, chip, btn, toggle, tile, sheet, sheetTitle, toast } from "../u
 import { S } from "../state.js";
 import { fail } from "../actions.js";
 
-const LEVELS = [["none", "Off"], ["view", "Look only"], ["edit", "Look and change"]];
+const LEVELS = [["none", "Off"], ["view", "Look only"], ["edit", "Can change"]];
 
 /** The card keeps its own draft; nothing changes on the server until Save. */
 export function ftpCard() {

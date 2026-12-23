@@ -1163,5 +1163,8 @@ export const ZH = {
 "Choose a TV or speaker.": "请选择电视或音箱。",
 "To play this on a TV, add the Roost File Manager integration, or move the file into Media.": "要在电视上播放，请添加 Roost File Manager 集成，或将文件移到媒体文件夹。",
 "That TV or speaker couldn't play this file.": "该电视或音箱无法播放此文件。",
-"That TV or speaker didn't answer.": "该电视或音箱没有响应。"
+"That TV or speaker didn't answer.": "该电视或音箱没有响应。",
+"Can change": "可更改",
+"Something went wrong.": "出了点问题。",
+"Added to favourites": "已添加到收藏"
 };

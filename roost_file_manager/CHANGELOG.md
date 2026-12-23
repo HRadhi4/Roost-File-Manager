@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.40.0
+
+- The bar for selected files has the everyday buttons: Move, Copy, Rename, Delete, Share and Download. Everything you rarely need is in More, and nothing shows in both. The panel beside the files shows the file with Open, not the same buttons again.
+- A ready piece you add in the code editor is always brought into view.
+- French: Open, Clear, On, Off and the sleep timer say the right thing on their buttons.
+- The choices under Let other devices in always stay inside their box, in every language.
+
 ## 0.30.0
 
 - **French**: the whole app and its automations in Home Assistant, beside English, Arabic, Spanish, Russian and Chinese. It follows your phone or computer until you pick one in Settings.

@@ -2692,7 +2692,7 @@ dependencies = [
 
 [[package]]
 name = "roost-file-manager"
-version = "0.30.0"
+version = "0.40.0"
 dependencies = [
  "aes 0.8.4",
  "aes-gcm 0.10.3",

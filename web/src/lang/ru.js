@@ -1163,5 +1163,8 @@ export const RU = {
 "Choose a TV or speaker.": "Выберите телевизор или колонку.",
 "To play this on a TV, add the Roost File Manager integration, or move the file into Media.": "Чтобы воспроизвести это на телевизоре, добавьте интеграцию Roost File Manager или переместите файл в Медиа.",
 "That TV or speaker couldn't play this file.": "Этот телевизор или колонка не смогли воспроизвести файл.",
-"That TV or speaker didn't answer.": "Этот телевизор или колонка не ответили."
+"That TV or speaker didn't answer.": "Этот телевизор или колонка не ответили.",
+"Can change": "Можно менять",
+"Something went wrong.": "Что-то пошло не так.",
+"Added to favourites": "Добавлено в избранное"
 };

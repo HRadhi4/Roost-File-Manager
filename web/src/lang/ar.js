@@ -1165,5 +1165,8 @@ export const AR = {
 "Choose a TV or speaker.": "اختر تلفازاً أو سماعة.",
 "To play this on a TV, add the Roost File Manager integration, or move the file into Media.": "لتشغيل هذا على تلفاز، أضف تكامل Roost File Manager، أو انقل الملف إلى الوسائط.",
 "That TV or speaker couldn't play this file.": "تعذّر على هذا التلفاز أو السماعة تشغيل الملف.",
-"That TV or speaker didn't answer.": "لم يستجب هذا التلفاز أو السماعة."
+"That TV or speaker didn't answer.": "لم يستجب هذا التلفاز أو السماعة.",
+"Can change": "يمكن التغيير",
+"Something went wrong.": "حدث خطأ ما.",
+"Added to favourites": "أُضيف إلى المفضلة"
 };

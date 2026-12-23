@@ -362,6 +362,7 @@ export function toggleFav(path, dir) {
   if (isFav(path)) return removeFav(path);
   const favs = [...(S.prefs.favourites || []), { path, label: nameOf(path) || rootLabel(path), dir: dir ?? undefined }];
   savePrefs({ favourites: favs }).then(changed);
+  toast(t("Added to favourites"));
 }
 /** Takes a favourite away, with Undo putting it back in the same place. */
 export function removeFav(path) {
@@ -418,9 +419,10 @@ export function prettyPath(p) {
 }
 
 /** The "…" menu of one file or folder. */
-export function moreSheet(e, dir, { skip = [], extra = null } = {}) {
+/** Everything that can be done with one file or folder, without what is already on the screen (skip). */
+function moreItems(e, dir, { skip = [], extra = null } = {}) {
   const p = e.path;
-  const items = [
+  return [
     ...(extra || []),
     [t("Open"), e.dir ? "folder" : "eye", () => openEntry(e)],
     !e.dir && [t("Download"), "download", () => download(p)],
@@ -429,8 +431,8 @@ export function moreSheet(e, dir, { skip = [], extra = null } = {}) {
     [t("Copy"), "copy", () => copyPaths([p], "copy")],
     canEdit(p) && [t("Move"), "move", () => copyPaths([p], "move")],
     canUpload(dir) && [t("Make an archive"), "file-zip", () => makeArchive([p], dir)],
-    e.kind === "zip" && [t("Look inside"), "file-zip", () => go(`view/${p}`)],
-    e.editable && !e.dir && [t("Edit"), "file-code", () => go(`edit/${p}`)],
+    // Only where Open shows it another way (a table, a finished page); otherwise Open is the editor already.
+    e.editable && !e.dir && viewerOf(e) && [t("Edit"), "file-code", () => go(`edit/${p}`)],
     canEdit(p) && p.includes("/") && S.me.share_links && [t("Share link"), "share", () => shareLink(p)],
     S.me.user.admin && [t("Send to a server"), "network-drive", () => sendToServer([p])],
     canUpload(parentOf(p)) && !e.protected && [t("Lock with a password"), "lock", () => lockWithPassword([p], parentOf(p))],
@@ -442,6 +444,9 @@ export function moreSheet(e, dir, { skip = [], extra = null } = {}) {
     [t("Details"), "info", () => details(p)],
     canEdit(p) && [t("Delete"), "bin", () => deletePaths([p]), "danger"],
   ].filter(Boolean).filter(([label]) => !skip.includes(label));
+}
+export function moreSheet(e, dir, opts) {
+  const p = e.path, items = moreItems(e, dir, opts);
   sheet((close) => [
     h("div", { class: "row-flex" }, tile(e.kind, 44), h("div", { class: "grow" }, h("span", { class: "cut", "data-name": e.name, style: { fontWeight: 600, fontSize: "16px" } }, e.name), h("div", { class: "muted", style: { fontSize: "13px" } }, e.dir ? t("{n} items", { n: e.items ?? 0 }) : `${bytes(e.size)} · ${when(e.modified)}`))),
     h("div", { style: { display: "flex", flexDirection: "column" } }, items.map(([label, ic, fn, cls]) =>
