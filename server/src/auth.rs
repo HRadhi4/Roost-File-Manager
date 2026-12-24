@@ -139,7 +139,7 @@ pub async fn headers(req: axum::extract::Request, next: Next) -> Response {
 
 /// The address people opened this app at. RFM_PUBLIC_URL wins; without it, the address in the browser's
 /// request is used (only its scheme and host:port, checked to be a plain host name or IP address).
-fn public_base(app: &App, h: &axum::http::HeaderMap) -> Option<String> {
+pub fn public_base(app: &App, h: &axum::http::HeaderMap) -> Option<String> {
     if let Some(p) = app.cfg.public_url.clone() {
         return Some(p);
     }

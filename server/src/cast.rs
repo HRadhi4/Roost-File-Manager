@@ -29,18 +29,30 @@ pub struct Casts {
     tickets: Mutex<HashMap<String, Ticket>>,
     /// Home Assistant's address, as the integration told it, and when.
     base: Mutex<Option<(String, Instant)>>,
+    /// What the integration can do for share links, and the address that works from outside (if there is one).
+    share: Mutex<Option<(Option<String>, Instant)>>,
 }
 
 impl Casts {
     /// The integration says where Home Assistant can be reached each time it asks for news.
     pub fn heard(&self, h: &HeaderMap) {
-        let Some(b) = h.get("x-roost-base").and_then(|v| v.to_str().ok()) else { return };
-        if b.len() < 300 && (b.starts_with("http://") || b.starts_with("https://")) {
-            *self.base.lock().unwrap() = Some((b.trim_end_matches('/').to_string(), Instant::now()));
+        let address = |name: &str| {
+            let b = h.get(name).and_then(|v| v.to_str().ok())?;
+            (b.len() < 300 && (b.starts_with("http://") || b.starts_with("https://"))).then(|| b.trim_end_matches('/').to_string())
+        };
+        if let Some(b) = address("x-roost-base") {
+            *self.base.lock().unwrap() = Some((b, Instant::now()));
         }
+        // An older integration doesn't know about share links and doesn't say so.
+        *self.share.lock().unwrap() = h.contains_key("x-roost-share").then(|| (address("x-roost-outside"), Instant::now()));
     }
 
-    fn base(&self) -> Option<String> {
+    /// Can Home Assistant hand on share links, and at which outside address? None: not connected, or too old.
+    pub fn shares(&self) -> Option<Option<String>> {
+        self.share.lock().unwrap().as_ref().filter(|(_, at)| at.elapsed() < Duration::from_secs(180)).map(|(b, _)| b.clone())
+    }
+
+    pub fn base(&self) -> Option<String> {
         self.base.lock().unwrap().as_ref().filter(|(_, at)| at.elapsed() < Duration::from_secs(180)).map(|(b, _)| b.clone())
     }
 

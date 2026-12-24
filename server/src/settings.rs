@@ -35,6 +35,8 @@ pub struct Settings {
     pub share_links: bool,
     /// The address people outside use to reach share links (e.g. https://files.example.com).
     pub share_address: String,
+    /// How share links open: "ha" through Home Assistant, "own" at share_address. Empty: own if there is one, else Home Assistant.
+    pub share_through: String,
     pub notify_downloads: bool,
     /// Folders watched for new files (each new file becomes an event for automations).
     pub watch: Vec<String>,
@@ -69,6 +71,7 @@ impl Default for Settings {
             protected: DEFAULT_PROTECTED.iter().map(|s| s.to_string()).collect(),
             share_links: false,
             share_address: String::new(),
+            share_through: String::new(),
             notify_downloads: true,
             watch: Vec::new(),
             ftp: Default::default(),

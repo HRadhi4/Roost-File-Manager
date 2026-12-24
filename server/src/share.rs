@@ -62,10 +62,73 @@ pub struct NewShare {
 fn day() -> u32 { 24 }
 fn yes() -> bool { true }
 
-pub async fn create(State(app): State<Arc<App>>, user: User, Json(q): Json<NewShare>) -> ApiResult<Json<Value>> {
+// ---------- where a link opens ----------
+
+/// The part of Home Assistant's address where the companion integration hands on share links.
+const THROUGH_HA: &str = "/api/roost_file_manager/share";
+
+/// The address new links start with, and who can open them: "anywhere", or "home" (only on the home network).
+/// When links can't work yet, `reach` says what is missing: "integration", "update" or "address".
+pub struct Way {
+    pub via: &'static str,
+    pub base: String,
+    pub reach: &'static str,
+}
+
+/// An address that only answers inside the home.
+pub fn at_home(url: &str) -> bool {
+    let host = url.split("://").nth(1).unwrap_or(url).split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit('@').next().unwrap_or("").to_lowercase();
+    let host = if let Some(v6) = host.strip_prefix('[') { v6.split(']').next().unwrap_or("").to_string() } else { host.split(':').next().unwrap_or("").to_string() };
+    if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
+        let o = ip.octets();
+        return ip.is_private() || ip.is_loopback() || ip.is_link_local() || (o[0] == 100 && (64..128).contains(&o[1]));
+    }
+    if let Ok(ip) = host.parse::<std::net::Ipv6Addr>() {
+        let s = ip.segments()[0];
+        return ip.is_loopback() || (s & 0xfe00) == 0xfc00 || (s & 0xffc0) == 0xfe80;
+    }
+    !host.contains('.') || [".local", ".lan", ".home", ".internal", ".home.arpa", ".localdomain"].iter().any(|e| host.ends_with(e))
+}
+
+pub fn way(app: &App, h: &HeaderMap) -> Way {
+    let (through, own) = app.settings.read(|s| (s.share_through.clone(), s.share_address.trim_end_matches('/').to_string()));
+    let to = |via: &'static str, base: String, tail: &str| Way { reach: if at_home(&base) { "home" } else { "anywhere" }, via, base: format!("{base}{tail}") };
+    let missing = |via: &'static str, what: &'static str| Way { via, base: String::new(), reach: what };
+    if through == "own" || (through.is_empty() && !own.is_empty()) {
+        if !own.is_empty() {
+            return to("own", own, "/s");
+        }
+        // Docker answers links at the same address as the app itself.
+        return match crate::auth::public_base(app, h).filter(|_| app.cfg.mode == crate::config::Mode::Standalone) {
+            Some(b) => to("own", b, "/s"),
+            None => missing("own", "address"),
+        };
+    }
+    match (app.casts.shares(), app.casts.base()) {
+        (Some(Some(outside)), _) => to("ha", outside, THROUGH_HA),
+        // No outside address: this is the home one, whatever its number looks like.
+        (Some(None), Some(home)) => Way { reach: "home", ..to("ha", home, THROUGH_HA) },
+        _ if through.is_empty() && app.cfg.mode == crate::config::Mode::Standalone => match crate::auth::public_base(app, h) {
+            Some(b) => to("own", b, "/s"),
+            None => missing("own", "address"),
+        },
+        (None, Some(_)) => missing("ha", "update"),
+        _ => missing("ha", "integration"),
+    }
+}
+
+pub async fn create(State(app): State<Arc<App>>, user: User, h: HeaderMap, Json(q): Json<NewShare>) -> ApiResult<Json<Value>> {
     let s = app.settings.get();
     if !s.share_links {
         return Err(ApiError::forbidden("Share links are switched off. An admin can switch them on in Settings."));
+    }
+    let way = way(&app, &h);
+    match way.reach {
+        "integration" => return Err(ApiError::bad("Add the Roost File Manager integration in Home Assistant first, or use your own address.")),
+        "update" => return Err(ApiError::bad("Update the Roost File Manager integration in HACS and restart Home Assistant first.")),
+        "address" => return Err(ApiError::bad("Type your own address in Settings first.")),
+        _ => {}
     }
     let (path, name, paths) = if q.paths.is_empty() {
         let r = app.check(&user, &q.path, Level::Edit)?;
@@ -125,13 +188,12 @@ pub async fn create(State(app): State<Arc<App>>, user: User, Json(q): Json<NewSh
         l.retain(|x| x.expires > util::now());
         l.push(sh.clone());
     })?;
-    let base = s.share_address.trim_end_matches('/');
-    let url = if base.is_empty() { format!("/s/{token}") } else { format!("{base}/s/{token}") };
+    let url = format!("{}/{token}", way.base);
     app.log(&user, "share link", &if sh.paths.len() > 1 { format!("{} ({} files)", sh.name, sh.paths.len()) } else { path }, &format!("{} hours{}", q.hours, if q.pin { ", PIN" } else { "" }));
-    Ok(Json(json!({"id": sh.id, "url": url, "pin": pin, "expires": sh.expires, "address_set": !base.is_empty()})))
+    Ok(Json(json!({"id": sh.id, "url": url, "pin": pin, "expires": sh.expires, "reach": way.reach})))
 }
 
-pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+pub async fn list(State(app): State<Arc<App>>, user: User, h: HeaderMap) -> ApiResult<Json<Value>> {
     let v: Vec<Value> = app
         .shares
         .get()
@@ -139,7 +201,8 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
         .filter(|s| s.expires > util::now() && (user.admin || s.by == user.id))
         .map(|s| json!({"id": s.id, "path": s.path, "name": s.name, "by": s.by_name, "expires": s.expires, "pin": !s.pin_hash.is_empty(), "downloads": s.downloads, "count": s.paths.len()}))
         .collect();
-    Ok(Json(json!({"shares": v})))
+    let w = way(&app, &h);
+    Ok(Json(json!({"shares": v, "way": {"via": w.via, "reach": w.reach, "at": w.base.trim_end_matches(THROUGH_HA).trim_end_matches("/s")}})))
 }
 
 pub async fn stop(State(app): State<Arc<App>>, user: User, AxPath(id): AxPath<String>) -> ApiResult<Json<Value>> {
@@ -163,6 +226,10 @@ fn find(app: &App, token: &str) -> Option<Share> {
     }
     let h = hash_token(token);
     let s = app.shares.get().into_iter().find(|s| s.token_hash == h && s.expires > util::now() && s.fails < 5)?;
+    // The file or folder was deleted, moved or renamed since: the link is over.
+    if s.paths.is_empty() && !app.resolve(&s.path).is_ok_and(|r| r.full.exists()) {
+        return None;
+    }
     may_still(app, &s, &s.path).then_some(s)
 }
 
@@ -252,7 +319,7 @@ fn ended() -> Response {
 }
 
 /// A page to look through a shared folder or album: pictures as a grid, everything else as a list.
-fn look(app: &App, s: &Share, token: &str, dir: &str) -> Option<Response> {
+fn look(app: &App, s: &Share, base: &str, token: &str, dir: &str) -> Option<Response> {
     let mut folders = Vec::new();
     let mut pics = String::new();
     let mut files = String::new();
@@ -262,8 +329,8 @@ fn look(app: &App, s: &Share, token: &str, dir: &str) -> Option<Response> {
         n += 1;
         let (k, e) = (link(key), esc(name));
         match util::kind_of(name, false) {
-            "image" => pics.push_str(&format!(r#"<a href="/s/{token}/file?p={k}" title="{e}"><img loading="lazy" src="/s/{token}/thumb?p={k}" alt="{e}"></a>"#)),
-            _ => files.push_str(&format!(r#"<li><a href="/s/{token}/file?p={k}">{e}</a><span>{}</span><a class="d" href="/s/{token}/file?p={k}&amp;save=1">Download</a></li>"#, human(size))),
+            "image" => pics.push_str(&format!(r#"<a href="{base}/{token}/file?p={k}" title="{e}"><img loading="lazy" src="{base}/{token}/thumb?p={k}" alt="{e}"></a>"#)),
+            _ => files.push_str(&format!(r#"<li><a href="{base}/{token}/file?p={k}">{e}</a><span>{}</span><a class="d" href="{base}/{token}/file?p={k}&amp;save=1">Download</a></li>"#, human(size))),
         }
     };
     if s.paths.is_empty() {
@@ -286,9 +353,9 @@ fn look(app: &App, s: &Share, token: &str, dir: &str) -> Option<Response> {
     }
     let up = if dir.is_empty() { String::new() } else {
         let p = dir.rsplit_once('/').map(|x| x.0).unwrap_or("");
-        format!(r#"<p><a href="/s/{token}?d={}">← Back</a> &nbsp; {}</p>"#, link(p), esc(dir))
+        format!(r#"<p><a href="{base}/{token}?d={}">← Back</a> &nbsp; {}</p>"#, link(p), esc(dir))
     };
-    let dirs: String = folders.iter().map(|(k, name)| format!(r#"<li><a href="/s/{token}?d={}">{}/</a></li>"#, link(k), esc(name))).collect();
+    let dirs: String = folders.iter().map(|(k, name)| format!(r#"<li><a href="{base}/{token}?d={}">{}/</a></li>"#, link(k), esc(name))).collect();
     let body = format!(
         r#"<header><div><h1>{}</h1><p>{n} {} · shared by {}</p></div><form method="post"><input type="hidden" name="all" value="1"><button type="submit">Download all</button></form></header>{up}{}{}{}"#,
         esc(&s.name),
@@ -321,11 +388,11 @@ pub struct DirQ {
     d: String,
 }
 
-pub async fn public_page(State(app): State<Arc<App>>, AxPath(token): AxPath<String>, Query(q): Query<DirQ>, h: HeaderMap) -> Response {
+async fn page_at(app: Arc<App>, base: &'static str, token: String, q: DirQ, h: HeaderMap) -> Response {
     let Some(s) = find(&app, &token) else { return ended() };
     if many(&app, &s) && let_in(&s, &token, &h) {
         let (a2, d) = (app.clone(), q.d.trim_matches('/').to_string());
-        return tokio::task::spawn_blocking(move || look(&a2, &s, &token, &d)).await.ok().flatten().unwrap_or_else(ended);
+        return tokio::task::spawn_blocking(move || look(&a2, &s, base, &token, &d)).await.ok().flatten().unwrap_or_else(ended);
     }
     let size = app.resolve(&s.path).ok().and_then(|r| std::fs::metadata(&r.full).ok()).filter(|m| m.is_file()).map(|m| m.len());
     let go = if many(&app, &s) { "Open" } else { "Download" };
@@ -372,7 +439,7 @@ pub struct FileQ {
 }
 
 /// One file of a shared folder or album: shown in the browser, or downloaded with save=1.
-pub async fn public_file(State(app): State<Arc<App>>, AxPath(token): AxPath<String>, Query(q): Query<FileQ>, h: HeaderMap) -> Response {
+async fn file_at(app: Arc<App>, token: String, q: FileQ, h: HeaderMap) -> Response {
     let Some(s) = find(&app, &token) else { return ended() };
     if !many(&app, &s) || !let_in(&s, &token, &h) {
         return ended();
@@ -385,7 +452,7 @@ pub async fn public_file(State(app): State<Arc<App>>, AxPath(token): AxPath<Stri
     crate::serve::file(&r.full, &r.name(), q.save == 1, &h).await.unwrap_or_else(|e| e.into_response())
 }
 
-pub async fn public_thumb(State(app): State<Arc<App>>, AxPath(token): AxPath<String>, Query(q): Query<FileQ>, h: HeaderMap) -> Response {
+async fn thumb_at(app: Arc<App>, token: String, q: FileQ, h: HeaderMap) -> Response {
     let Some(s) = find(&app, &token) else { return ended() };
     if !many(&app, &s) || !let_in(&s, &token, &h) {
         return ended();
@@ -403,7 +470,7 @@ pub struct PinForm {
     all: u8,
 }
 
-pub async fn public_download(State(app): State<Arc<App>>, AxPath(token): AxPath<String>, h: HeaderMap, Form(f): Form<PinForm>) -> Response {
+async fn download_at(app: Arc<App>, base: &'static str, token: String, h: HeaderMap, f: PinForm) -> Response {
     let Some(s) = find(&app, &token) else { return ended() };
     let lots = many(&app, &s);
     let inside = lots && f.all == 1 && let_in(&s, &token, &h);
@@ -413,8 +480,8 @@ pub async fn public_download(State(app): State<Arc<App>>, AxPath(token): AxPath<
     if lots && !inside {
         // The right PIN opens the page; the proof is kept by the browser for this link only.
         let secure = if h.get("x-forwarded-proto").is_some_and(|v| v == "https") { "; Secure" } else { "" };
-        let mut r = (StatusCode::SEE_OTHER, [("location", format!("/s/{token}"))]).into_response();
-        if let Ok(v) = format!("roost_share={}; Path=/s/{token}; HttpOnly; SameSite=Lax; Max-Age={}{secure}", proof(&s, &token), (s.expires - util::now()).max(0)).parse() {
+        let mut r = (StatusCode::SEE_OTHER, [("location", format!("{base}/{token}"))]).into_response();
+        if let Ok(v) = format!("roost_share={}; Path={base}/{token}; HttpOnly; SameSite=Lax; Max-Age={}{secure}", proof(&s, &token), (s.expires - util::now()).max(0)).parse() {
             r.headers_mut().insert("set-cookie", v);
         }
         return r;
@@ -445,6 +512,45 @@ pub async fn public_download(State(app): State<Arc<App>>, AxPath(token): AxPath<
     let res = crate::serve::file(&tmp, &format!("{}.zip", s.name), true, &h).await.unwrap_or_else(|e| e.into_response());
     let _ = std::fs::remove_file(&tmp);
     res
+}
+
+// ---------- the two ways in ----------
+
+type Token = AxPath<String>;
+
+pub async fn public_page(State(app): State<Arc<App>>, AxPath(t): Token, Query(q): Query<DirQ>, h: HeaderMap) -> Response {
+    page_at(app, "/s", t, q, h).await
+}
+pub async fn public_file(State(app): State<Arc<App>>, AxPath(t): Token, Query(q): Query<FileQ>, h: HeaderMap) -> Response {
+    file_at(app, t, q, h).await
+}
+pub async fn public_thumb(State(app): State<Arc<App>>, AxPath(t): Token, Query(q): Query<FileQ>, h: HeaderMap) -> Response {
+    thumb_at(app, t, q, h).await
+}
+pub async fn public_download(State(app): State<Arc<App>>, AxPath(t): Token, h: HeaderMap, Form(f): Form<PinForm>) -> Response {
+    download_at(app, "/s", t, h, f).await
+}
+
+/// Through Home Assistant: only the companion integration may ask, for someone who holds the link.
+fn from_ha(user: &User) -> ApiResult<()> {
+    if user.id == "automation" { Ok(()) } else { Err(ApiError::forbidden("Only Home Assistant can ask this.")) }
+}
+
+pub async fn via_page(State(app): State<Arc<App>>, user: User, AxPath(t): Token, Query(q): Query<DirQ>, h: HeaderMap) -> ApiResult<Response> {
+    from_ha(&user)?;
+    Ok(page_at(app, THROUGH_HA, t, q, h).await)
+}
+pub async fn via_file(State(app): State<Arc<App>>, user: User, AxPath(t): Token, Query(q): Query<FileQ>, h: HeaderMap) -> ApiResult<Response> {
+    from_ha(&user)?;
+    Ok(file_at(app, t, q, h).await)
+}
+pub async fn via_thumb(State(app): State<Arc<App>>, user: User, AxPath(t): Token, Query(q): Query<FileQ>, h: HeaderMap) -> ApiResult<Response> {
+    from_ha(&user)?;
+    Ok(thumb_at(app, t, q, h).await)
+}
+pub async fn via_download(State(app): State<Arc<App>>, user: User, AxPath(t): Token, h: HeaderMap, Form(f): Form<PinForm>) -> ApiResult<Response> {
+    from_ha(&user)?;
+    Ok(download_at(app, THROUGH_HA, t, h, f).await)
 }
 
 /// Everything the link shows, as one ZIP: exactly what the page lists, nothing more.
@@ -504,4 +610,18 @@ fn human(n: u64) -> String {
         i += 1;
     }
     if i == 0 { format!("{n} bytes") } else { format!("{f:.1} {}", u[i]) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::at_home;
+    #[test]
+    fn who_can_open_it() {
+        for u in ["http://192.168.1.50:8100", "http://10.0.0.2", "http://172.20.1.1:8123/x", "http://homeassistant.local:8123", "http://homeassistant:8123", "http://[fd00::1]:8123", "http://127.0.0.1", "http://100.100.1.2:8100", "http://nas.lan"] {
+            assert!(at_home(u), "{u}");
+        }
+        for u in ["https://abc.ui.nabu.casa", "https://files.example.com", "http://172.32.0.1", "http://8.8.8.8:8100", "https://home.example.org/x", "http://[2a00:1450::1]:8123", "https://local.example.com"] {
+            assert!(!at_home(u), "{u}");
+        }
+    }
 }

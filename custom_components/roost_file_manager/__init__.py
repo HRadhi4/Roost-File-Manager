@@ -54,9 +54,17 @@ def _own_address(hass: HomeAssistant) -> str | None:
         return None
 
 
+def _outside_address(hass: HomeAssistant) -> str | None:
+    """Where Home Assistant is reached from anywhere (Nabu Casa, or the address set in its Network settings)."""
+    try:
+        return get_url(hass, allow_internal=False, prefer_external=True)
+    except NoURLAvailableError:
+        return None
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: RoostConfigEntry) -> bool:
     """Connect to the App."""
-    client = RoostClient(async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_KEY], lambda: _own_address(hass))
+    client = RoostClient(async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_KEY], lambda: _own_address(hass), lambda: _outside_address(hass))
     try:
         await client.info()
     except RoostAuthError as err:

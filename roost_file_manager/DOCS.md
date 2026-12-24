@@ -40,7 +40,12 @@ DWG and DXF drawings open in full: blocks (doors, furniture, symbols), dimension
 
 ## Share links
 
-Off until an admin switches them on in **Settings › Share links**. Links are served on port **8100**. To use them, set a port for `8100/tcp` in this App's **Configuration › Network**, and put the address people outside will use (for example through your router or a secure tunnel) in **Outside address for links**. Switching share links off stops every link at once.
+Off until an admin switches them on in **Settings › Share links**. Then press and hold a file or folder, choose **Share** and send the link. There are two ways for links to open:
+
+- **Through Home Assistant** (the easy way). Nothing to set up besides the Roost File Manager integration. With remote access on (Home Assistant Cloud by Nabu Casa, or your own outside address in Home Assistant's Network settings) links open anywhere. Without it they open only on your home Wi-Fi, and the App says so.
+- **My own address.** Links are served on port **8100**: set a port for `8100/tcp` in this App's **Configuration › Network**, and type the address in **Address for links**. `http://` and your Home Assistant's IP address with `:8100` works on your home Wi-Fi only; for people elsewhere use your own domain, through your router or a secure tunnel.
+
+The other person needs no account and sees only what you shared. Five wrong PINs stop a link, and switching share links off stops every link at once, whichever way it opens.
 
 ## Let other devices in (FTP)
 

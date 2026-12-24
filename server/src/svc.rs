@@ -28,10 +28,11 @@ pub fn service_may(method: &axum::http::Method, path: &str) -> bool {
         "/api/mkdir", "/api/rename", "/api/delete", "/api/transfer", "/api/archive/extract", "/api/archive/create", "/api/svc/clean",
     ];
     if *method == Method::GET {
-        return get.contains(&path) || path.starts_with("/api/jobs/") || path.starts_with("/api/svc/cast/");
+        return get.contains(&path) || path.starts_with("/api/jobs/") || path.starts_with("/api/svc/cast/") || path.starts_with("/api/svc/share/");
     }
     if *method == Method::POST {
-        return post.contains(&path) || (path.starts_with("/api/rules/") && path.ends_with("/run"));
+        // The page of a share link sends its PIN this way; the link itself decides what it may show.
+        return post.contains(&path) || path.starts_with("/api/svc/share/") || (path.starts_with("/api/rules/") && path.ends_with("/run"));
     }
     false
 }

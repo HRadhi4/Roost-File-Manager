@@ -307,6 +307,25 @@ export function makeArchive(paths, dest) {
 }
 
 // ---------- share links (the Share mockup) ----------
+const WAYS = {
+  anywhere: ["ok", "cloud", "Links open anywhere, through {at}."],
+  home: ["warn", "wifi", "Links open only on your home Wi-Fi."],
+  integration: ["warn", "info", "Add the Roost File Manager integration in Home Assistant first, or use your own address."],
+  update: ["warn", "info", "Update the Roost File Manager integration in HACS and restart Home Assistant first."],
+  address: ["warn", "info", "Type your address, for example {x}. That one works only on your home Wi-Fi."],
+};
+/** Who can open share links now. In Settings also how to reach people elsewhere. */
+export function wayNote(way, full) {
+  const [kind, ic, text] = WAYS[way.reach] || WAYS.integration;
+  if (way.reach === "home") {
+    const more = !full ? t("The other person must be connected to it too.")
+      : way.via === "ha" ? t("To send them to people elsewhere, switch on remote access in Home Assistant, like Nabu Casa.")
+      : t("To send them to people elsewhere, choose Through Home Assistant, or type an address that opens from outside.");
+    return h("div", { class: `note ${kind}` }, icon(ic, 18), h("span", null, `${t(text)} ${more}`));
+  }
+  return h("div", { class: `note ${kind}` }, icon(ic, 18), h("span", { style: { overflowWrap: "anywhere" } }, t(text, { at: way.at?.split("://").pop(), x: "http://192.168.1.50:8100" })));
+}
+
 /** One file or folder (a path), or several files under one link: {paths, title}. */
 export function shareLink(what) {
   const many = typeof what === "object";
@@ -314,7 +333,7 @@ export function shareLink(what) {
   if (!S.me.share_links) {
     return toast(S.me.user.admin ? t("Share links are off. Switch them on in Settings.") : t("Share links are off. Ask the admin to switch them on."), { bad: true });
   }
-  const st = { hours: 24, pin: true, notify: true, made: null };
+  const st = { hours: 24, pin: true, notify: true, made: null, way: null };
   sheet((close) => {
     const body = h("div", { style: { display: "flex", flexDirection: "column", gap: "16px" } });
     const draw = () => {
@@ -327,7 +346,7 @@ export function shareLink(what) {
             h("span", { class: "grow", style: { fontFamily: "var(--mono)", fontSize: "13px", overflowWrap: "anywhere" } }, full),
             btn(t("Copy"), copy, "sm", "copy")),
           st.made.pin ? h("div", { class: "note warn" }, icon("key", 18), t("PIN: {pin}. Send it separately; it is shown only now.", { pin: st.made.pin })) : null,
-          !st.made.address_set ? h("div", { class: "note warn" }, icon("info", 18), t("Set the outside address in Settings so this link works away from home.")) : null,
+          st.made.reach === "home" ? wayNote(st.made) : null,
           h("div", { class: "note ok" }, icon("lock", 18), t("They see only this, never your other folders.")),
           h("div", { class: "row-flex" },
             navigator.share ? btn(t("Send…"), () => navigator.share({ title: name, url: full }).catch(() => {}), "big flex", "share") : null,
@@ -335,11 +354,16 @@ export function shareLink(what) {
         );
         return;
       }
+      if (st.way && !["home", "anywhere"].includes(st.way.reach)) {
+        body.replaceChildren(wayNote(st.way), S.me.user.admin ? btn(t("Open Settings"), () => { close(); go("settings"); }, "primary big", "settings") : null);
+        return;
+      }
       const hours = h("div", { class: "row-flex", style: { gap: "8px" } }, [[1, t("1 hour")], [24, t("1 day")], [168, t("7 days")]].map(([v, l]) => chip(l, st.hours === v, () => { st.hours = v; draw(); }, null, "grow")));
       body.replaceChildren(
         h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } }, h("div", { style: { fontSize: "14px", fontWeight: 600 } }, t("Link stops working after")), hours),
         setRow(t("Ask for a PIN"), t("4 numbers you send them separately"), toggle(st.pin, t("Ask for a PIN"), (v) => (st.pin = v))),
         setRow(t("Tell me when it is downloaded"), t("A notification in Home Assistant"), toggle(st.notify, t("Tell me when it is downloaded"), (v) => (st.notify = v))),
+        st.way?.reach === "home" ? wayNote(st.way) : null,
         h("div", { class: "note ok" }, icon("lock", 18), t("They see only this, never your other folders.")),
         btn(t("Make the link"), async () => {
           try { st.made = await guarded(() => post("shares", { ...(many ? { paths: what.paths, title: what.title } : { path: what }), hours: st.hours, pin: st.pin, notify: st.notify })); draw(); } catch (e) { fail(e); }
@@ -347,6 +371,7 @@ export function shareLink(what) {
       );
     };
     draw();
+    get("shares").then((r) => { st.way = r.way; if (!st.made) draw(); }, () => {});
     return [sheetTitle(t("Share {name}", { name }), t("Anyone with the link can download it")), body];
   });
 }

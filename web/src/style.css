@@ -822,3 +822,6 @@ body:not(.tablet) .logrow { flex-direction: column; gap: 0; }
 @media (max-width: 400px) { .ftp-place .seg .chip { font-size: 12px; padding-inline: 6px; } }
 .selbar .dots svg path { stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 .selbar .dots svg path:first-child:not(:last-child) { display: none; }
+/* Two choices that go under each other when the words need the room. */
+.seg.wrap .chip { flex: 1 1 auto; }
+.note > svg { flex: none; }

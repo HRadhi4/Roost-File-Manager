@@ -6,7 +6,7 @@ import { h, icon, ibtn, chip, btn, toggle, tile, sheet, sheetTitle, toast, ago, 
 import { S, changed } from "../state.js";
 import { tabbar, savePrefs, isTablet, go, backBtn } from "../main.js";
 import { pageMenu, networkFolderGuide } from "../help.js";
-import { fail, setRow, prettyPath } from "../actions.js";
+import { fail, setRow, prettyPath, wayNote } from "../actions.js";
 import { pickLocalFolder } from "./network.js";
 
 const LEVELS = [["none", "No access"], ["view", "Look only"], ["upload", "Look and upload"], ["edit", "Everything"]];
@@ -107,15 +107,27 @@ export function settingsScreen() {
 
   let ftpBox = null;
 
+  let way = null; // where new links open now: {via, reach, at}
+  const askWay = () => get("shares").then((r) => { const was = JSON.stringify(way); way = r.way; if (JSON.stringify(way) !== was) draw(); }, () => {});
+
   function shares() {
     const s = adminData.settings;
-    const addr = h("input", { value: s.share_address || "", placeholder: "https://files.example.com", "aria-label": t("Outside address") });
-    addr.onchange = () => save({ share_address: addr.value.trim() });
+    if (s.share_links && !way) askWay();
+    const via = s.share_through || way?.via || (s.share_address ? "own" : "ha");
+    const choose = (v) => save({ share_through: v }).then(askWay).then(draw);
+    const addr = h("input", { value: s.share_address || "", placeholder: "https://files.example.com", "aria-label": t("Address for links") });
+    addr.onchange = () => save({ share_address: addr.value.trim() }).then(askWay);
     return h("section", { class: "card" }, h("h2", { class: "sub" }, t("Share links")),
-      setRow(t("Allow share links"), t("Send one file to someone for a set time"), toggle(s.share_links, t("Allow share links"), (v) => save({ share_links: v }).then(draw))),
+      setRow(t("Allow share links"), t("Send one file to someone for a set time"), toggle(s.share_links, t("Allow share links"), (v) => save({ share_links: v }).then(askWay).then(draw))),
       s.share_links ? [
-        h("label", { class: "field" }, t("Outside address for links"), addr),
-        h("div", { class: "muted", style: { fontSize: "12px", lineHeight: "17px" } }, t("Links are served on the app's share port (open it in the App's Network settings) or through your own secure address.")),
+        h("div", { class: "seg wrap", role: "group", "aria-label": t("How links open") },
+          chip(t("Through Home Assistant"), via === "ha", () => choose("ha"), null, "sm"),
+          chip(t("My own address"), via === "own", () => choose("own"), null, "sm")),
+        way?.via === via ? wayNote(way, true) : null,
+        via === "own" ? [
+          h("label", { class: "field" }, t("Address for links"), addr),
+          S.me.mode === "standalone" ? null : h("div", { class: "muted", style: { fontSize: "13px", lineHeight: "18px" } }, t("In Home Assistant, open this App's Configuration, then Network, and type 8100 next to Share links.")),
+        ] : null,
         setRow(t("Tell me about downloads"), t("A notification in Home Assistant"), toggle(s.notify_downloads, t("Tell me about downloads"), (v) => save({ notify_downloads: v }))),
         h("a", { href: "#", style: { fontSize: "14px", fontWeight: 600, textDecoration: "none" }, onclick: (e) => { e.preventDefault(); activeLinks(); } }, t("Active links")),
       ] : null);

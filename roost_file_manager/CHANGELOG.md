@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.50.0
+
+- **Share links through Home Assistant:** no port and no address to set up. With remote access on (like Nabu Casa) links open anywhere; without it the App tells you they open only on your home Wi-Fi. Your own address still works, and you choose in Settings. Needs the integration updated too.
+- A share link that can't work yet says what is missing, instead of making a link that doesn't open.
+- A link to a file that was deleted or moved says it has ended.
+
 ## 0.40.0
 
 - The bar for selected files has the everyday buttons: Move, Copy, Rename, Delete, Share and Download. Everything you rarely need is in More, and nothing shows in both. The panel beside the files shows the file with Open, not the same buttons again.

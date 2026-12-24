@@ -40,7 +40,10 @@ pub async fn set_settings(State(app): State<Arc<App>>, user: User, Json(mut s): 
     }
     s.share_address = s.share_address.trim().trim_end_matches('/').to_string();
     if !s.share_address.is_empty() && !(s.share_address.starts_with("https://") || s.share_address.starts_with("http://")) {
-        return Err(ApiError::bad("The share address must start with https://"));
+        return Err(ApiError::bad("Start the address with http:// or https://"));
+    }
+    if !matches!(s.share_through.as_str(), "" | "ha" | "own") {
+        return Err(ApiError::bad("Choose how links open."));
     }
     // An admin can't lock themself out of a place by mistake: admins always have full access.
     for a in s.access.values_mut() {
