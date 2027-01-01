@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.60.0
+
+Safer, after the review by HACS. Please update the integration too.
+
+- **Only admins can use the file actions in Home Assistant** (copy, move, delete, rename, zip, unzip, tidy and run a rule). Before, anyone signed in to Home Assistant could call them, even without access in the App. Automations keep working. A dashboard button or a script that someone who isn't an admin starts themselves is now refused.
+- The App's key shows as dots while you type it, when you connect the integration by hand and when it asks for a new key.
+
 ## 0.50.0
 
 - **Share links through Home Assistant:** no port and no address to set up. With remote access on (like Nabu Casa) links open anywhere; without it the App tells you they open only on your home Wi-Fi. Your own address still works, and you choose in Settings. Needs the integration updated too.

@@ -10,10 +10,14 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_URL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
 from .api import RoostAuthError, RoostClient, RoostError
 from .const import CONF_KEY, DOMAIN
+
+# The key is a secret: it shows as dots while it is typed.
+KEY_FIELD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 class RoostConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -66,7 +70,7 @@ class RoostConfigFlow(ConfigFlow, domain=DOMAIN):
             if err is None:
                 return self.async_create_entry(title="Roost File Manager", data={CONF_URL: url, CONF_KEY: key})
             errors["base"] = err
-        schema = vol.Schema({vol.Required(CONF_URL, default=(user_input or {}).get(CONF_URL, "http://")): str, vol.Required(CONF_KEY): str})
+        schema = vol.Schema({vol.Required(CONF_URL, default=(user_input or {}).get(CONF_URL, "http://")): str, vol.Required(CONF_KEY): KEY_FIELD})
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
@@ -82,4 +86,4 @@ class RoostConfigFlow(ConfigFlow, domain=DOMAIN):
             if err is None:
                 return self.async_update_reload_and_abort(entry, data_updates={CONF_KEY: key})
             errors["base"] = err
-        return self.async_show_form(step_id="reauth_confirm", data_schema=vol.Schema({vol.Required(CONF_KEY): str}), errors=errors)
+        return self.async_show_form(step_id="reauth_confirm", data_schema=vol.Schema({vol.Required(CONF_KEY): KEY_FIELD}), errors=errors)

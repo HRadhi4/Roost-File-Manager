@@ -145,7 +145,7 @@ The App does the file work; the small **Roost File Manager** integration lets au
 
 What you get:
 
-- **Actions:** `roost_file_manager.copy`, `move`, `delete`, `create_folder`, `rename`, `make_archive`, `extract`, `clean_folder` and `run_rule`. Paths are written as in the App, like `media/camera/front.jpg`.
+- **Actions:** `roost_file_manager.copy`, `move`, `delete`, `create_folder`, `rename`, `make_archive`, `extract`, `clean_folder` and `run_rule`. Paths are written as in the App, like `media/camera/front.jpg`. Only admins can call them; automations always can.
 - **Sensors:** free space, used space, space used (%), recycle bin size and items, active share links, tasks running, and the size of each folder.
 - **Events:** `roost_file_manager_file_added` (a new file in a folder you watch, set in the App's *Settings › Automations*), `roost_file_manager_upload_done`, `roost_file_manager_share_downloaded` and `roost_file_manager_rule_done`.
 

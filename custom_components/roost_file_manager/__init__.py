@@ -16,6 +16,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.network import NoURLAvailableError, get_url
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import RoostAuthError, RoostClient, RoostError
@@ -196,5 +197,6 @@ def _register_services(hass: HomeAssistant) -> None:
             raise HomeAssistantError(str(err)) from err
         return res if call.return_response else None
 
+    # The App does this work as an admin, so only admins may ask for it. Automations carry no person and keep working.
     for name, schema in SCHEMAS.items():
-        hass.services.async_register(DOMAIN, name, handle, schema=schema, supports_response=SupportsResponse.OPTIONAL)
+        async_register_admin_service(hass, DOMAIN, name, handle, schema=schema, supports_response=SupportsResponse.OPTIONAL)
